@@ -20719,20 +20719,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '8ef5df7a47';
+const LINGUA_VER = '03ea1fb933';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'c462f3aa22';
+const LINGUA_VER_ES = 'b430e04615';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = 'caa9a1e098';
-const LINGUA_VER_FR = 'c704013b7d';
+const LINGUA_VER_DE = 'aa5ad441f3';
+const LINGUA_VER_FR = '93641983f1';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -26748,6 +26748,7 @@ document.getElementById('cartello')?.remove();</script>
       <div class="wallet-avviso" id="nostrApriMuto" role="status" style="display:none;margin:10px 0 0">
         <span id="nostrApriMutoTesto">⚠️ Non si è aperto nessun firmatario. Se hai Amber su questo telefono tocca di nuovo «Apri Amber e approva»; se no copia il link qui sotto, o inquadra il codice dal telefono dove firmi.</span>
         <a class="btn ghost" id="nostrApriIntent" href="#" style="display:none" onclick="riprovaFirmatarioQui(this)">📲 Riprova in un altro modo</a>
+        <span id="nostrApriTor" style="display:none">Su Tor Browser tieni premuto «Riprova in un altro modo» e scegli «Apri link in un'app esterna».</span>
       </div>
       <div class="qr" id="nostrQr"></div>
       <div class="invoice" id="nostrQrUri" style="user-select:all;margin-top:10px"></div>
@@ -110388,6 +110389,16 @@ function apriFirmatarioQui(a){
     apriDalBrowser(a && a.getAttribute ? a.getAttribute('href') : '');
   attendiWallet(giro, aperto => { if (!aperto) avvisaFirmatarioMuto(a); });
 }
+/* TOR BROWSER PER ANDROID NON APRE PIU' LE APP (28 dic 2026, #129): dalla
+   16 ha spento apposta i link verso le altre app (loro Bug 45145), anche
+   col tocco. Resta la pressione lunga su un link `intent://`, che da' la
+   voce «Apri link in un'app esterna»: su `nostrconnect://` la voce non
+   c'e'. Tor si presenta come un Firefox qualunque, quindi si guarda il
+   motore; la riga nomina Tor, e a chi usa Firefox non fa danno. */
+function firefoxSuAndroid(ua){
+  const s = String(ua || '');
+  return /Android/i.test(s) && /Firefox\//.test(s);
+}
 function avvisaFirmatarioMuto(a){
   const avviso = el('nostrApriMuto');
   const box = el('nostrQrBox');
@@ -110396,13 +110407,17 @@ function avvisaFirmatarioMuto(a){
   const intent = fuori ? intentNostrconnect(a && a.getAttribute ? a.getAttribute('href') : '') : '';
   const rip = el('nostrApriIntent');
   if (rip) { rip.href = intent || '#'; rip.style.display = intent ? '' : 'none'; }
+  const tor = el('nostrApriTor');
+  if (tor) tor.style.display = intent && firefoxSuAndroid(navigator.userAgent) ? '' : 'none';
   avviso.style.display = '';
   return true;
 }
 /* il «Riprova» con l'intent: un link, il tocco e' il suo; se resta
-   muto anche lui sparisce, e restano il link e il QR */
+   muto anche lui sparisce, e restano il link e il QR. Su Firefox e Tor
+   per Android resta: e' il link da tenere premuto (#129) */
 function riprovaFirmatarioQui(link){
   const giro = ++walletGiro;
+  if (firefoxSuAndroid(navigator.userAgent)) return;
   attendiWallet(giro, aperto => { if (!aperto && link) link.style.display = 'none'; });
 }
 async function mostraQrConnessione(uri){

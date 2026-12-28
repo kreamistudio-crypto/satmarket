@@ -10619,6 +10619,7 @@
   "📲 Apri Amber e approva": "📲 Abre Amber y aprueba",
   "⚠️ Non si è aperto nessun firmatario. Se hai Amber su questo telefono tocca di nuovo «Apri Amber e approva»; se no copia il link qui sotto, o inquadra il codice dal telefono dove firmi.": "⚠️ No se ha abierto ningún firmante. Si tienes Amber en este teléfono toca otra vez «Abre Amber y aprueba»; si no, copia el enlace de abajo, o escanea el código desde el teléfono donde firmas.",
   "📲 Riprova in un altro modo": "📲 Prueba de otra manera",
+  "Su Tor Browser tieni premuto «Riprova in un altro modo» e scegli «Apri link in un'app esterna».": "En Tor Browser mantén pulsado «Prueba de otra manera» y elige «Abrir enlace en aplicación externa».",
   "Amber su questo telefono": "Amber en este teléfono",
   "basta il bottone verde: approva e": "basta el botón verde: aprueba y",
   ", la risposta ti aspetta. Il codice serve solo se firmi da un": ", la respuesta te espera. El código sirve solo si firmas desde un",

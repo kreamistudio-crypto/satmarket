@@ -2410,3 +2410,9 @@ frase: Se hai $₿aratto sul tuo sito WooCommerce, ora i tuoi clienti vedono qua
 dove: Sul sito del negozio, nella cassa. Serve il plugin 1.1.5: Profilo → «Carica prodotti» → WooCommerce → «⬇️ Scarica il plugin», poi in WordPress Plugin → Aggiungi nuovo → Carica plugin → «Sostituisci l'attuale con quello caricato». La chiave resta.
 leva: nessuna
 pubblico: no
+
+## 2026-12-28 · amber-da-tor
+frase: Da Tor Browser per Android, che non lascia più aprire le altre app dai link, Barattolo ora dice come arrivare ad Amber per entrare con Nostr.
+dove: Entra con Nostr, «📱 Entra con nostrconnect», l'avviso «Non si è aperto nessun firmatario», aperto da Tor Browser per Android.
+leva: nessuna
+pubblico: no

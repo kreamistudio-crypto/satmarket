@@ -10266,7 +10266,12 @@
   dichiara lo schema (`Info.plist`), e la sospensione della pagina di
   iOS la copre la cassetta del server; `firmatarioQuiOfferto` dice
   'android' o 'ios' e `NOME_FIRMATARIO_QUI` mette Amber o Clave nei
-  testi. Il consiglio del bunker di Clave resta nella sua tendina. La leva
+  testi. Il consiglio del bunker di Clave resta nella sua tendina. DA TOR
+  BROWSER PER ANDROID (28 dic 2026, #129) non si apre niente, nemmeno col
+  tocco: dalla 16 Tor ha spento i link alle app (loro Bug 45145). Resta la
+  pressione lunga su un link `intent://`: su Android col motore di Firefox
+  (`firefoxSuAndroid`) l'avviso lo dice (`#nostrApriTor`) e il «Riprova»
+  non sparisce dopo un tocco a vuoto. La leva
   `NOSTRCONNECT_APRI_APP` (accesa di serie) viaggia accanto a
   `relay_nip46` in `/api/listings` e `/api/login/nostr/relay`.
   DICE DUE STRADE E NON UNA: 📱 Amber per chi entra dal telefono

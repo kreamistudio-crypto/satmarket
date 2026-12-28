@@ -105902,3 +105902,21 @@ SCARTATE. «Stesso prezzo della carta»: un sito può avere supplementi suoi sug
 PROVATO. `prove_woo_cassa` (il metodo vero in php su un gateway di cartone, con controprova) e `prove_woo_plugin`: 0 fallite. WordPress vero in locale, soldi finti: classica e a blocchi, coperta (13,00 €) e no (13,54 €), con un codice sconto da 3 € la cifra a blocchi scende a 10,42 €, l'ordine chiede la stessa cifra e il nome del metodo sull'ordine resta senza cifra.
 
 DA GUARDARE. La riga nomina sempre bonifico istantaneo, Satispay e Revolut; chi vende i sats in quel momento può accettarne solo alcuni, e si vede dopo l'ordine (era così anche prima). MAI PROVATO: sul sito del negozio.
+
+## Amber da Tor Browser per Android: l'app dice come si apre (28 dic 2026, #129)
+
+DAL CAMPO. Un utente: «non si apre più automaticamente il popup per il login con Amber quando uso Tor browser Android. Sto usando la v.16.0.4. Funziona invece su browser normale anche quando uso l'url .onion».
+
+LA CAUSA NON È NOSTRA. Letto il sorgente della 16.0.4 per Android e guardato l'APK: Tor ha tolto `AppLinksFeature` dal browser (loro Bug 45145, «Disable app links feature», commit 188d34fa del 26 ago 2026). Il motore riconosce il link, ferma il caricamento e poi nessuno lo consegna all'app: non succede niente, né da solo né col tocco, per nessuna app (quindi nemmeno i wallet coi link `lightning:`). Lo stesso nella 17.0a2. Il nostro pezzo è identico a prima.
+
+COSA RESTA APERTO. Il menu della pressione lunga: la voce «Apri link in un'app esterna» c'è ancora, ma solo per i link http e `intent:` (`canOpenInExternalApp`), non per `nostrconnect:`. Il nostro «📲 Riprova in un altro modo» è già un `intent://`.
+
+COSA. Nell'avviso «Non si è aperto nessun firmatario», su Android col motore di Firefox, una riga: «Su Tor Browser tieni premuto «Riprova in un altro modo» e scegli «Apri link in un'app esterna»» (approvata da Andrea), nelle cinque lingue col nome della voce preso dai dizionari di Firefox. Lì il «Riprova» non sparisce più dopo un tocco a vuoto: è il link da tenere premuto.
+
+DECISIONI. Tor si presenta come un Firefox qualunque, quindi si guarda il motore e la riga nomina Tor. Chi usa Firefox la vede solo se non si è aperto niente, e il gesto vale anche lì.
+
+SCARTATE. Lanciare Amber anche a tocco scaduto (la prima ipotesi: relay lenti su Tor): con la funzione spenta non cambia niente. Dare l'`intent://` subito al bottone verde: cambierebbe il lancio anche dove oggi funziona.
+
+PROVATO. `prove_login_qr`: Tor, Chrome, iPhone, Firefox del PC, Telegram.
+
+MAI PROVATO: su un telefono Android vero con Tor Browser e Amber. La pressione lunga è letta nel codice di Tor, non vista: l'utente deve dire se gli funziona. I link `lightning:` dei wallet da Tor hanno lo stesso blocco: notato, non toccato.

@@ -10627,6 +10627,7 @@
   "📲 Apri Amber e approva": "📲 Open Amber and approve",
   "⚠️ Non si è aperto nessun firmatario. Se hai Amber su questo telefono tocca di nuovo «Apri Amber e approva»; se no copia il link qui sotto, o inquadra il codice dal telefono dove firmi.": "⚠️ No signer opened. If you have Amber on this phone tap «Open Amber and approve» again; if not, copy the link below, or scan the code from the phone where you sign.",
   "📲 Riprova in un altro modo": "📲 Try another way",
+  "Su Tor Browser tieni premuto «Riprova in un altro modo» e scegli «Apri link in un'app esterna».": "On Tor Browser, press and hold «Try another way» and choose «Open link in external app».",
   "Amber su questo telefono": "Amber on this phone",
   "basta il bottone verde: approva e": "the green button is enough: approve and",
   ", la risposta ti aspetta. Il codice serve solo se firmi da un": ", the answer is waiting for you. The code is needed only if you sign from a",

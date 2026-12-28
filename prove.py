@@ -139021,7 +139021,9 @@ def prove_login_qr():
                + pezzo_js(mini, "function paginaApriWallet(base, link){", "\n}\n") + "\n}\n"
                + pezzo_js(mini, "function apriDalBrowser(link){", "\n}\n") + "\n}\n"
                + "const location = {origin: 'https://barattolo.store'}; let chiesti = [];\n"
+               + pezzo_js(mini, "function firefoxSuAndroid(ua){", "\n}\n") + "\n}\n"
                + pezzo_js(mini, "function avvisaFirmatarioMuto(a){", "\n}\n") + "\n}\n"
+               + pezzo_js(mini, "function riprovaFirmatarioQui(link){", "\n}\n") + "\n}\n"
                + "let navigator = {}, tg = null, nostrconnectApri = true;\n"
                + _mq + "\n}\n"
                + r"""
@@ -139078,6 +139080,19 @@ const nomi = () => [el('nostrApriApp').textContent, /Clave su questo telefono/.t
   await giro(IPHONE, true, '', false);
   guardie[0](false);
   r.mutoIphone = [el('nostrApriMuto').style.display, el('nostrApriIntent').style.display];
+  // Tor Browser per Android (#129): la riga, e il Riprova che resta
+  const TOR = 'Mozilla/5.0 (Android 10; Mobile; rv:153.0) Gecko/153.0 Firefox/153.0';
+  const FIREFOX_PC = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:153.0) Gecko/20100101 Firefox/153.0';
+  r.tor = [];
+  for (const [ua, pf] of [[TOR, ''], [ANDROID, ''], [IPHONE, ''], [FIREFOX_PC, ''], [TOR, 'android']]) {
+    await giro(ua, true, pf, !!pf);
+    avvisaFirmatarioMuto(el('nostrApriApp'));
+    const riga = el('nostrApriTor').style.display;
+    guardie = [];
+    riprovaFirmatarioQui(el('nostrApriIntent'));
+    for (const g of guardie) g(false);
+    r.tor.push([riga, el('nostrApriIntent').style.display]);
+  }
   scrivi(JSON.stringify(r));
 })();
 """)
@@ -139127,6 +139142,13 @@ const nomi = () => [el('nostrApriApp').textContent, /Clave su questo telefono/.t
             prova("...dentro Telegram l'avviso senza intent (e' di Chrome)",
                   ["", "none"], _dq["mutoDentro"])
             prova("...e se Amber si e' aperto, nessun avviso", "none", _dq["aperto"])
+            # (28 dic 2026, #129) Tor Browser per Android ha spento i link
+            # alle app: resta la pressione lunga sul link intent://
+            prova("TOR su Android: la riga che dice di tenere premuto, e il Riprova "
+                  "che resta dopo un tocco a vuoto; su Chrome, iPhone, Firefox del PC e "
+                  "in Telegram niente riga e il Riprova sparisce come prima",
+                  [["", ""], ["none", "none"], ["none", "none"], ["none", "none"],
+                   ["none", "none"]], _dq["tor"])
     else:
         salta("Amber da solo sotto node", "node non c'e'")
 

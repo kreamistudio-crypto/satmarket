@@ -54,12 +54,13 @@ Non servono email, password o numero di telefono. Per comprare un oggetto si pu�
 - con Telegram: dentro la Mini App sei già riconosciuto; sul sito c'è «Entra con Telegram»;
 - con una chiave Nostr: «Entra con Nostr», con un'estensione del browser, un bunker (nostrconnect) o un'app che firma. La chiave privata (nsec) non arriva mai ai server di Barattolo: quando serve una firma la fa il tuo browser o il tuo bunker.
 - dal sito sul telefono non serve più copiare e incollare la stringa: tocchi «📱 Entra con nostrconnect» e il firmatario si apre da solo, Amber su Android e Clave su iPhone; approvi e torni su Barattolo. Se non si apre, c'è il bottone «📲 Apri Amber e approva» (o «Apri Clave e approva»); il codice QR e «Copia il link» restano per chi firma da un altro telefono. Su iPhone il bunker:// di Clave resta la strada più solida.
+- da Tor Browser per Android Amber non si apre più da solo (dal 28 dicembre 2026 Barattolo lo spiega nell'avviso): dalla versione 16 è Tor Browser che non lascia aprire altre app dai link, nemmeno toccandoli, e Barattolo non può cambiarlo. Come si fa: «📱 Entra con nostrconnect», poi «📲 Apri Amber e approva»; non si apre niente e compare «📲 Riprova in un altro modo»: tienilo premuto a lungo, scegli «Apri link in un'app esterna» e conferma, approva in Amber e torna su Barattolo. In alternativa «📋 Copia il link» e incollalo in Amber. Dagli altri browser si apre da solo come sempre, anche con l'indirizzo .onion.
 - la richiesta di firma «Kind 5 — Deletion» (o «cancellazione») nel bunker o nell'estensione: è Barattolo che chiede di togliere dal tuo profilo Nostr gli annunci che hai già eliminato da Barattolo (anche quelli tolti dal tuo negozio collegato). Erano stati pubblicati su Nostr a nome tuo, e solo la tua chiave può cancellarli. È innocua: cancella solo quegli annunci, niente su Barattolo e niente altro sul tuo profilo; con una firma sola se ne tolgono anche tanti insieme. Prima della richiesta, dall'8 dicembre 2026, l'app scrive «🟣 Ti chiedo una firma per togliere da Nostr N annunci che hai eliminato». Approvala una volta e non torna (finché non elimini altri annunci). Se la rifiuti o rispondi «Not now», l'app non la richiede da sola per 7 giorni (prima dell'8 dicembre tornava a ogni accesso); la puoi firmare quando vuoi dal Profilo con «✍️ Togli i tuoi N annunci dal tuo profilo Nostr».
-
-Entrare sul sito passando dal bot (se nelle REGOLAZIONI del pannello «Entra dal bot» è accesa): sul sito «Entra con Telegram» apre il bot @ilbarattolobot con un link fatto apposta (sul sito .onion il link arriva come QR, da inquadrare col telefono). Tocchi «Avvia» e il bot chiede «🔑 Entri su Barattolo come …?», mostrando tre figure del mercatino (per esempio 🍯 Miele, 🚲 Bici, 📚 Libri). Tocchi quella che la pagina ti mostra e sei dentro, con l'account che hai aperto in quel momento nell'app di Telegram: chi ha due account sceglie così quale usare. Il link vale due minuti e una volta sola. Se non sei stato tu a chiederlo, tocca «❌ Non sono stato io»: anche una figura sbagliata chiude il tentativo. ATTENZIONE ALLA TRUFFA: la figura giusta la vede solo chi ha chiesto di entrare, sulla sua pagina. Se qualcuno ti manda un link del bot e ti dice o ti scrive quale figura toccare, vuole entrare nel tuo account: non toccare la figura, tocca «❌ Non sono stato io». Barattolo e lo staff non ti chiedono mai di toccare una figura.
 
 <!-- pezzo libro-006 | libro -->
 ## Libro · Entrare e il profilo (2/15)
+
+Entrare sul sito passando dal bot (se nelle REGOLAZIONI del pannello «Entra dal bot» è accesa): sul sito «Entra con Telegram» apre il bot @ilbarattolobot con un link fatto apposta (sul sito .onion il link arriva come QR, da inquadrare col telefono). Tocchi «Avvia» e il bot chiede «🔑 Entri su Barattolo come …?», mostrando tre figure del mercatino (per esempio 🍯 Miele, 🚲 Bici, 📚 Libri). Tocchi quella che la pagina ti mostra e sei dentro, con l'account che hai aperto in quel momento nell'app di Telegram: chi ha due account sceglie così quale usare. Il link vale due minuti e una volta sola. Se non sei stato tu a chiederlo, tocca «❌ Non sono stato io»: anche una figura sbagliata chiude il tentativo. ATTENZIONE ALLA TRUFFA: la figura giusta la vede solo chi ha chiesto di entrare, sulla sua pagina. Se qualcuno ti manda un link del bot e ti dice o ti scrive quale figura toccare, vuole entrare nel tuo account: non toccare la figura, tocca «❌ Non sono stato io». Barattolo e lo staff non ti chiedono mai di toccare una figura.
 
 Comprare senza account (dal 27 dicembre 2026, se nelle REGOLAZIONI del pannello «Compra senza account» è accesa): chi apre dal browser il link di un annuncio o di un negozio può comprare senza Telegram, senza Nostr e senza email. Come si fa:
 1. tocca «Acquista», poi «Compra senza account»;
@@ -70,12 +71,12 @@ Il link personale non si dà a nessuno: chi lo ha può confermare la consegna al
 I limiti: solo oggetti spediti o ritirati a mano (niente codici ed ebook, servizi, abbonamenti, prestiti, articoli 18+, aste, estrazioni, prenotazioni), un acquisto non pagato alla volta, fino a 100 € spedizione compresa, niente carrello e niente offerte, non dal sito Tor. In euro si paga solo quando un salvadanaio $₿aratto ha i sats. Un rimborso arriva in sats, quindi in quel caso serve un wallet: l'app spiega come crearlo. Niente distintivi e niente primi sats di $₿aratto.
 Per avere tutto il resto (vendere, offrire, usare il carrello) si tocca «✈️ Collega Telegram» nella scheda Ordini: gli ordini passano all'account Telegram e il vecchio link smette di funzionare.
 
+<!-- pezzo libro-007 | libro -->
+## Libro · Entrare e il profilo (3/15)
+
 Comprare dal sito con Telegram: chi guarda un annuncio dal browser e tocca «Acquista» trova anche il tasto di Telegram; con «Paga con Satispay», «Aggiungi al carrello» o «Fai un'offerta», o se l'articolo non si compra senza account, vede il foglio «🫙 Ti aspettiamo su Telegram». Dal 10 dicembre 2026 il tasto «Apri @ilbarattolobot» apre Barattolo dentro Telegram già su quell'annuncio, e lì si compra; prima apriva la home e l'annuncio andava ritrovato con la ricerca. Chi è arrivato col link d'invito di qualcuno entra invece dalla chat del bot (così l'invito resta), e l'annuncio lo ritrova cercandolo in «Esplora». Un link che apre direttamente un annuncio dentro Telegram è fatto così: https://t.me/ilbarattolobot?startapp=annuncio_ seguito dal numero dell'annuncio.
 
 Un account nato con Telegram può collegare anche una chiave Nostr dal Profilo, e viceversa.
-
-<!-- pezzo libro-007 | libro -->
-## Libro · Entrare e il profilo (3/15)
 
 Collegare una chiave Nostr a un account nato con Telegram (per esempio chi ha creato il negozio dalla Mini App e ha un profilo Nostr con chiavi sue): nella Mini App, Profilo → cassetto «🆔 Nostr e identità» → «🔑 Entra anche con Nostr», poi si firma con quella chiave (col firmatario, per esempio Amber, con un'estensione del browser o incollando la nsec, che resta solo su quel dispositivo). Se la chiave non era mai entrata su Barattolo, basta questo: l'account resta lo stesso (negozio, annunci, affari), la chiave diventa verificata, i suoi annunci escono a suo nome anche sul suo profilo Nostr e dal sito si può entrare anche con Nostr. Se invece con quella chiave c'è già un account Barattolo a parte (nato entrando con Nostr), dopo la firma l'app chiede «Unire i due account?» e mostra quanti annunci e affari ha l'altro: con «🔗 Unisci i due account» annunci, affari, recensioni, punti, distintivi e negozio di quell'account passano all'account Telegram, che resta quello buono (nome e Lightning address restano quelli di Telegram); da lì si entra con Telegram o con Nostr ed è sempre lo stesso account. Non si può annullare; chi non vuole unirli dice di no e non cambia nulla. La stessa unione si fa anche dall'altra parte: dall'account Nostr, sul sito, «✈️ Collega Telegram» apre il bot, che chiede conferma con «✅ Si', collega» (da Tor non si può fare). L'unione si ferma, con un messaggio che dice perché, se: nel salvadanaio di vendita dell'account Nostr ci sono sats, un acquisto in corso o un ritiro o versamento in viaggio (prima si ritirano i sats o si aspetta che si chiuda); uno dei due account ha qualcosa di on-chain in corso; c'è un affare ancora aperto fra i due account; uno dei due ha un'offerta in un'asta aperta; l'account Telegram ha già un'altra chiave Nostr d'accesso (un account, una chiave) o un'altra npub verificata (va tolta prima dallo stesso cassetto). Due account entrambi Telegram non si uniscono mai. Se la persona vuole solo gli avvisi su Telegram senza unire, la strada è «Avvisi anche su Telegram (in privato)».
 
@@ -2655,6 +2656,7 @@ Un attimo…
  📲 Apri Amber e approva
  ⚠️ Non si è aperto nessun firmatario. Se hai Amber su questo telefono tocca di nuovo «Apri Amber e approva»; se no copia il link qui sotto, o inquadra il codice dal telefono dove firmi.
  📲 Riprova in un altro modo
+ Su Tor Browser tieni premuto «Riprova in un altro modo» e scegli «Apri link in un'app esterna».
 📋 Copia il link
 Con Amber su questo telefono basta il bottone verde: approva e torna qui, la risposta ti aspetta. Il codice serve solo se firmi da un altro telefono.
 Se il firmatario ce l'hai su questo telefono il codice non lo puoi inquadrare da solo: copia il link, incollalo nell'app, approva e torna qui: la risposta ti aspetta. Su iPhone con Clave è più sicura la strada del bunker:// qui sotto (Clave firma senza che tu cambi app).
@@ -5891,5 +5893,13 @@ pubblico: no
 
 frase: Se hai $₿aratto sul tuo sito WooCommerce, ora i tuoi clienti vedono quanto pagano prima di sceglierlo: la cifra sta accanto a «Paga in euro con $₿aratto», da confrontare col totale dell'ordine.
 dove: Sul sito del negozio, nella cassa. Serve il plugin 1.1.5: Profilo → «Carica prodotti» → WooCommerce → «⬇️ Scarica il plugin», poi in WordPress Plugin → Aggiungi nuovo → Carica plugin → «Sostituisci l'attuale con quello caricato». La chiave resta.
+leva: nessuna
+pubblico: no
+
+<!-- pezzo novita-396 | novita -->
+## Novità · 2026-12-28 · amber-da-tor
+
+frase: Da Tor Browser per Android, che non lascia più aprire le altre app dai link, Barattolo ora dice come arrivare ad Amber per entrare con Nostr.
+dove: Entra con Nostr, «📱 Entra con nostrconnect», l'avviso «Non si è aperto nessun firmatario», aperto da Tor Browser per Android.
 leva: nessuna
 pubblico: no
