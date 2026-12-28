@@ -105965,6 +105965,8 @@ DA SAPERE. Il prezzo è in euro e la fattura in sats al cambio di quel momento; 
 
 PROVATO. Sezione nuova `prove_woo_canone` (chi aveva la chiave, chi deve pagare, la fattura e la sua ripresa, l'incasso una volta sola, il rinnovo, la scadenza, gli avvisi, il rimborso, i comandi, il riquadro del Profilo), con le controprove; le sezioni del plugin e della cassa come prima. Un giro intero col server vero e soldi finti: `/woo`, il tasto nel Profilo, la fattura, la chiave che compare, la scadenza. L'aggiornamento vero: un database fatto dal server di prima con un negozio «solo $₿aratto» (il caso di «Un tempo per te»), aperto da questo: gratis, cassa mai ferma, nessun avviso nemmeno fra due anni.
 
+CURA PRIMA DELLA PROMOZIONE (stesso giorno). La revisione ha trovato che la tabella nasceva da sola (un CREATE fuori transazione si salva subito) e le righe «gratis» aspettavano il commit di chi chiama: la vista del Profilo non lo fa, e aperta prima dell'orologio lasciava la tabella vuota per sempre, col negozio gratis da pagare. Ora tabella e righe nascono nella stessa transazione (`_nasce_woo_canone`), provato su un file chiuso e riaperto nei quattro modi (senza commit due volte, fermato a metà, annullato da chi chiama). Curati anche i banchi di `prove_promozioni`, `prove_paracadute_motivo` e `prove_rimborso_motivo`, che non conoscevano la cassa nuova, e la categoria di `prove_woo_canone`.
+
 MAI PROVATO: una fattura vera pagata, il Profilo su un telefono, sul collaudo. Si vende dopo il primo ordine vero riuscito sul sito di Luca.
 
 ## Gli acquisti senza account non danno punti né recensioni (28 dic 2026, #131)

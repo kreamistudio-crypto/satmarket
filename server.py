@@ -200947,24 +200947,47 @@ def _tabelle_woo(con) -> None:
         con.execute("ALTER TABLE woo_plugin ADD COLUMN solo_cassa "
                     "INTEGER DEFAULT 0")
     if not _colonne_di(con, "woo_canone"):
-        con.execute(
-            """CREATE TABLE woo_canone(
-                -- L'ANNO DEL PLUGIN (#130), PER SITO e non per riga di
-                -- `connettori`: chi scollega e ricollega il suo sito non
-                -- perde quel che ha pagato, e chi cambia l'indirizzo con
-                -- un altro sito non se lo porta dietro.
-                sito TEXT PRIMARY KEY,          -- `_host_negozio`
-                gratis INTEGER DEFAULT 0,       -- 1 = /woo … gratis
-                fino INTEGER DEFAULT 0,         -- pagato fino a
-                avvisato INTEGER DEFAULT 0,     -- il `fino` del preavviso detto
-                scaduto_detto INTEGER DEFAULT 0 -- il `fino` di «è scaduto» detto
-            )""")
-        # CHI AVEVA GIA' LA CHIAVE RESTA GRATIS (Andrea, 28 dic 2026): la
-        # tabella nasce una volta sola, e questa e' quella volta
-        for v in con.execute(
-                "SELECT c.url_negozio FROM woo_plugin w JOIN connettori c "
-                "ON c.id=w.connettore_id").fetchall():
-            _woo_segna_gratis(con, v["url_negozio"], 1)
+        _nasce_woo_canone(con)
+
+
+def _nasce_woo_canone(con) -> None:
+    """La tabella del canone e le righe «gratis» di chi aveva gia' la
+    chiave, INSIEME o niente. Un CREATE fuori da una transazione si salva
+    da solo e le righe no: chi chiamava senza commit (la vista del
+    Profilo) lasciava la tabella vuota per sempre, e il negozio gratis
+    risultava da pagare (trovato dalla revisione, 28 dic 2026). Dentro la
+    transazione di chi chiama le due cose hanno la sua sorte; senza,
+    questa se ne apre una sua e la chiude."""
+    mia = not con.in_transaction
+    if mia:
+        con.execute("BEGIN IMMEDIATE")
+    try:
+        # riguardata col lucchetto in mano: un altro puo' averla appena fatta
+        if not _colonne_di(con, "woo_canone"):
+            con.execute(
+                """CREATE TABLE woo_canone(
+                    -- L'ANNO DEL PLUGIN (#130), PER SITO e non per riga di
+                    -- `connettori`: chi scollega e ricollega il suo sito non
+                    -- perde quel che ha pagato, e chi cambia l'indirizzo con
+                    -- un altro sito non se lo porta dietro.
+                    sito TEXT PRIMARY KEY,          -- `_host_negozio`
+                    gratis INTEGER DEFAULT 0,       -- 1 = /woo … gratis
+                    fino INTEGER DEFAULT 0,         -- pagato fino a
+                    avvisato INTEGER DEFAULT 0,     -- il `fino` del preavviso detto
+                    scaduto_detto INTEGER DEFAULT 0 -- il `fino` di «è scaduto» detto
+                )""")
+            # CHI AVEVA GIA' LA CHIAVE RESTA GRATIS (Andrea, 28 dic 2026): la
+            # tabella nasce una volta sola, e questa e' quella volta
+            for v in con.execute(
+                    "SELECT c.url_negozio FROM woo_plugin w JOIN connettori c "
+                    "ON c.id=w.connettore_id").fetchall():
+                _woo_segna_gratis(con, v["url_negozio"], 1)
+        if mia:
+            con.commit()
+    except BaseException:
+        if mia:
+            con.rollback()
+        raise
 
 
 def _woo_segna_gratis(con, url_negozio: str, gratis: int) -> None:

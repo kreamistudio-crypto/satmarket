@@ -129112,9 +129112,11 @@ def prove_paracadute_motivo():
 
     # ---- 2. LO SMISTATORE, girato ------------------------------------
     # (23 nov 2026) e la cassa delle tre promozioni a pagamento
+    # (28 dic 2026, #130) e quella dell'anno del plugin WooCommerce
     casse = {"_incassa_sblocco": object(),
              "_incassa_slug_negozio": object(),
-             "_incassa_promo": object()}
+             "_incassa_promo": object(),
+             "_incassa_woo_plugin": object()}
     amb0 = dict(casse)
     exec(pezzo("_incasso_del_motivo"), amb0)
     smista = amb0["_incasso_del_motivo"]
@@ -129122,6 +129124,8 @@ def prove_paracadute_motivo():
           smista("banner") is casse["_incassa_sblocco"])
     prova("negozio_slug -> _incassa_slug_negozio", True,
           smista("negozio_slug") is casse["_incassa_slug_negozio"])
+    prova("woo_plugin -> _incassa_woo_plugin", True,
+          smista("woo_plugin") is casse["_incassa_woo_plugin"])
     prova("un motivo sconosciuto non ha cassa (None), mai un ripiego",
           [None, None, None],
           [smista("sponsor"), smista(""), smista("BANNER")])
@@ -129239,7 +129243,7 @@ def prove_paracadute_motivo():
         # promozioni: qui non ce n'e' nessuna, e toccarla e' un errore
         amb = {"db": Con, "time": _t, "invoice_pagata": _pagata,
                "_incassa_ordine": _mai, "_paga_rimborso": _mai,
-               "_incassa_promo": _mai,
+               "_incassa_promo": _mai, "_incassa_woo_plugin": _mai,
                "notifica": _notifica, "notifica_admin": _notifica_admin,
                "_fmt_sats": lambda n: str(n),
                "URL_PUBBLICO": "https://barattolo.store",
@@ -129469,7 +129473,7 @@ def prove_rimborso_motivo():
                "OCCUPATO": "occupato", "MAX_TENTATIVI_PAYOUT": 5}
         amb["_lucchetti_sblocco"] = amb["defaultdict"](asyncio.Lock)
         for nome in ("_disfa_banner", "_disfa_slug_negozio", "_disfa_promo",
-                     "_rimborso_del_motivo"):
+                     "_disfa_woo_plugin", "_rimborso_del_motivo"):
             exec(pezzo(nome), amb)
         if prima:
             exec(_RIMBORSO_DI_PRIMA, amb)
@@ -130428,9 +130432,9 @@ def prove_avviso_incasso_staff():
           {"nome": "", "username": "", "negozio": ""},
           chi(None, 1))
 
-    # I TRE INCASSI la usano tutti, nei Riepiloghi come prima
+    # I QUATTRO INCASSI la usano tutti, nei Riepiloghi come prima
     for nome_f in ("_incassa_promo", "_incassa_sblocco",
-                   "_incassa_slug_negozio"):
+                   "_incassa_slug_negozio", "_incassa_woo_plugin"):
         corpo = pezzo(nome_f)
         prova(f"{nome_f}: l'avviso allo staff passa da avviso_incasso_staff, "
               "con chi ha pagato letto prima di chiudere",
@@ -269363,7 +269367,7 @@ def prove_promozioni():
 
     # ---- 2. LE CASSE SMISTANO PER MOTIVO ------------------------------
     casse = {"_incassa_sblocco": object(), "_incassa_slug_negozio": object(),
-             "_incassa_promo": object()}
+             "_incassa_promo": object(), "_incassa_woo_plugin": object()}
     amb = dict(casse)
     exec(pezzo("_incasso_del_motivo"), amb)
     prova("i tre motivi delle promozioni vanno alla loro cassa",
@@ -269371,7 +269375,7 @@ def prove_promozioni():
           [amb["_incasso_del_motivo"](m) is casse["_incassa_promo"]
            for m in ("promo_cima", "promo_evidenza", "promo_scoprire")])
     disfa = {"_disfa_banner": object(), "_disfa_slug_negozio": object(),
-             "_disfa_promo": object()}
+             "_disfa_promo": object(), "_disfa_woo_plugin": object()}
     amb = dict(disfa)
     exec(pezzo("_rimborso_del_motivo"), amb)
     prova("...e il rimborso sa disfarli tutti e tre",
@@ -275422,7 +275426,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     compra_ospite invito_sull_annuncio vetrina_paesi bandiera_card bz_estero annunci_tradotti
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sconto_carrello sbaratto_articolo pagina_sbaratto cashback_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_responsive sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro ordine_carrello id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi avviso_commissione incentivi_salvadanaio ricarica_salvadanaio barra_ferma incasso_premio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain metodi_in_cassa chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile mappa_sezioni feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio ramo_aste premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa mappa_unica
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sconto_carrello sbaratto_articolo pagina_sbaratto cashback_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_responsive sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro ordine_carrello id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi avviso_commissione incentivi_salvadanaio ricarica_salvadanaio barra_ferma incasso_premio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain metodi_in_cassa chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile mappa_sezioni feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio ramo_aste premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_canone woo_cassa mappa_unica
     filtro_italiano import_spagna testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -281070,6 +281074,57 @@ def prove_woo_canone():
     a2["_tabelle_woo"](c2)
     prova("controprova: senza la migrazione chi aveva la chiave si fermerebbe", (True, False),
           (rotto != blocco, a2["woo_canone"](c2, 7)["vale"]))
+
+    # --- la tabella e le righe «gratis» nascono insieme, o niente (28 dic
+    # 2026, revisione della promozione): su un FILE, perche' il guasto era
+    # nel commit che chi chiama non fa
+    import tempfile as _tf
+
+    def nascita(come, sorgente=blocco):
+        """La prima chiamata `come`, poi si chiude senza commit, si riapre, e
+        passa il giro dell'orologio: 7 e' gratis?"""
+        c0, a, _ = banco(sorgente)
+        with _tf.TemporaryDirectory() as cart:
+            dove = os.path.join(cart, "x.db")
+            c = _sq.connect(dove)
+            c.row_factory = _sq.Row
+            c.executescript("\n".join(c0.iterdump()))
+            come(c, a)
+            c.close()
+            c = _sq.connect(dove)
+            c.row_factory = _sq.Row
+            a["_tabelle_woo"](c)
+            c.commit()
+            esito = (a["woo_canone"](c, 7)["vale"], vista(c, a, 7)["chiave"])
+            c.close()
+        return esito
+
+    def a_meta(c, a):
+        # il database si ferma sulla prima riga «gratis»
+        vera = a["_woo_segna_gratis"]
+
+        def ferma(*_):
+            raise _sq.OperationalError("database is locked")
+        a["_woo_segna_gratis"] = ferma
+        try:
+            a["_tabelle_woo"](c)
+        except _sq.OperationalError:
+            pass
+        a["_woo_segna_gratis"] = vera
+
+    def annullata(c, a):
+        # dentro la transazione di chi chiama, che poi la butta
+        c.execute("INSERT INTO utenti(tg_id) VALUES(1)")
+        a["_tabelle_woo"](c)
+        c.rollback()
+
+    casi = (lambda c, a: vista(c, a, 7), lambda c, a: a["_tabelle_woo"](c), a_meta, annullata)
+    prova("canone: aperto dal Profilo prima dell'orologio, senza commit, fermato a meta' o "
+          "annullato da chi chiama: dopo il riavvio chi aveva la chiave e' ancora gratis",
+          [(True, "brt_vecchio")] * 4, [nascita(q) for q in casi])
+    slegata = blocco.replace("    mia = not con.in_transaction\n", "    mia = False\n")
+    prova("controprova: senza la transazione sua, la tabella resterebbe vuota e lui da pagare",
+          (True, [(False, "")] * 3), (slegata != blocco, [nascita(q, slegata) for q in casi[:3]]))
 
     # --- «Un tempo per te» (28 dic 2026): la chiave «solo $₿aratto» di prima
     # del canone. Mai un conto, mai un avviso, e la cassa non si ferma ---
