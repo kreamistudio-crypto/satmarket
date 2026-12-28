@@ -156,6 +156,13 @@ def avvisi_ordine_nudi(amb):
             return await amb["notifica"](tg_id, testo, bottone)
         return await amb["notifica"](tg_id, testo)
     amb.setdefault("notifica_ordine", notifica_ordine)
+    # (28 dic 2026, #131) chi chiude un ordine chiede se l'ha comprato un
+    # ospite: il giudice vero, che sulle righe senza la colonna dice no
+    amb.setdefault("_campo", lambda o, k, vuoto="": (
+        o[k] if k in o.keys() and o[k] is not None else vuoto))
+    for nome in ("da_ospite", "_senza_invito"):
+        if nome not in amb:
+            exec(pezzo(nome), amb)
     return amb
 
 
@@ -31450,6 +31457,7 @@ def prove_rimborso_meno_spese():
     con = _sq.connect(":memory:")
     con.execute("CREATE TABLE ordini(id INTEGER PRIMARY KEY, stato TEXT, "
                 "disputata INTEGER, prova INTEGER DEFAULT 0, "
+                "da_ospite INTEGER DEFAULT 0, "
                 "venditore_id INTEGER, compratore_id INTEGER, "
                 "spese_rese_sats INTEGER DEFAULT 0)")
     con.executemany(
@@ -37132,7 +37140,8 @@ def prove_classifica_p2p():
       recensioni_p2p_nascoste INTEGER DEFAULT 0);
     CREATE TABLE ordini(id INTEGER PRIMARY KEY, venditore_id INTEGER,
       compratore_id INTEGER, stato TEXT DEFAULT 'released',
-      prova INTEGER DEFAULT 0);
+      prova INTEGER DEFAULT 0,
+      da_ospite INTEGER DEFAULT 0);
     CREATE TABLE feedback(ordine_id INTEGER, da_tg_id INTEGER,
       per_tg_id INTEGER, voto INTEGER);
     CREATE TABLE xp_eventi(tg_id INTEGER, tipo TEXT, punti INTEGER,
@@ -37311,7 +37320,8 @@ def prove_classifica_nascosta():
       classifica_nascosta INTEGER DEFAULT 0);
     CREATE TABLE ordini(id INTEGER PRIMARY KEY, venditore_id INTEGER,
       compratore_id INTEGER, stato TEXT DEFAULT 'released',
-      prova INTEGER DEFAULT 0);
+      prova INTEGER DEFAULT 0,
+      da_ospite INTEGER DEFAULT 0);
     CREATE TABLE feedback(ordine_id INTEGER, da_tg_id INTEGER,
       per_tg_id INTEGER, voto INTEGER);
     CREATE TABLE xp_eventi(tg_id INTEGER, tipo TEXT, punti INTEGER,
@@ -37476,7 +37486,8 @@ def prove_classifica_recensioni_tutte():
       acquisti_ok INTEGER DEFAULT 0);
     CREATE TABLE ordini(id INTEGER PRIMARY KEY, venditore_id INTEGER,
       compratore_id INTEGER, stato TEXT DEFAULT 'released',
-      prova INTEGER DEFAULT 0);
+      prova INTEGER DEFAULT 0,
+      da_ospite INTEGER DEFAULT 0);
     CREATE TABLE feedback(ordine_id INTEGER, da_tg_id INTEGER,
       per_tg_id INTEGER, voto INTEGER);
     CREATE TABLE xp_eventi(tg_id INTEGER, tipo TEXT, punti INTEGER,
@@ -38310,7 +38321,8 @@ def prove_xp():
     # classifica — e si confrontano.
     con.executescript("""
     CREATE TABLE ordini(id INTEGER PRIMARY KEY, venditore_id INTEGER,
-      compratore_id INTEGER, stato TEXT, prova INTEGER DEFAULT 0);
+      compratore_id INTEGER, stato TEXT, prova INTEGER DEFAULT 0,
+      da_ospite INTEGER DEFAULT 0);
     CREATE TABLE feedback(ordine_id INTEGER, da_tg_id INTEGER,
       per_tg_id INTEGER, voto INTEGER);
     """)
@@ -38596,7 +38608,8 @@ def prove_inviti():
           UNIQUE(tg_id, tipo, riferimento));
         CREATE TABLE ordini(id INTEGER PRIMARY KEY, venditore_id INTEGER,
           compratore_id INTEGER, stato TEXT DEFAULT 'released',
-          prova INTEGER DEFAULT 0);
+          prova INTEGER DEFAULT 0,
+      da_ospite INTEGER DEFAULT 0);
         CREATE TABLE feedback(ordine_id INTEGER, da_tg_id INTEGER,
           per_tg_id INTEGER, voto INTEGER);
         """ + ddl("inviti") + "\n" + ddl("inviti_codici") + "\n"
@@ -43662,7 +43675,8 @@ def prove_vetrina_canale():
         CREATE TABLE annunci(id INTEGER PRIMARY KEY, titolo TEXT,
                              creato INTEGER, stato TEXT);
         CREATE TABLE ordini(id INTEGER PRIMARY KEY, annuncio_id INTEGER,
-                            quantita INTEGER, stato TEXT, creato INTEGER);
+                            quantita INTEGER, stato TEXT, creato INTEGER,
+                            da_ospite INTEGER DEFAULT 0);
         CREATE TABLE ordine_righe(ordine_id INTEGER, annuncio_id INTEGER,
                                   titolo TEXT, quantita INTEGER);
         CREATE TABLE timbri(nome TEXT PRIMARY KEY, valore TEXT DEFAULT '',
@@ -43681,16 +43695,16 @@ def prove_vetrina_canale():
                     (i, tit, quando, stato))
     # tre ordini mono sul miele (uno pagato x3, uno pagato x1) e uno
     # ancora 'creato', che NON conta: li' i sats non sono in cassaforte
-    con.execute("INSERT INTO ordini VALUES(1,1,3,'locked',?)", (ora - 3600,))
-    con.execute("INSERT INTO ordini VALUES(2,1,1,'released',?)", (ora - 7200,))
-    con.execute("INSERT INTO ordini VALUES(3,2,9,'creato',?)", (ora - 60,))
-    con.execute("INSERT INTO ordini VALUES(4,2,9,'annullato',?)", (ora - 60,))
+    con.execute("INSERT INTO ordini(id,annuncio_id,quantita,stato,creato) VALUES(1,1,3,'locked',?)", (ora - 3600,))
+    con.execute("INSERT INTO ordini(id,annuncio_id,quantita,stato,creato) VALUES(2,1,1,'released',?)", (ora - 7200,))
+    con.execute("INSERT INTO ordini(id,annuncio_id,quantita,stato,creato) VALUES(3,2,9,'creato',?)", (ora - 60,))
+    con.execute("INSERT INTO ordini(id,annuncio_id,quantita,stato,creato) VALUES(4,2,9,'annullato',?)", (ora - 60,))
     # un SET: la testata ha annuncio_id=0 e la merce sta nelle righe
-    con.execute("INSERT INTO ordini VALUES(5,0,3,'shipped',?)", (ora - 1800,))
+    con.execute("INSERT INTO ordini(id,annuncio_id,quantita,stato,creato) VALUES(5,0,3,'shipped',?)", (ora - 1800,))
     con.execute("INSERT INTO ordine_righe VALUES(5,2,'Cuffie AKG',2)")
     con.execute("INSERT INTO ordine_righe VALUES(5,3,'Jade',1)")
     # un ordine fuori finestra: non deve entrare in nessun conto
-    con.execute("INSERT INTO ordini VALUES(6,1,50,'released',?)",
+    con.execute("INSERT INTO ordini(id,annuncio_id,quantita,stato,creato) VALUES(6,1,50,'released',?)",
                 (da - 3600,))
     con.commit()
     amb2 = {}
@@ -43709,6 +43723,15 @@ def prove_vetrina_canale():
     prova("le cuffie contano i pezzi del set",
           ("Cuffie AKG", 2), (top[1]["titolo"], top[1]["pezzi"]))
     prova("e la Jade ne ha uno", ("Jade", 1), (top[2]["titolo"], top[2]["pezzi"]))
+    # (28 dic 2026, #131) COMPRARE DA SE' STESSI SENZA ACCOUNT non fa podio,
+    # da solo o in un set; resta un ordine della settimana
+    con.execute("INSERT INTO ordini VALUES(7,3,99,'locked',?,1)", (ora - 60,))
+    con.execute("INSERT INTO ordini VALUES(8,0,99,'locked',?,1)", (ora - 60,))
+    con.execute("INSERT INTO ordine_righe VALUES(8,3,'Jade',99)")
+    prova("cento pezzi comprati senza account non muovono il podio",
+          (3, 5, top), amb2["_conta_settimana"](con, da))
+    con.execute("DELETE FROM ordini WHERE id>6")
+    con.execute("DELETE FROM ordine_righe WHERE ordine_id=8")
     # IL PAREGGIO E' STABILE: due articoli con gli stessi pezzi non si
     # scambiano di posto a ogni chiamata.
     prova("il pareggio non balla",
@@ -120537,7 +120560,9 @@ def prove_feedback_confermato():
     # ---- 5. I due punti d'uso, e il giudice unico della vista.
     ordine = pezzo_js(mini, "function openOrder(", fine="\n  go('ordine');")
     prova("il pannello passa dal giudice", True,
-          "${puoiLasciareFeedback(o) ? feedbackPanel(o) : ''}" in ordine)
+          # (28 dic 2026, #131) dentro, chi ha comprato senza account
+          "${puoiLasciareFeedback(o) ? (o.daOspite && !o.mioVoto ? "
+          "notaFeedbackOspite(o) : feedbackPanel(o)) : ''}" in ordine)
     prova("...e il letterale non torna", False,
           "['released','refunded'].includes(s) && o.role!=='admin'" in ordine)
     # LA TRUST-NOTE E IL PANNELLO RISPONDONO ALLA STESSA DOMANDA: la
@@ -227870,7 +227895,7 @@ def prove_mancia_venditore():
           "mancia:o.mancia||null," in mini)
     prova("il riquadro sta accanto al voto", True,
           # (6 dic 2026, passi-ovunque: il voto ha i segni del trasloco)
-          "<!--riq:voto-->${puoiLasciareFeedback(o) ? feedbackPanel(o) : ''}<!--/riq:voto-->\n      ${pannelloMancia(o)}" in mini)
+          "feedbackPanel(o)) : ''}<!--/riq:voto-->\n      ${pannelloMancia(o)}" in mini)
     blocco = pezzo_js(mini, "/* ═══ LA MANCIA AL VENDITORE",
                       "/* ---- feedback reciproco a affare concluso ---- */")
     prova("il foglio non chiede mai il Lightning address", True,
@@ -244358,7 +244383,7 @@ def prove_link_pagamento():
         " payout_stato TEXT DEFAULT '', cassaforte TEXT DEFAULT 'nodo',"
         " spese_rese_sats INTEGER DEFAULT 0, codici_venditore INTEGER DEFAULT 0,"
         " pagata_da_annullata_il INTEGER DEFAULT 0, invoice_rimborso TEXT DEFAULT '',"
-        " aggiornato INTEGER DEFAULT 0);"
+        " aggiornato INTEGER DEFAULT 0, da_ospite INTEGER DEFAULT 0);"
         "CREATE TABLE giroconti(ordine_id INTEGER, stato TEXT, ordine_mostro TEXT);"
         "CREATE TABLE via_euro_scambi(ordine_p2p TEXT, compratore INTEGER,"
         " ordine INTEGER, creato INTEGER, euro TEXT DEFAULT '');"
@@ -251109,12 +251134,15 @@ def prove_cure_sbaratto_gruppo4():
     for t in ("salvadanaio_impegni", "salvadanaio_oc_impegni"):
         conr.execute(f"CREATE TABLE {t}(sats INTEGER, euro INTEGER, fiat TEXT, metodo TEXT, "
                      "compratore_tg INTEGER, chiuso_il INTEGER, venditore_tg INTEGER, "
-                     "stato TEXT, quanto TEXT)")
-    conr.executemany("INSERT INTO salvadanaio_impegni VALUES(?,?,?,?,?,?,?,?,?)",
+                     "stato TEXT, quanto TEXT, ordine_id INTEGER, oc_ordine INTEGER)")
+    conr.executemany("INSERT INTO salvadanaio_impegni VALUES(?,?,?,?,?,?,?,?,?,0,0)",
                      [(4600, 2.14, "EUR", "Satispay", 2, 100, 1, "pagato", ""),
                       (23000, 10, "EUR", "Satispay", 3, 200, 1, "pagato", "")])
     ambr = {"sqlite3": _sq, "riacquisto_collegati": lambda c, a, b: False,
             "salvadanaio_cifra": ci}
+    ambr.update(RIACQUISTO_TABELLE=(("salvadanaio_impegni", "ln", "ordine_id"),
+                                    ("salvadanaio_oc_impegni", "oc", "oc_ordine")),
+                riacquisto_da_ospite=lambda *a: False)
     exec(pezzo("ricarica_vendite"), ambr)
     rv = ambr["ricarica_vendite"](conr, 1)
     prova("...la ricarica tiene i centesimi degli euro presi (2,14 resta 2,14, 10 resta 10)",
@@ -252350,6 +252378,7 @@ def prove_incentivi_salvadanaio():
         for t in ("salvadanaio_impegni", "salvadanaio_oc_impegni"):
             con.execute(f"CREATE TABLE {t}(id INTEGER PRIMARY KEY, venditore_tg INTEGER, "
                         "compratore_tg INTEGER, sats INTEGER, stato TEXT, chiuso_il INTEGER, "
+                        "ordine_id INTEGER DEFAULT 0, oc_ordine INTEGER DEFAULT 0, "
                         "guad_premio_sats INTEGER DEFAULT 0, guad_risparmio_sats INTEGER DEFAULT 0)")
         con.execute("CREATE TABLE salvadanaio_conti(tg_id INTEGER PRIMARY KEY, recapiti TEXT, "
                     "acceso INTEGER DEFAULT 1)")
@@ -252732,6 +252761,7 @@ def prove_ricarica_salvadanaio():
         con.row_factory = _sq.Row
         for t in ("salvadanaio_impegni", "salvadanaio_oc_impegni"):
             con.execute(f"CREATE TABLE {t}(id INTEGER PRIMARY KEY, venditore_tg INTEGER, "
+                        "ordine_id INTEGER DEFAULT 0, oc_ordine INTEGER DEFAULT 0, "
                         "compratore_tg INTEGER, sats INTEGER, euro INTEGER, fiat TEXT, "
                         "metodo TEXT, stato TEXT, chiuso_il INTEGER)")
         con.execute("CREATE TABLE salvadanaio_conti(tg_id INTEGER PRIMARY KEY, recapiti TEXT)")
@@ -255814,7 +255844,7 @@ def _prove_woo_cassa_onchain(banco, gira, CONTI, CONTO_R2, _HTTPExc, blocco,
           " con la stessa transazione", ("inviato", "garanzia", 1),
           (a, b.pag()["stato"], len(b.inviate)))
     prova("...come nella cassa Lightning, niente credito di riacquisto", True,
-          'if not r["compratore_tg"] or riacquisto_collegati(' in _SORGENTE)
+          'if (not r["compratore_tg"] or riacquisto_collegati(' in pezzo("riacquisto_vendite"))
 
     # --- CONTROPROVE
     rotto = sito(sorgente=blocco.replace(
@@ -261151,6 +261181,7 @@ def prove_compra_ospite():
     chiuso di quel che un ospite scrive guardato contro TUTTE le rotte, i
     giudici puri, e la pagina: la chiave che non esce, il link tolto dalla
     barra prima di ogni altro script, il link salvato prima di pagare."""
+    import sqlite3
     print("\n🛒 Comprare senza account")
     mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
     i = _SORGENTE.index("_OSPITE_SCRIVE = re.compile(")
@@ -261201,6 +261232,38 @@ def prove_compra_ospite():
           (caro(100_000, 1e5) == "", caro(101_000, 1e5) == "", caro(1000, 0) == "", caro(1000, None) == ""))
     amb2["OSPITE_MAX_EURO"] = 0
     prova("...a zero nessun tetto", "", caro(10**8, 0))
+
+    # --- 2a. niente punti a nessuno (28 dic 2026, #131) ---
+    # il giro intero sta nel collaudo; qui i pezzi che la' non passano
+    segno = {"_campo": lambda o, k, d="": o.get(k, d), "sqlite3": sqlite3}
+    exec(pezzo("da_ospite") + "\n" + pezzo("_senza_invito") + "\n"
+         + pezzo("riacquisto_da_ospite"), segno)
+    avviso = "↩️ <b>Rimborso</b> in arrivo. ⭐ Com'è andata? Lascia un feedback."
+    prova("l'avviso di un acquisto senza account non invita al feedback, gli altri si'",
+          ("↩️ <b>Rimborso</b> in arrivo.", avviso, avviso),
+          (segno["_senza_invito"]({"da_ospite": 1}, avviso), segno["_senza_invito"]({"da_ospite": 0}, avviso),
+           segno["_senza_invito"]({}, avviso)))
+    c = sqlite3.connect(":memory:")
+    di_ospite = segno["riacquisto_da_ospite"]
+    prova("senza tabelle non e' di un ospite", (False, False), (di_ospite(c, "ln", 1), di_ospite(c, "oc", 1)))
+    c.executescript(
+        "CREATE TABLE utenti(tg_id INTEGER, ospite INTEGER); CREATE TABLE ordini(id INTEGER, da_ospite INTEGER);"
+        "CREATE TABLE onchain_ordini(id INTEGER, ordine_id INTEGER, compratore_id INTEGER);"
+        "INSERT INTO utenti VALUES(-1,1),(-2,0); INSERT INTO ordini VALUES(10,1),(11,0);"
+        # 1: pagato da un ospite che poi si e' cancellato; 2: pagato, normale;
+        # 3 e 4: non ancora un ordine, risponde l'account
+        "INSERT INTO onchain_ordini VALUES(1,10,-9),(2,11,-2),(3,0,-1),(4,0,-2);")
+    prova("Lightning: il segno dell'ordine", [True, False, False], [di_ospite(c, "ln", n) for n in (10, 11, 99)])
+    prova("on-chain: il segno dell'ordine, e prima che nasca l'account", [True, False, True, False, False],
+          [di_ospite(c, "oc", n) for n in (1, 2, 3, 4, -5)])
+    c.close()
+    fb = codice(pezzo("lascia_feedback"))
+    prova("il feedback si ferma prima delle foto e di nuovo dentro la transazione", (2, True),
+          (fb.count("if da_ospite(o):"), fb.index("if da_ospite(o):") < fb.index("_carica_foto_recensione(")))
+    prova("la pagina al posto del modulo dice perche', a tutte e due le parti", (True, True, True), (
+        "o.daOspite && !o.mioVoto ? notaFeedbackOspite(o) : feedbackPanel(o)" in mini,
+        "daOspite:!!o.da_ospite" in mini,
+        "o.role==='buyer'" in pezzo_js(mini, "function notaFeedbackOspite(o){", "\n}\n")))
 
     # --- 2b. l'avvio (27 dic 2026, #120) ---
     # `init_db()` gira all'import, a meta' di server.py: la passata delle

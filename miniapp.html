@@ -20719,20 +20719,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '9d656d806e';
+const LINGUA_VER = '85d2759895';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '0f9423310d';
+const LINGUA_VER_ES = 'f7d876004e';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = 'bbcce47170';
-const LINGUA_VER_FR = '2922e6b17c';
+const LINGUA_VER_DE = '8d4fb263ea';
+const LINGUA_VER_FR = '344a6be75e';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -29165,6 +29165,9 @@ function mapOrder(o){
        passato di qui (0 = mai). Su 'confirmed' dice che a chiudere
        l'affare e' stato il TEMPO e non una persona */
     sbloccatoAuto:o.sbloccato_auto_il||0,
+    /* l'ha comprato chi non ha un account (28 dic 2026, #131): niente
+       feedback da nessuna delle due parti (`da_ospite` del server) */
+    daOspite:!!o.da_ospite,
     /* il conto scomposto (lug 2026): listing.price resta il TOTALE
        in cassaforte, le quote dicono com'e' fatto */
     consegnaScelta:o.consegna_scelta||'', spedSats:o.spedizione_sats||0,
@@ -60588,7 +60591,7 @@ function openOrder(id){
       ${notaChiusoDalTimer(o, s)}
       ${notaFermo(o)}
       ${bottoneSollecito(o)}
-      <!--riq:voto-->${puoiLasciareFeedback(o) ? feedbackPanel(o) : ''}<!--/riq:voto-->
+      <!--riq:voto-->${puoiLasciareFeedback(o) ? (o.daOspite && !o.mioVoto ? notaFeedbackOspite(o) : feedbackPanel(o)) : ''}<!--/riq:voto-->
       ${pannelloMancia(o)}
       ${/* UN CODICE ALLA VOLTA (16 nov 2026): a codici aperti la
             disputa e' il «⚠️ Non funziona» del codice di turno, nel
@@ -64129,6 +64132,13 @@ function feedbackPanel(o){
       <button class="btn primary fb-invia" onclick="inviaFeedback(this)">⭐ Invia il feedback</button>
       ${ricevuto}
     </div>`;
+}
+/* al posto del modulo, quando ha comprato chi non ha un account (28 dic
+   2026, #131): il server rifiuta il voto delle due parti */
+function notaFeedbackOspite(o){
+  return `<div class="trust-note">⭐ <span>${o.role==='buyer'
+    ? 'Per lasciare un feedback collega Telegram, qui in Ordini: senza account non si può.'
+    : 'Chi ha comprato non ha un account: quest\'ordine non dà feedback, XP o vendite contate.'}</span></div>`;
 }
 /* la scelta delle foto, uguale nel modulo nuovo e nella modifica (25 dic
    2026): il bottone con le miniature e chi le vedra' */

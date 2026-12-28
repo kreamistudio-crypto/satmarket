@@ -19,6 +19,7 @@ usa-e-getta (`collaudo_accesso_di_casa.avvio`). Le domande:
 
 USO:  python collaudo_compra_ospite.py
 """
+import asyncio
 import sys
 
 import collaudo_accesso_di_casa as casa
@@ -211,6 +212,105 @@ def main():
         con.execute("SELECT npub_accesso FROM utenti WHERE tg_id=777").fetchone()[0]))
     prova("IL VECCHIO LINK NON APRE L'ACCOUNT TELEGRAM", 404,
           entra(browser(), sk, solo_aperto=True).status_code)
+
+    print("\n[niente punti da un acquisto senza account (#131)]")
+
+    async def pagato(*a, **k):
+        return SRV.PAGATO
+
+    async def bolt(*a, **k):
+        return "lnbcfinta"
+    SRV.paga_venditore, SRV.invoice_da_ln_address = pagato, bolt
+    SRV._SECCHI.clear()
+
+    def chi_vende():
+        u = con.execute("SELECT vendite_ok, xp, n_feedback FROM utenti WHERE tg_id=222").fetchone()
+        return (*u, SRV._dati_distintivi(con, 222)["vendite"], SRV._vendite_concluse(con, 222),
+                SRV._dati_classifica(con)[3].get(222, 0), len(SRV._conta_settimana(con, 0)[2]))
+
+    def concluso(chi, cosa):
+        n = compra(chi, cosa)[1]["ordine_id"]
+        con.execute("UPDATE ordini SET stato='delivered' WHERE id=?", (n,))
+        con.commit()
+        chi.post(f"/api/orders/{n}/conferma", json={})
+        return n, con.execute("SELECT stato FROM ordini WHERE id=?", (n,)).fetchone()[0]
+
+    def voto(chi, n):
+        r = chi.post(f"/api/orders/{n}/feedback", json={"voto": 5, "commento": "Ottimo"})
+        return r.status_code, r.json().get("detail", "")
+    con.execute("UPDATE ordini SET stato='annullato'")
+    con.commit()
+    partenza = chi_vende()
+    osp, sk_osp = browser(), nuova_chiave()
+    entra(osp, sk_osp, ospite=True)
+    id_osp = osp.get("/api/me").json()["tg_id"]
+    n1, stato = concluso(osp, libro)
+    prova("un ospite conferma: l'ordine si chiude e i sats escono", "released", stato)
+    prova("...e il profilo di chi vende non si muove di un punto", partenza, chi_vende())
+    prova("...ne' quello di chi compra", (0, 0), tuple(con.execute(
+        "SELECT acquisti_ok, xp FROM utenti WHERE tg_id=?", (id_osp,)).fetchone()))
+    prova("niente codici digitali da una vendita cosi'", False, SRV.venditore_puo_digitale(222))
+    prova("la recensione no, e si dice perche'", (400, SRV.MSG_FEEDBACK_OSPITE), voto(osp, n1))
+    prova("...l'ordine lo dice alla pagina", 1,
+          [o["da_ospite"] for o in osp.get("/api/orders").json() if o["id"] == n1][0])
+
+    print("[...ne' dai sats del salvadanaio]")
+
+    def vendita_sats(ordine, compratore):
+        con.execute("DELETE FROM salvadanaio_impegni")
+        campi = {r[1]: 1 for r in con.execute("PRAGMA table_info(salvadanaio_impegni)")
+                 if r[3] and r[4] is None and not r[5]}
+        campi.update({"ordine_id": ordine, "venditore_tg": 333, "compratore_tg": compratore,
+                      "sats": 20_000, "stato": "pagato", "chiuso_il": int(SRV.time.time())})
+        con.execute(f"INSERT INTO salvadanaio_impegni({','.join(campi)}) VALUES({','.join('?' * len(campi))})",
+                    tuple(campi.values()))
+        con.commit()
+        asyncio.run(SRV.giro_xp_salvadanaio())
+        return (SRV.riacquisto_credito_di(con, 333)["residuo"], len(SRV.ricarica_vendite(con, 333, 0)),
+                con.execute("SELECT xp FROM utenti WHERE tg_id=333").fetchone()[0] > 0)
+    prova("a un ospite: niente credito, niente ricarica, niente XP", (0, 0, False), vendita_sats(n1, id_osp))
+
+    print("[chi si cancella non si porta via il segno]")
+    via, sk_via = browser(), nuova_chiave()
+    entra(via, sk_via, ospite=True)
+    id_via = via.get("/api/me").json()["tg_id"]
+    n2, _ = concluso(via, libro)
+    SRV.esegui_cancellazione(id_via)
+    prova("cancellato l'ospite, chi vende resta com'era", partenza, chi_vende())
+    prova("...e il salvadanaio anche", (0, 0, False), vendita_sats(n2, id_via))
+
+    print("[collegato a Telegram torna un ordine come gli altri]")
+    con.execute("INSERT INTO utenti(tg_id,nome,negozio,registrato) VALUES(888,'Caio','neg88888',1)")
+    con.commit()
+    SRV.esegui_fusione(888, id_osp)
+    segno = lambda n: con.execute("SELECT da_ospite FROM ordini WHERE id=?", (n,)).fetchone()[0]
+    prova("il segno se ne va", 0, segno(n1))
+    furbo, sk_furbo = browser(), nuova_chiave()
+    entra(furbo, sk_furbo, ospite=True)
+    n3, _ = concluso(furbo, libro)
+    SRV.esegui_fusione(222, furbo.get("/api/me").json()["tg_id"])
+    prova("MA NON SE A COLLEGARLO E' CHI GLI HA VENDUTO", 1, segno(n3))
+
+    print("[gli ordini nati prima del segno lo prendono all'avvio]")
+    con.execute("DROP TRIGGER ordini_da_ospite")
+    con.execute("ALTER TABLE ordini DROP COLUMN da_ospite")
+    con.commit()
+    tardi = browser()
+    entra(tardi, nuova_chiave(), ospite=True)
+    n5, n6 = compra(tardi, libro)[1]["ordine_id"], compra(normale, libro)[1]["ordine_id"]
+    SRV.init_db()
+    prova("quello dell'ospite si', quello di chi ha un account no", (1, 0), (segno(n5), segno(n6)))
+
+    print("[chi ha un account conta come sempre]")
+    con.execute("UPDATE ordini SET stato='annullato'")
+    con.commit()
+    n4, _ = concluso(normale, libro)
+    prima, dopo = partenza, chi_vende()
+    prova("vendite, XP, distintivi, link, classifica, podio", [True] * 6,
+          [dopo[i] > prima[i] for i in (0, 1, 3, 4, 5, 6)])
+    prova("...il feedback, e i codici digitali", (200, True), (voto(normale, n4)[0], SRV.venditore_puo_digitale(222)))
+    prova("...e il salvadanaio: credito, ricarica, XP", (20_000, 1, True),
+          vendita_sats(n4, normale.get("/api/me").json()["tg_id"]))
 
     print("\n[la leva, e il freno]")
     SRV.COMPRA_DA_OSPITE = False

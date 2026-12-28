@@ -20401,5 +20401,8 @@
   "🧩 Il plugin WooCommerce è scaduto: sul tuo sito non arrivano più ordini e pagamenti nuovi, quelli in corso finiscono. Lo riaccendi dal Profilo, in «Carica prodotti» → WooCommerce.": "🧩 El plugin de WooCommerce ha caducado: a tu sitio ya no llegan pedidos ni pagos nuevos, los que están en curso terminan. Lo reactivas desde el Perfil, en «Cargar productos» → WooCommerce.",
   "Il plugin è già pagato fino al {}.": "El plugin ya está pagado hasta el {}.",
   "del plugin WooCommerce": "del plugin de WooCommerce",
+  "Per lasciare un feedback collega Telegram, qui in Ordini: senza account non si può.": "Para dejar una valoración conecta Telegram, aquí en Pedidos: sin cuenta no se puede.",
+  "Chi ha comprato non ha un account: quest'ordine non dà feedback, XP o vendite contate.": "Quien ha comprado no tiene cuenta: este pedido no da valoraciones, XP ni ventas contadas.",
+  "Un acquisto senza account non ha feedback: serve che chi ha comprato colleghi Telegram dalla scheda Ordini": "Una compra sin cuenta no tiene valoraciones: quien ha comprado tiene que conectar Telegram desde la pestaña Pedidos",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('es');

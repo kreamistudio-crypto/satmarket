@@ -2434,3 +2434,9 @@ frase: Il plugin per il tuo sito WooCommerce ora costa 49 € l'anno, pagati in 
 dove: Profilo → «📥 Carica prodotti» → WooCommerce → il tuo negozio → «Attiva per 49 €».
 leva: WOO_PREZZO_EURO (49 di serie; 0 = gratis per tutti)
 pubblico: no
+
+## 2026-12-28 · ospite-niente-punti
+frase: Un acquisto fatto senza account funziona come sempre, ma non dà recensioni, XP o vendite contate, né a chi compra né a chi vende: così nessuno può gonfiarsi il profilo comprando da sé stesso. Chi ha comprato può collegare Telegram e lasciare il feedback.
+dove: Nella pagina di un ordine concluso comprato senza account, al posto di «⭐ Lascia un feedback».
+leva: nessuna
+pubblico: no

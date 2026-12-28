@@ -105966,3 +105966,19 @@ DA SAPERE. Il prezzo è in euro e la fattura in sats al cambio di quel momento; 
 PROVATO. Sezione nuova `prove_woo_canone` (chi aveva la chiave, chi deve pagare, la fattura e la sua ripresa, l'incasso una volta sola, il rinnovo, la scadenza, gli avvisi, il rimborso, i comandi, il riquadro del Profilo), con le controprove; le sezioni del plugin e della cassa come prima. Un giro intero col server vero e soldi finti: `/woo`, il tasto nel Profilo, la fattura, la chiave che compare, la scadenza. L'aggiornamento vero: un database fatto dal server di prima con un negozio «solo $₿aratto» (il caso di «Un tempo per te»), aperto da questo: gratis, cassa mai ferma, nessun avviso nemmeno fra due anni.
 
 MAI PROVATO: una fattura vera pagata, il Profilo su un telefono, sul collaudo. Si vende dopo il primo ordine vero riuscito sul sito di Luca.
+
+## Gli acquisti senza account non danno punti né recensioni (28 dic 2026, #131)
+
+COSA. Un utente ha provato «Compra senza account» sul proprio annuncio, e il server glielo lascia fare: rifiuta solo lo stesso account, e un ospite è un altro. Provato su una copia di main: cinque acquisti da ospite davano cinque vendite, cinque recensioni da cinque persone diverse, 150 XP, un livello, «Stimato», e la prima vendita apriva i codici digitali, che è un freno antitruffa. In sats non costa quasi niente, perché tornano a chi vende. Card di Andrea: «Sì, niente punti dagli ospiti». L'ordine funziona uguale (cassa, garanzia, disputa, incasso) ma non dà reputazione a nessuna delle due parti.
+
+COME. `ordini.da_ospite`, scritto dal trigger `ordini_da_ospite` da qualunque cassa l'ordine nasca (Lightning, euro, on-chain) e messo all'avvio su quelli già nati. Lo leggono: il rilascio (`vendite_ok`, `acquisti_ok`, XP, e con loro la quota di chi ha invitato), `_dati_distintivi`, `_dati_classifica`, il podio di `_conta_settimana`, `_vendite_concluse` (i link di pagamento), i nomi protetti dai sosia, il feedback di tutte e due le parti, e il salvadanaio (`riacquisto_vendite`, `ricarica_vendite`, `giro_xp_salvadanaio`, via `riacquisto_da_ospite`).
+
+DECISIONI. Il segno sta sull'ordine e non si chiede all'account: un ospite che si cancella, o si unisce a Telegram, non lascia niente a cui chiederlo, e nel salvadanaio resta il suo numero di prima. «Collega Telegram» toglie il segno, così la recensione si può lasciare; NON lo toglie se a collegarlo è chi ha venduto. XP e vendite contate non si danno dopo: contano solo se l'ospite si collega prima che l'ordine si chiuda. Fra gli ordini della settimana gli acquisti senza account restano, perché sono ordini veri: escono solo dal podio. Le dispute perse contano sempre. I premi fedeltà restano: li paga il negozio.
+
+SCARTATE. Vietare all'ospite il salvadanaio di chi vende l'oggetto: senza XP né credito non ci guadagna niente, e toglierebbe un modo di pagare a chi compra davvero. Riconoscere chi compra da sé stesso dal browser o dall'IP: sbaglia con chi sta sulla stessa rete e si aggira col telefono.
+
+DA SAPERE. Anche chi vende davvero a un ospite non prende punti: la pagina dell'ordine lo dice. Chi usa un secondo account Telegram o Nostr c'era già prima e resta (`PIU_ACCOUNT_OVUNQUE` è la leva che li annota).
+
+PROVATO. `collaudo_compra_ospite` allungato col giro intero (rilascio, feedback, salvadanaio, cancellazione, unione, chi ha un account); `prove_compra_ospite` per l'on-chain e gli avvisi di rimborso.
+
+MAI PROVATO: sul telefono, con un ordine vero, un acquisto on-chain di un ospite dal salvadanaio fino in fondo.

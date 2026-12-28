@@ -7660,6 +7660,15 @@ def e_ospite(tg_id, con=None) -> bool:
     return bool(r and r[0])
 
 
+def da_ospite(o) -> bool:
+    """PURA: quest'ordine l'ha fatto chi compra senza account? Allora non da'
+    recensioni, XP, vendite contate, podio ne' credito, a nessuna delle due
+    parti (28 dic 2026, #131, scelta di Andrea): chi vende comprerebbe da se
+    stesso quante volte vuole, e i sats gli tornano. Vale anche per una
+    vendita vera: da qui le due non si distinguono."""
+    return bool(int(_campo(o, "da_ospite", 0) or 0))
+
+
 def _dati_distintivi(con, tg_id: int) -> dict | None:
     """I numeri veri su cui si giudicano i criteri, ricalcolati sempre
     dalle tabelle (mai da contatori)."""
@@ -7679,10 +7688,11 @@ def _dati_distintivi(con, tg_id: int) -> dict | None:
         coorte=u["coorte"] or "",
         # `prova=0` ovunque si conti il COMMERCIO: gli ordini di
         # collaudo marcati da marca_prove.py non fanno curriculum
+        # (28 dic 2026, #131) e `da_ospite=0`: vedi `da_ospite`
         vendite=q("SELECT COUNT(*) FROM ordini WHERE venditore_id=? "
-                  "AND stato='released' AND prova=0", tg_id),
+                  "AND stato='released' AND prova=0 AND da_ospite=0", tg_id),
         acquisti=q("SELECT COUNT(*) FROM ordini WHERE compratore_id=? "
-                   "AND stato='released' AND prova=0", tg_id),
+                   "AND stato='released' AND prova=0 AND da_ospite=0", tg_id),
         # disputa persa: il venditore se fini' in rimborso, il
         # compratore se i sats andarono comunque al venditore
         dispute_perse=q("SELECT COUNT(*) FROM ordini WHERE disputata=1 "
@@ -7704,7 +7714,8 @@ def _dati_distintivi(con, tg_id: int) -> dict | None:
         # minuti (pulisci_ordini_fantasma): creato+30min e' il tetto
         # fisico del pagamento. Margine a favore del venditore.
         lampo=q("SELECT COUNT(*) FROM ordini WHERE venditore_id=? "
-                "AND stato='released' AND prova=0 AND spedito_il>0 "
+                "AND stato='released' AND prova=0 AND da_ospite=0 "
+                "AND spedito_il>0 "
                 "AND spedito_il-creato <= ?", tg_id, 86400 + 1800),
         # IL PUNTO NON SI CONTA DA UNA TABELLA: e' il codice negozio
         # che compare fra i punti accesi, e il ponte qui sopra dice
@@ -17328,6 +17339,25 @@ def init_db():
         con.execute("ALTER TABLE ordini ADD COLUMN prova INTEGER DEFAULT 0")
     except sqlite3.OperationalError:
         pass
+    # L'ACQUISTO SENZA ACCOUNT (28 dic 2026, #131): 1 = chi ha comprato era
+    # un ospite. Un ospite nuovo costa un tocco, quindi quest'ordine non da'
+    # reputazione a nessuno (`da_ospite`). Il segno sta sull'ORDINE e non si
+    # chiede all'account: un ospite che si cancella non lascia niente a cui
+    # chiederlo. Lo mette il trigger, da qualunque cassa l'ordine nasca; lo
+    # toglie solo «Collega Telegram» (`esegui_fusione`)
+    try:
+        con.execute("ALTER TABLE ordini ADD COLUMN da_ospite INTEGER DEFAULT 0")
+        con.execute("UPDATE ordini SET da_ospite=1 WHERE compratore_id IN "
+                    "(SELECT tg_id FROM utenti WHERE ospite=1)")
+    except sqlite3.OperationalError:
+        pass
+    con.execute("""CREATE TRIGGER IF NOT EXISTS ordini_da_ospite
+        AFTER INSERT ON ordini WHEN NEW.compratore_id < 0
+        BEGIN
+            UPDATE ordini SET da_ospite = 1 WHERE id = NEW.id AND EXISTS(
+                SELECT 1 FROM utenti WHERE tg_id = NEW.compratore_id
+                AND ospite = 1);
+        END""")
     # LA FATTURA LUNGA (23 nov 2026, giroconto interno): quando scade il
     # deposito pagato in euro nel P2P. 0 = la fattura di sempre.
     try:
@@ -25206,7 +25236,8 @@ def _tabelle_link_pagamento(con) -> None:
 
 def _vendite_concluse(con, tg_id) -> int:
     r = con.execute("SELECT COUNT(*) FROM ordini WHERE venditore_id=? "
-                    "AND stato='released'", (int(tg_id or 0),)).fetchone()
+                    "AND stato='released' AND da_ospite=0",
+                    (int(tg_id or 0),)).fetchone()
     return int(r[0] or 0) if r else 0
 
 
@@ -37068,6 +37099,11 @@ def esegui_fusione(id_telegram: int, id_nostr: int):
         vendite = con.execute(
             "UPDATE ordini SET venditore_id=? WHERE venditore_id=?",
             (id_telegram, id_nostr)).rowcount
+        # (28 dic 2026, #131) un ospite che si collega diventa qualcuno: il
+        # suo ordine torna un ordine come gli altri (la recensione si puo'
+        # lasciare). Ma non se a collegarlo e' chi gli ha venduto
+        con.execute("UPDATE ordini SET da_ospite=0 WHERE compratore_id=? "
+                    "AND venditore_id<>compratore_id", (id_telegram,))
         # I feedback sugli auto-scambi tra le due meta' muoiono: dopo la
         # migrazione quegli ordini avrebbero compratore = venditore, e
         # il voto a se stessi non ha senso (previene anche la collisione
@@ -52916,7 +52952,8 @@ def _dati_classifica(con):
     # `prova=0`: i collaudi marcati non sono commercio, e qui pesano
     # DOPPIO — fanno curriculum E rendono «reali» i recensori
     for r in con.execute("SELECT venditore_id, compratore_id FROM ordini "
-                         "WHERE stato='released' AND prova=0"):
+                         "WHERE stato='released' AND prova=0 "
+                         "AND da_ospite=0"):
         v, c = r["venditore_id"], r["compratore_id"]
         affari[v] = affari.get(v, 0) + 1
         affari[c] = affari.get(c, 0) + 1
@@ -94341,6 +94378,7 @@ def _nomi_protetti(con, tg_id: int) -> set:
         "SELECT tg_id FROM utenti WHERE promo_consigliato=1"))
     ids.update(r[0] for r in con.execute(
         "SELECT venditore_id FROM ordini WHERE stato='released' AND prova=0 "
+        "AND da_ospite=0 "
         "GROUP BY venditore_id HAVING COUNT(*)>=?",
         (PROFILO_MIO_SOSIA_VENDITE,)))
     ids.discard(tg_id)
@@ -136016,14 +136054,16 @@ async def _sblocca_sats(ordine_id: int, automatico: bool = False,
             # l'uscita on-chain si scrive on-chain (7 dic 2026, prova F)
             _segna_passo(con, "ordini", ordine_id, PASSO_ARRIVATO,
                          via=VIA_ONCHAIN if oc else VIA_LIGHTNING)
-            con.execute("UPDATE utenti SET vendite_ok=vendite_ok+1 WHERE tg_id=?",
-                        (o["venditore_id"],))
-            con.execute("UPDATE utenti SET acquisti_ok=acquisti_ok+1 WHERE tg_id=?",
-                        (o["compratore_id"],))
+            conta = not da_ospite(o)
+            if conta:
+                con.execute("UPDATE utenti SET vendite_ok=vendite_ok+1 WHERE tg_id=?",
+                            (o["venditore_id"],))
+                con.execute("UPDATE utenti SET acquisti_ok=acquisti_ok+1 WHERE tg_id=?",
+                            (o["compratore_id"],))
             con.commit()
             con.close()
             invito = ("⭐ Com'è andata? Apri l'ordine nella Mini App "
-                      "e lascia un feedback.")
+                      "e lascia un feedback.") if conta else ""
             # (26 ott 2026, il giro sul regtest) SE ERA LA FATTURA DI UNO
             # SWAP i sats non arrivano «nel wallet» in Lightning: arrivano
             # on-chain, meno la rete del ritiro, e confermati o no. A chi
@@ -136116,7 +136156,7 @@ async def _sblocca_sats(ordine_id: int, automatico: bool = False,
             # SOLO su released: rimborsato vuol dire che la merce e'
             # tornata indietro e lo scambio non c'e' stato.
             for chi, ruolo in ((o["venditore_id"], "venditore"),
-                               (o["compratore_id"], "compratore")):
+                               (o["compratore_id"], "compratore")) if conta else ():
                 await premia_xp(chi, "ordine",
                                 xp_ordine(o["prezzo_sats"], cambio, ruolo),
                                 f"ordine:{ordine_id}:{ruolo}")
@@ -136532,6 +136572,12 @@ def _scrivi_spedizione_mano(con, o) -> int:
     print(f"🤝 Ordine #{o['id']}: consegna a mano, {_fmt_sats(sped)} sats "
           f"di spedizione tornano a chi compra (riga #{rid})", flush=True)
     return rid
+
+
+def _senza_invito(o, testo: str) -> str:
+    """PURA: l'avviso di un ordine chiuso senza l'invito a lasciare un
+    feedback, che un acquisto senza account non ammette (`da_ospite`)."""
+    return testo.split(" ⭐")[0] if da_ospite(o) else testo
 
 
 def _msg_meno_spese_compratore(importo: int, spese: int, pagato: bool) -> str:
@@ -137034,10 +137080,11 @@ async def _rimborsa_compratore(ordine_id: int, solo_se=None) -> dict:
                 # l'avviso di annulla_vendita, qui si dice che i sats
                 # sono partiti
                 await notifica_ordine(o["compratore_id"], ordine_id,
+                               _senza_invito(o,
                                f"↩️ <b>Rimborso dell'ordine annullato:</b> "
                                f"<b>{_fmt_sats(importo)} sats</b> in arrivo nel "
                                f"tuo wallet, per intero. ⭐ Com'è andata? Apri "
-                               f"l'ordine nella Mini App e lascia un feedback.")
+                               f"l'ordine nella Mini App e lascia un feedback."))
                 await notifica_ordine(o["venditore_id"], ordine_id,
                                "↩️ Ordine annullato: i sats sono tornati per "
                                "intero all'acquirente.")
@@ -137070,23 +137117,25 @@ async def _rimborsa_compratore(ordine_id: int, solo_se=None) -> dict:
                 # che arriva e quella che resta a chi ha spedito, a chi
                 # vende dove trova la sua
                 await notifica_ordine(o["compratore_id"], ordine_id,
-                               _msg_meno_spese_compratore(importo, spese_rese,
-                                                          True))
+                               _senza_invito(o, _msg_meno_spese_compratore(
+                                   importo, spese_rese, True)))
                 await notifica_ordine(o["venditore_id"], ordine_id,
                                _msg_meno_spese_venditore(spese_rese, True)
                                + ("\n\n" + _coda_magazzino(magazzino)
                                   if magazzino else ""))
             else:
                 await notifica_ordine(o["compratore_id"], ordine_id,
+                               _senza_invito(o,
                                f"↩️ <b>Disputa risolta a tuo favore:</b> il rimborso di "
                                f"<b>{_fmt_sats(importo)} sats</b> è in arrivo nel tuo wallet. "
                                f"⭐ Com'è andata? Apri l'ordine nella Mini App e "
-                               f"lascia un feedback.")
+                               f"lascia un feedback."))
                 await notifica_ordine(o["venditore_id"], ordine_id,
+                               _senza_invito(o,
                                "⚖️ La disputa è stata risolta a favore dell'acquirente: "
                                "i sats gli sono stati rimborsati e l'annuncio è tornato "
                                "in vetrina. ⭐ Puoi lasciare un feedback dall'ordine "
-                               "nella Mini App."
+                               "nella Mini App.")
                                + ("\n\n" + _coda_magazzino(magazzino)
                                   if magazzino else ""))
             # Il polso dei moderatori: anche gli esiti storti contano
@@ -146852,6 +146901,10 @@ async def togli_da_blossom(urls: list) -> None:
                   f"({type(e).__name__})", flush=True)
 
 
+MSG_FEEDBACK_OSPITE = ("Un acquisto senza account non ha feedback: serve che chi "
+                       "ha comprato colleghi Telegram dalla scheda Ordini")
+
+
 @app.post("/api/orders/{ordine_id}/feedback")
 async def lascia_feedback(ordine_id: int, req: Request,
                           x_tg_init_data: str = Header(""),
@@ -146916,6 +146969,8 @@ async def lascia_feedback(ordine_id: int, req: Request,
                                   o["sbloccato_auto_il"])
                 or _annullata_pagata(o)):
             raise HTTPException(400, "Il feedback si lascia a affare concluso")
+        if da_ospite(o):
+            raise HTTPException(400, MSG_FEEDBACK_OSPITE)
         if gia:
             raise HTTPException(400, "Hai già lasciato il feedback "
                                      "per questo ordine")
@@ -146941,6 +146996,9 @@ async def lascia_feedback(ordine_id: int, req: Request,
                 or _annullata_pagata(o)):
             con.rollback()
             raise HTTPException(400, "Il feedback si lascia a affare concluso")
+        if da_ospite(o):        # (28 dic 2026, #131) da nessuna delle due parti
+            con.rollback()
+            raise HTTPException(400, MSG_FEEDBACK_OSPITE)
         per = (o["venditore_id"] if user["id"] == o["compratore_id"]
                else o["compratore_id"])
         if per == user["id"]:
@@ -158756,7 +158814,9 @@ def _conta_settimana(con, da: int) -> tuple[int, int, list]:
     arriva dal JOIN, e un annuncio sparito nel frattempo esce dal
     conto invece di comparire senza nome. Pareggio su `annuncio_id`
     DESC: senza, due articoli con gli stessi pezzi si scambierebbero
-    di posto a ogni chiamata."""
+    di posto a ogni chiamata.
+    Gli acquisti senza account restano fra gli ordini ma non fanno
+    podio (28 dic 2026, #131: vedi `da_ospite`)."""
     vivi = "o.stato NOT IN ('creato','annullato')"
     nuovi = con.execute(
         "SELECT COUNT(*) AS n FROM annunci WHERE creato>=? "
@@ -158768,11 +158828,11 @@ def _conta_settimana(con, da: int) -> tuple[int, int, list]:
         "SELECT annuncio_id, titolo, SUM(pezzi) AS pezzi FROM ("
         f"  SELECT o.annuncio_id, a.titolo AS titolo, o.quantita AS pezzi "
         f"  FROM ordini o JOIN annunci a ON a.id=o.annuncio_id "
-        f"  WHERE o.creato>=? AND {vivi} AND o.annuncio_id<>0 "
+        f"  WHERE o.creato>=? AND {vivi} AND o.annuncio_id<>0 AND o.da_ospite=0 "
         "  UNION ALL "
         f"  SELECT r.annuncio_id, r.titolo AS titolo, r.quantita AS pezzi "
         f"  FROM ordine_righe r JOIN ordini o ON o.id=r.ordine_id "
-        f"  WHERE o.creato>=? AND {vivi}"
+        f"  WHERE o.creato>=? AND {vivi} AND o.da_ospite=0"
         ") GROUP BY annuncio_id, titolo "
         "ORDER BY pezzi DESC, annuncio_id DESC LIMIT 12", (da, da)).fetchall()
     # (7 dic 2026) un articolo per adulti non sale sul podio del canale:
@@ -189273,21 +189333,49 @@ def riacquisto_collegati(con, a, b) -> bool:
     return bool(r)
 
 
+# le due tabelle delle vendite dal salvadanaio: il segno dei riferimenti e la
+# colonna che dice di quale acquisto erano
+RIACQUISTO_TABELLE = (("salvadanaio_impegni", "ln", "ordine_id"),
+                      ("salvadanaio_oc_impegni", "oc", "oc_ordine"))
+
+
+def riacquisto_da_ospite(con, segno: str, ordine) -> bool:
+    """I sats li ha presi chi compra senza account? Niente credito e niente
+    XP (`da_ospite`). `ordine` = l'ordine della vendita: quello del mercatino
+    ('ln') o l'acquisto on-chain ('oc'), che finche' non e' pagato un ordine
+    non ce l'ha e risponde per l'account."""
+    try:
+        if segno == "oc":
+            r = con.execute(
+                "SELECT COALESCE(o.da_ospite, u.ospite) FROM onchain_ordini x "
+                "LEFT JOIN ordini o ON o.id=x.ordine_id "
+                "LEFT JOIN utenti u ON u.tg_id=x.compratore_id WHERE x.id=?",
+                (int(ordine or 0),)).fetchone()
+        else:
+            r = con.execute("SELECT da_ospite FROM ordini WHERE id=?",
+                            (int(ordine or 0),)).fetchone()
+    except sqlite3.OperationalError:
+        return False
+    return bool(r and r[0])
+
+
 def riacquisto_vendite(con, tg_id, da: int = 0) -> list:
     """Le vendite dal salvadanaio che danno credito: PAGATE, Lightning e
-    on-chain, e mai a un account collegato. [(quando, sats, rif)]."""
+    on-chain, e mai a un account collegato ne' a un ospite (28 dic 2026,
+    #131). [(quando, sats, rif)]."""
     fuori = []
-    for tab, segno in (("salvadanaio_impegni", "ln"), ("salvadanaio_oc_impegni", "oc")):
+    for tab, segno, col in RIACQUISTO_TABELLE:
         try:
             righe = con.execute(
-                f"SELECT id, sats, compratore_tg, chiuso_il FROM {tab} WHERE "
+                f"SELECT id, sats, compratore_tg, chiuso_il, {col} AS ordine FROM {tab} WHERE "
                 "venditore_tg=? AND stato='pagato' AND chiuso_il>=?",
                 (int(tg_id), int(da))).fetchall()
         except sqlite3.OperationalError:
             continue
         for r in righe:
             # (#110) 0 = la cassa di un sito: come quella Lightning, niente credito
-            if not r["compratore_tg"] or riacquisto_collegati(con, tg_id, r["compratore_tg"]):
+            if (not r["compratore_tg"] or riacquisto_collegati(con, tg_id, r["compratore_tg"])
+                    or riacquisto_da_ospite(con, segno, r["ordine"])):
                 continue
             fuori.append((int(r["chiuso_il"] or 0), int(r["sats"] or 0),
                           f"{segno}:{int(r['id'])}"))
@@ -189484,23 +189572,24 @@ async def giro_xp_salvadanaio(adesso=None) -> int:
     """GLI XP E IL DISTINTIVO DI CHI VENDE DAL SALVADANAIO: ogni vendita
     pagata vale come una vendita del mercatino (`xp_ordine`, ruolo
     venditore), una volta sola (la UNIQUE del registro degli XP), mai a una
-    vendita fra account collegati. Guarda le vendite dell'ultima settimana:
+    vendita fra account collegati ne' a un ospite. Guarda l'ultima settimana:
     un giro saltato si recupera al successivo."""
     adesso = int(adesso or time.time())
     con = db()
     nuovi = set()
     try:
         cambio = cambio_noto_ora()
-        for tab, segno in (("salvadanaio_impegni", "ln"), ("salvadanaio_oc_impegni", "oc")):
+        for tab, segno, col in RIACQUISTO_TABELLE:
             try:
                 righe = con.execute(
-                    f"SELECT id, venditore_tg, compratore_tg, sats FROM {tab} "
+                    f"SELECT id, venditore_tg, compratore_tg, sats, {col} AS ordine FROM {tab} "
                     "WHERE stato='pagato' AND chiuso_il>=?", (adesso - 7 * 86400,)).fetchall()
             except sqlite3.OperationalError:
                 continue
             for r in righe:
                 if (not r["compratore_tg"]      # la cassa di un sito (#110)
-                        or riacquisto_collegati(con, r["venditore_tg"], r["compratore_tg"])):
+                        or riacquisto_collegati(con, r["venditore_tg"], r["compratore_tg"])
+                        or riacquisto_da_ospite(con, segno, r["ordine"])):
                     continue
                 if assegna_xp(con, int(r["venditore_tg"]), "ordine",
                               xp_ordine(int(r["sats"]), cambio, "venditore", XP_RUOLO),
@@ -190022,7 +190111,7 @@ def ricarica_vendite(con, tg_id, da: int = 0) -> list:
     [(quando, sats, euro, fiat, metodo)]."""
     fuori = []
     coin_di = globals().get("salvadanaio_coin_di", lambda f: "")
-    for tab in ("salvadanaio_impegni", "salvadanaio_oc_impegni"):
+    for tab, segno, col in RIACQUISTO_TABELLE:
         righe = None
         # (10 dic 2026, ricarica-crypto) in una moneta del P2P conta la cifra
         # nella moneta (`quanto`), non gli euro interi; una tabella di prima
@@ -190031,7 +190120,7 @@ def ricarica_vendite(con, tg_id, da: int = 0) -> list:
             try:
                 righe = con.execute(
                     f"SELECT sats, euro, fiat, metodo, compratore_tg, chiuso_il, "
-                    f"{quanto} AS quanto FROM {tab} "
+                    f"{quanto} AS quanto, {col} AS ordine FROM {tab} "
                     "WHERE venditore_tg=? AND stato='pagato' AND chiuso_il>=?",
                     (int(tg_id), int(da))).fetchall()
                 break
@@ -190039,7 +190128,8 @@ def ricarica_vendite(con, tg_id, da: int = 0) -> list:
                 continue
         for r in righe or ():
             # (#110) 0 = la cassa di un sito: come quella Lightning, niente credito
-            if not r["compratore_tg"] or riacquisto_collegati(con, tg_id, r["compratore_tg"]):
+            if (not r["compratore_tg"] or riacquisto_collegati(con, tg_id, r["compratore_tg"])
+                    or riacquisto_da_ospite(con, segno, r["ordine"])):
                 continue
             fiat = str(r["fiat"] or "EUR").upper()
             # (17 dic 2026, cure gruppo 4) dal salvadanaio gli euro hanno i

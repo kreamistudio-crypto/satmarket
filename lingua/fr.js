@@ -20401,5 +20401,8 @@
   "🧩 Il plugin WooCommerce è scaduto: sul tuo sito non arrivano più ordini e pagamenti nuovi, quelli in corso finiscono. Lo riaccendi dal Profilo, in «Carica prodotti» → WooCommerce.": "🧩 Le plugin WooCommerce a expiré : ton site ne reçoit plus de nouvelles commandes ni de nouveaux paiements, ceux en cours se terminent. Tu le réactives depuis le Profil, dans « Charger des produits » → WooCommerce.",
   "Il plugin è già pagato fino al {}.": "Le plugin est déjà payé jusqu'au {}.",
   "del plugin WooCommerce": "du plugin WooCommerce",
+  "Per lasciare un feedback collega Telegram, qui in Ordini: senza account non si può.": "Pour laisser un avis, relie Telegram ici dans Commandes : sans compte, ce n'est pas possible.",
+  "Chi ha comprato non ha un account: quest'ordine non dà feedback, XP o vendite contate.": "L'acheteur n'a pas de compte : cette commande ne donne ni avis, ni XP, ni vente comptée.",
+  "Un acquisto senza account non ha feedback: serve che chi ha comprato colleghi Telegram dalla scheda Ordini": "Un achat sans compte n'a pas d'avis : l'acheteur doit relier Telegram depuis l'onglet Commandes",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('fr');
