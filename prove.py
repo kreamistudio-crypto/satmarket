@@ -255639,21 +255639,31 @@ def _prove_woo_cassa_onchain(banco, gira, CONTI, CONTO_R2, _HTTPExc, blocco,
     pv = b.chiama("preventivo")
     prova("79 € e i sats solo on-chain: $₿aratto alla cassa del sito c'e'",
           (True, ["bonifico istantaneo", "Satispay"]), (pv["disponibile"], pv["metodi"]))
-    prova("...il riquadro del negozio: da 50 € al tetto, e la cassa dice lo stesso",
-          ([[50, 250]], [False, True, True]),
+    # (28 dic 2026: da 50 € fissi a 10, finche' la rete resta entro il 3%)
+    minimo = b.amb["woo_oc_min_euro"]
+    prova("da quanti euro, PURA: 10 col cambio e la rete del primo negozio; sale "
+          "con la rete, mai oltre 50; senza cambio il minimo alto",
+          [10, 10, 12, 39, 50, 50], [minimo(2, 45_530), minimo(1, 100_000), minimo(3, 45_530),
+                                     minimo(10, 45_530), minimo(60, 45_530), minimo(2, None)])
+    prova("...il riquadro del negozio: dal minimo al tetto, e la cassa dice lo stesso",
+          ([[17, 250]], [False, True, True]),
           (b.fasce(), [b.chiama("preventivo", totale=t)["disponibile"]
-                       for t in ("49.98", "50", "250")]))
+                       for t in ("16.98", "17", "250")]))
+    b.amb["_ONCHAIN_TARIFFA"]["sat_vb"] = 20.0
+    prova("...con la rete cara riparte da 50 €", ([[50, 250]], False),
+          (b.fasce(), b.chiama("preventivo", totale="49.98")["disponibile"]))
+    b.amb["_ONCHAIN_TARIFFA"]["sat_vb"] = 2.0
     prova("...in Lightning (dal cassetto di chi vende) niente: e' un altro portafoglio",
           0, b.amb["woo_cassa_dovuti"](b.con))
-    b.amb["_salvadanaio_movimento"](b.con, VEND, 30_000, "versamento", "ln1")
+    b.amb["_salvadanaio_movimento"](b.con, VEND, 10_000, "versamento", "ln1")
     b.con.commit()
     f = b.fasce()
     prova("con qualche sat Lightning le fasce sono due, e il buco e' vero",
-          (True, [50, 250], True, False),
-          (len(f) == 2 and f[0][0] == 1 and 20 < f[0][1] < 30, f[1],
+          (True, [17, 250], True, False),
+          (len(f) == 2 and f[0][0] == 1 and 5 < f[0][1] < 11, f[1],
            b.chiama("preventivo", totale=str(f[0][1]))["disponibile"],
            b.chiama("preventivo", totale=str(f[0][1] + 1))["disponibile"]))
-    b.amb["_salvadanaio_movimento"](b.con, VEND, 70_000, "versamento", "ln2")
+    b.amb["_salvadanaio_movimento"](b.con, VEND, 90_000, "versamento", "ln2")
     b.con.commit()
     prova("...e una sola quando i due si toccano", [[1, 250]], b.fasce())
     prova("dove bastano i Lightning si usano quelli (stesso prezzo): niente rete",
@@ -255664,6 +255674,30 @@ def _prove_woo_cassa_onchain(banco, gira, CONTI, CONTO_R2, _HTTPExc, blocco,
     spenta = sito()
     spenta.amb["WOO_CASSA_ONCHAIN"] = False
     prova("...e a leva spenta nemmeno", False, spenta.chiama("preventivo")["disponibile"])
+
+    # --- l'ordine piu' piccolo (28 dic 2026): 10 € con la commissione coperta
+    b = sito()
+    b.amb["_ONCHAIN_TARIFFA"]["sat_vb"] = 1.0
+    b.con.execute("UPDATE woo_plugin SET sconto_cassa=15")
+    b.chiama("crea", totale="10.00")
+    b.chiama("inviato")
+    r = b.ricevuto(1)
+    p, u = b.pag(), b.uscita(1)
+    prova("10 € on-chain: parte, la cifra e' del negozio; la commissione sotto la "
+          "polvere non esce e torna a chi vende, che perde solo la rete",
+          ("trasmessa", "garanzia", 10, True, True, 0, 900_000 - p["sats"] - int(u["rete"])),
+          (r["firmato"]["stato"], p["stato"], p["euro"], 8_500 <= p["sats"] < 10_000,
+           (p["oc_indirizzo"], p["sats"]) in b.inviate[-1]["uscite"], u["quota_sats"],
+           b.saldo()))
+    b.mina()
+    b.giro()
+    b.giro()
+    scarto = b.cassa_meno_dovuto()
+    b.ora[0] += 10 * GIORNO
+    b.giro_woo()
+    prova("...e dopo dieci giorni sono suoi, coi conti in pari",
+          ("rilasciato", p["sats"], scarto, True),
+          (b.pag()["stato"], b.saldo(NEGOZIO), b.cassa_meno_dovuto(), scarto >= 0))
 
     # --- il giro intero, col telefono di chi vende che firma
     b = sito()

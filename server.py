@@ -202132,7 +202132,7 @@ async def avvia_coda_woo():
 # ANCHE I SATS ON-CHAIN (27 dic 2026, #110; Andrea: «fai funzionare anche
 # l'on-chain»). Il primo sito vero aveva un corso da 79 € e $₿aratto non
 # compariva: il salvadanaio Lightning piu' pieno arrivava a 46 €, e quasi un
-# milione di sats stava on-chain. Da WOO_CASSA_OC_MIN_EURO in su la cassa
+# milione di sats stava on-chain. Da `woo_oc_min_euro` in su la cassa
 # guarda anche quelli. Il motore e' quello di $₿aratto on-chain, intero
 # (`salvadanaio_oc_impegni`): blocco, «Ho ricevuto» che e' la FIRMA di chi
 # vende, firma di Barattolo per ultima, moderatori e riserve. L'impegno ha
@@ -202167,7 +202167,14 @@ try:
     from config import WOO_CASSA_ONCHAIN
 except ImportError:
     WOO_CASSA_ONCHAIN = True    # anche i sats on-chain dei salvadanai (#110)
-WOO_CASSA_OC_MIN_EURO = 50      # sotto, la rete costa troppo a chi vende
+# DA QUANTI EURO I SATS ON-CHAIN (28 dic 2026, #110; Andrea, card: «Sì, da
+# 10 €»). Era 50 fisso: al primo sito un libro da 13 € restava nel buco fra i
+# Lightning (finivano a 10) e gli on-chain. La rete la paga chi vende: a 2
+# sat/vB sono 25 centesimi. Se rincara, il minimo sale finche' la rete resta
+# entro WOO_CASSA_OC_RETE_PERCENTO dell'ordine, e mai oltre i 50 di prima.
+WOO_CASSA_OC_MIN_EURO = 10
+WOO_CASSA_OC_MIN_EURO_ALTO = 50
+WOO_CASSA_OC_RETE_PERCENTO = 3
 
 # i metodi in euro del salvadanaio (TWINT e' in franchi, le monete no)
 WOO_CASSA_METODI = ("SEPA Instant", "Satispay", "Revolut")
@@ -202500,6 +202507,18 @@ def woo_cassa_impegni_di(con, tg_id, lato: str = "") -> int:
         return 0
 
 
+def woo_oc_min_euro(tariffa, cambio) -> int:
+    """PURA: l'ordine piu' piccolo, in euro interi, per cui la cassa del sito
+    usa i sats on-chain con la rete a `tariffa` sat/vB. La transazione tipo:
+    una moneta di chi vende, tre uscite (negozio, commissione, resto)."""
+    try:
+        rete = salvadanaio_oc_peso(1, 3) * max(1.0, float(tariffa or 0)) * float(cambio) / 1e8
+    except (TypeError, ValueError):
+        return WOO_CASSA_OC_MIN_EURO_ALTO
+    return min(WOO_CASSA_OC_MIN_EURO_ALTO, max(
+        WOO_CASSA_OC_MIN_EURO, math.ceil(rete * 100 / WOO_CASSA_OC_RETE_PERCENTO)))
+
+
 def woo_cassa_proposte(con, sats: int, fee: float, cambio: float,
                        negozio_tg: int, cent: int = 0, sconto: int = 0,
                        tasche: tuple = ("ln", "oc")) -> list:
@@ -202510,15 +202529,16 @@ def woo_cassa_proposte(con, sats: int, fee: float, cambio: float,
     prima mostrerebbe solo la parte intera, e allora 0): la cifra e' al
     centesimo, come nel resto di $₿aratto dal 17 dic, e il negozio puo'
     coprire la commissione fino a `sconto` percento (`sats` = quel che
-    prende lui). `tasche`: i sats Lightning e, dai 50 €, quelli on-chain
+    prende lui). `tasche`: i sats Lightning e, da `woo_oc_min_euro`, quelli on-chain
     (`oc` vero nella proposta); a parita' vince Lightning, che viene prima."""
     fuori = []
     offerte = ([(False, o) for o in salvadanaio_offerte(con, negozio_tg, fee)]
                if "ln" in tasche else [])
-    if ("oc" in tasche and sats * cambio / 1e8 > WOO_CASSA_OC_MIN_EURO - 0.01
-            and woo_oc_per(con, negozio_tg)):
-        offerte += [(True, o) for o in salvadanaio_oc_offerte(
-            con, negozio_tg, fee, _ONCHAIN_TARIFFA["sat_vb"] or 2)]
+    if "oc" in tasche and woo_oc_per(con, negozio_tg):
+        tariffa = _ONCHAIN_TARIFFA["sat_vb"] or 2
+        if sats * cambio / 1e8 > woo_oc_min_euro(tariffa, cambio) - 0.01:
+            offerte += [(True, o) for o in salvadanaio_oc_offerte(
+                con, negozio_tg, fee, tariffa)]
     for oc, o in offerte:
         if o.get("fiat") != "EUR":
             continue
@@ -202550,7 +202570,7 @@ def woo_cassa_fasce(con, c, fee: float, cambio: float, adesso: int) -> list:
     «Sempre» e un corso da 79 €, e $₿aratto non compariva: nessuno vendeva
     tanti sats). Gli ordini che la cassa del sito prende in questo momento,
     in euro interi: [[da, a], …], [] = adesso non compare. Due fasce solo
-    quando fra i sats Lightning e gli on-chain (dai 50 €) resta un buco. Se
+    quando fra i sats Lightning e gli on-chain resta un buco. Se
     al cliente conviene non si guarda: lo dice gia' la scelta."""
     if (fee <= 0 or cambio <= 0
             or woo_cassa_scaduti_ora(con, c["id"], adesso) >= WOO_CASSA_SCADUTI_ORA
@@ -202570,12 +202590,15 @@ def woo_cassa_fasce(con, c, fee: float, cambio: float, adesso: int) -> list:
                 alto = meta - 1
         return basso
     ln = fino_a("ln", 1)
-    oc = fino_a("oc", WOO_CASSA_OC_MIN_EURO)
-    if oc < WOO_CASSA_OC_MIN_EURO or oc <= ln:
+    if not woo_oc_per(con, c["tg_id"]):
         return [[1, ln]] if ln else []
-    if ln >= WOO_CASSA_OC_MIN_EURO - 1:
+    minimo = woo_oc_min_euro(_ONCHAIN_TARIFFA["sat_vb"] or 2, cambio)
+    oc = fino_a("oc", minimo)
+    if oc < minimo or oc <= ln:
+        return [[1, ln]] if ln else []
+    if ln >= minimo - 1:
         return [[1, oc]]
-    return ([[1, ln]] if ln else []) + [[WOO_CASSA_OC_MIN_EURO, oc]]
+    return ([[1, ln]] if ln else []) + [[minimo, oc]]
 
 
 # --- la cassa coi sats on-chain (#110): i ganci del motore di sopra

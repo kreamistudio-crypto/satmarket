@@ -2440,3 +2440,9 @@ frase: Un acquisto fatto senza account funziona come sempre, ma non dà recensio
 dove: Nella pagina di un ordine concluso comprato senza account, al posto di «⭐ Lascia un feedback».
 leva: nessuna
 pubblico: no
+
+## 2026-12-28 · woo-cassa-da-dieci-euro
+frase: Se hai $₿aratto sul tuo sito WooCommerce, ora i sats on-chain valgono già per gli ordini da 10 €, non più da 50: $₿aratto compare molto più spesso alla cassa.
+dove: Sul sito del negozio, nella cassa. Da che cifra a che cifra è disponibile adesso: Profilo → «Carica prodotti» → WooCommerce, riquadro «🧩 $₿aratto sul tuo sito». Il plugin non si aggiorna.
+leva: WOO_CASSA_ONCHAIN accesa di serie
+pubblico: no

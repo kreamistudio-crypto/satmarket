@@ -1784,7 +1784,7 @@ finti, mai con soldi veri.
 inviato»: dopo un'ora l'ordine sul sito diventa «Annullato» e i sats
 tornano a chi li vendeva.
 
-**6) La prova coi sats on-chain (27 dic 2026, #110):** un ordine da 50 €
+**6) La prova coi sats on-chain (27 dic 2026, #110):** un ordine da 10 €
 in su, su un negozio con il wallet on-chain di Barattolo, quando nessuno
 ha abbastanza sats Lightning (Luca, 79 €). Chi vende i sats riceve
 «Ho ricevuto gli euro: apri e conferma»: apre l'app, tocca «Li ho

@@ -43223,8 +43223,10 @@ server.py; il perche' in CANTIERI, «La cassa WooCommerce». I pezzi:
   un negozio senza chiave; `/woo` ridato timbra l'impronta solo della
   chiave salvata davvero; i recapiti si vedono solo in 'attesa' e un
   ordine annullato e riaperto e' un 409.
-· I SATS ON-CHAIN (27 dic 2026, #110, leva WOO_CASSA_ONCHAIN): dai
-  WOO_CASSA_OC_MIN_EURO (50) `woo_cassa_proposte` aggiunge le offerte di
+· I SATS ON-CHAIN (27 dic 2026, #110, leva WOO_CASSA_ONCHAIN): da
+  `woo_oc_min_euro` in su (dal 28 dic WOO_CASSA_OC_MIN_EURO, 10; sale con
+  la tariffa perche' la rete resti entro WOO_CASSA_OC_RETE_PERCENTO
+  dell'ordine, mai oltre WOO_CASSA_OC_MIN_EURO_ALTO, 50) `woo_cassa_proposte` aggiunge le offerte di
   `salvadanaio_oc_offerte`; vince la meno cara, a parita' Lightning. Solo
   se il negozio ha la riga in `onchain_xpub` (`woo_oc_per`). IL MOTORE E'
   QUELLO DI $₿ARATTO ON-CHAIN: `woo_cassa_crea` fa nascere un impegno in

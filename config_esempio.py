@@ -789,7 +789,8 @@ WOO_CASSA = True
 WOO_CASSA_SOLO_ADMIN = True
 WOO_CASSA_GARANZIA_GIORNI = 10
 WOO_CASSA_MAX_EURO = 250     # il massimo per un pagamento (scelta di Andrea)
-# Dai 50 € la cassa guarda anche i sats ON-CHAIN dei salvadanai (#110): chi
+# Dai 10 € (di piu' se la rete e' cara, mai oltre 50: `woo_oc_min_euro`) la
+# cassa guarda anche i sats ON-CHAIN dei salvadanai (#110): chi
 # vende conferma e firma nell'app, il negozio li riceve nel suo salvadanaio
 # on-chain. False = solo i sats Lightning; i pagamenti gia' nati finiscono.
 WOO_CASSA_ONCHAIN = True

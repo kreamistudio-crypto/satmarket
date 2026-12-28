@@ -105984,3 +105984,13 @@ DA SAPERE. Anche chi vende davvero a un ospite non prende punti: la pagina dell'
 PROVATO. `collaudo_compra_ospite` allungato col giro intero (rilascio, feedback, salvadanaio, cancellazione, unione, chi ha un account); `prove_compra_ospite` per l'on-chain e gli avvisi di rimborso.
 
 MAI PROVATO: sul telefono, con un ordine vero, un acquisto on-chain di un ospite dal salvadanaio fino in fondo.
+
+## La cassa dei siti usa i sats on-chain già da 10 € (28 dic 2026, #110)
+
+COSA. Sul primo sito un libro da 13 € non aveva $₿aratto, e sei libri (78 €) sì: i sats Lightning di chi vende finivano a 10 €, gli on-chain partivano da 50. Ora il minimo on-chain è 10 €. Lo decide `woo_oc_min_euro`: sale quando la rete rincara, perché la transazione tipo (una moneta, tre uscite) resti entro il 3% dell'ordine, e non passa mai i 50 € di prima. Con 45.530 € per bitcoin: 10 € fino a 2 sat/vB, 12 a 3, 39 a 10. Il riquadro del negozio e la cassa usano la stessa funzione. Il plugin non cambia.
+
+DECISIONI. 10 € è di Andrea (card del 28 dic). Il 3% e il tetto a 50 € sono del cantiere: la rete la paga chi vende i sats, e 50 fissi erano già accettati a qualunque tariffa.
+
+DA SAPERE. Sotto i 546 sats (la polvere) la commissione di Barattolo non può uscire in rete e torna a chi vende: con la commissione all'1,5% succede sotto i 36.400 sats, circa 17 €. È la regola di $₿aratto on-chain di sempre, qui si incontra più spesso. SCARTATO: sommarla alla commissione di un ordine dopo, che è un debito da tenere a mente per spiccioli.
+
+PROVATO. `prove_salvadanaio_onchain`: un ordine da 10 € intero con le firme vere (parte, garanzia, dieci giorni, conti in pari), il minimo che sale con la tariffa, le fasce del riquadro uguali alla cassa. MAI PROVATO: con soldi veri.
