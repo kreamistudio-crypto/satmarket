@@ -271373,6 +271373,8 @@ def prove_ritocchi_revisione():
           + mini[mini.index("const CHATSC_TIPI_FILE = {"):mini.index("/* PURA: il tipo VERO dai primi byte")]
           + _fn_js(mini, "function avvisoRinunciaContaOcP2P(o){")
           + _fn_js(mini, "function rinunciaOnchainP2P(btn, id){")
+          + _fn_js(mini, "function qrUsdtP2P(r, indirizzo, importo){")
+          + _fn_js(mini, "function qrCoinP2P(r, indirizzo, importo, memo){")
           + _fn_js(mini, "function allegatoDaTagChatScP2P(tags){")
           + _fn_js(mini, "function apriNegozioDaUrl(){")
           + r"""
@@ -271398,6 +271400,17 @@ out.tipoSi = [T('image/png'), T('image/jpeg'), T('application/pdf')].map(allegat
 const apri = pezzo => { NEGOZIO_URL = ['/negozio/' + pezzo, pezzo]; negozioAperto = false; aperti = [];
   try { apriNegozioDaUrl(); return aperti; } catch(e) { return 'CADE'; } };
 out.negozio = [apri('%E0'), apri('%'), apri('ab12cd34'), apri('la%20bottega')];
+/* 4) i QR delle monete: solo da un indirizzo fatto da indirizzo */
+const E = {forma: 'evm', contratto: '0xC0', catena: 1}, S = {forma: 'solana', contratto: 'MINT'};
+const EVM = '0x' + 'ab'.repeat(20), STORTI = [EVM + '&uint256=1', EVM + '?value=9', EVM + '#x', EVM + ' x', EVM + '%26', 'a"b', "a'b", 'a<b'];
+out.qrNo = [STORTI.map(a => qrUsdtP2P(E, a, 25)), STORTI.map(a => qrUsdtP2P(S, a, 25)),
+            STORTI.map(a => qrCoinP2P({forma: 'evm', catena: 1}, a, '0.100000')),
+            STORTI.map(a => qrCoinP2P({forma: 'ton'}, a, '1.000000', '12')),
+            STORTI.map(a => qrCoinP2P({forma: 'litecoin'}, a, '1.000000'))].map(l => l.every(x => x === ''));
+out.qrSi = [qrUsdtP2P(E, ' ' + EVM + ' ', 25), qrUsdtP2P({forma: 'tron'}, 'TXYZabc123', 25),
+            qrCoinP2P({forma: 'ton'}, 'UQ-ab_cd+ef/gh', '1.500000', '12 3'), qrCoinP2P({forma: 'ton'}, '0:' + 'ab'.repeat(32), '', '-'),
+            qrCoinP2P({forma: 'xrp'}, 'rPEPPER7kfTD9w2To4CQk6UCfuHM9c6GDY', ''),
+            qrCoinP2P({forma: 'litecoin'}, 'ltc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh', '0.600000')];
 console.log(JSON.stringify(out));
 """)
     r = _node_banco(js)
@@ -271416,6 +271429,17 @@ console.log(JSON.stringify(out));
     prova("LINK DI NEGOZIO SCRITTO MALE: l'avvio non cade e non apre niente; quello buono "
           "apre il negozio col suo nome pulito",
           [[], [], [["ab12cd34", "dal-link"]], [["la bottega", "dal-link"]]], r.get("negozio"))
+    prova("QR DELLE MONETE P2P: un indirizzo con «?», «&», «#», spazi, «%» o virgolette "
+          "non entra in nessun link (USDT su Ethereum e Solana, ether, GRAM, litecoin): "
+          "niente QR, resta l'indirizzo scritto",
+          [True] * 5, r.get("qrNo"))
+    EVM = "0x" + "ab" * 20
+    prova("...e gli indirizzi veri restano quelli di ieri, lettera per lettera",
+          ["ethereum:0xC0@1/transfer?address=" + EVM + "&uint256=25000000", "TXYZabc123",
+           "ton://transfer/UQ-ab_cd+ef/gh?amount=1500000000&text=12%203",
+           "ton://transfer/0:" + "ab" * 32, "rPEPPER7kfTD9w2To4CQk6UCfuHM9c6GDY",
+           "litecoin:ltc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh?amount=0.600000"],
+          r.get("qrSi"))
     # 4) le gift card: i valori del partner stanno in un attributo, mai
     # dentro il gesto (li' l'apostrofo scappato torna apostrofo)
     gc = mini[mini.index("function gcDettaglioHTML(){"):mini.index("function gcCopia(testo){")]

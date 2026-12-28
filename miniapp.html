@@ -136768,6 +136768,10 @@ function giudiceTxidUsdtP2P(testo, r){
 function qrUsdtP2P(r, indirizzo, importo){
   const a = String(indirizzo || '').trim();
   if (!r || !a) return '';
+  /* (28 dic 2026, revisione) nel QR entra solo un indirizzo fatto da
+     indirizzo: lettere, cifre e pochi segni. Senza QR resta
+     l'indirizzo scritto, col suo «Copia» */
+  if (!/^[A-Za-z0-9+\/_:-]+$/.test(a)) return '';
   /* su Solana (7 dic 2026) Solana Pay: l'indirizzo, la cifra in USDT
      interi e il mint del vero USDT, che il wallet controlla da se' */
   if (r.forma === 'solana') {
@@ -137378,6 +137382,8 @@ function eurPerCoinP2P(r){
 function qrCoinP2P(r, indirizzo, importo, memo){
   const a = String(indirizzo || '').trim();
   if (!r || !a) return '';
+  /* come `qrUsdtP2P` (28 dic 2026): solo un indirizzo fatto da indirizzo */
+  if (!/^[A-Za-z0-9+\/_:-]+$/.test(a)) return '';
   /* GRAM (7 dic 2026 sera, cantiere ton-xrp-hype): il link `ton://transfer`
      della documentazione di TON, con la cifra in nanogram (nove decimali)
      e il memo nel commento, `text`. Un memo '-' e' «No, è il mio wallet».
