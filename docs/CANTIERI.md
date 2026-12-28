@@ -105864,3 +105864,17 @@ SCARTATE. Tenere il grassetto della cauzione passando da `testata` (che è HTML)
 PROVATO. Sezione nuova `prove_ritocchi_revisione` (banchi node sulle funzioni ritagliate), verde (5 prove); rimessa la pagina di prima, cinque rosse su cinque. La prova che inchioda l'unica chiamata con `DAL_LINK` segue la riga nuova. L'attrezzo delle frasi (`lingua/attrezzi/frasi_senza_inglese.js`): 209 senza inglese prima, 209 dopo, nessuna nuova.
 
 MAI PROVATO: sul telefono, sul collaudo; il foglio della rinuncia con una cauzione vera.
+
+## Revisione del codice, lotto 8: un controllo in più prima della firma on-chain (28 dic 2026, #126)
+
+COSA. La parte dei soldi, per ultima. Il nucleo che firma le transazioni on-chain del salvadanaio e della cassa comune (`sdOcFirmaPsbt` in `miniapp.html`, copiato com'è in `firma-riserva.html` da `genera_firma_riserva.py`) rilegge la transazione prima di firmare: ingressi, resto, cifra, indirizzo, tetti. I nomi delle uscite che la richiesta racconta ora devono essere fra i tre che il nucleo conosce (`ritiro`, `deposito`, `commissione`), e l'uscita principale dev'essere una sola. Il server manda già solo questo (`cosa` in `_salvadanaio_oc_*` e nella cassa): per chi usa l'app non cambia niente.
+
+DECISIONI. L'errore usa parole che ci sono già («c'è un'uscita estranea»): nessun testo nuovo, nessuna riga nei dizionari. Il controllo sta nel nucleo e non nel riepilogo della pagina: così vale uguale sul telefono e nella pagina di firma, e la pagina resta la copia del nucleo. Il resto non passa dai nomi: lo aggiunge solo la verifica della sua riga, com'era.
+
+SCARTATE. Mostrare nel riepilogo ogni uscita col suo nome: più testo da leggere a ogni firma, e un nome sconosciuto resterebbe da giudicare a occhio.
+
+PROVATO. `prove_salvadanaio_onchain`: il telefono vero (il bundle in node) firma come prima le richieste del server e rifiuta le due nuove richieste storte; col nucleo di prima quella prova è rossa. `prove_cassa_comune` e `prove_scorta_codici` verdi (245 prove in tre sezioni). `firma-riserva.html` rigenerato con lo script.
+
+DA FARE DOPO LA PROMOZIONE: Andrea e Alan riscaricano la pagina di firma (`docs/DA-FARE-ANDREA.md`, voce 56).
+
+MAI PROVATO: con una firma vera sulla rete, sul collaudo.

@@ -256790,6 +256790,17 @@ console.log(JSON.stringify(fuori));
     bugia_resto["resto"]["riga"]["mio_numero"] += 1
     bugia_rete = _cp.deepcopy(f_pag)
     bugia_rete["rete"] += 1
+    # (28 dic 2026, revisione) un'uscita detta con un nome che la pagina
+    # non conosce, e un secondo ritiro: la transazione e' quella vera,
+    # cambia solo come la richiesta la racconta (il resto, detto «uscita»)
+    def _resto_detto(cosa):
+        b = _cp.deepcopy(f_rit)
+        r = b.get("resto") or {}
+        b["uscite"].append({"indirizzo": (r.get("riga") or {}).get("indirizzo"),
+                            "sats": r.get("sats"), "cosa": cosa})
+        b["resto"] = None
+        return b
+    bugia_nome, bugia_doppio = _resto_detto("altro"), _resto_detto("ritiro")
     PV, PR, PR2 = K["PAROLE_V"], K["PAROLE_R"], K["PAROLE_R2"]
     casi = [
         ["pagamento", PV, f_pag, None],
@@ -256805,6 +256816,8 @@ console.log(JSON.stringify(fuori));
         ["la seconda riserva", PR2, f_ris2[0] if f_ris2 else {}, None, "riserva2"],
         ["le parole della prima riserva al posto della seconda", PR,
          f_ris2[0] if f_ris2 else {}, None, "riserva2"],
+        ["un'uscita con un nome sconosciuto", PV, bugia_nome, {"indirizzo": mio, "sats": 20_000}],
+        ["un secondo ritiro", PV, bugia_doppio, {"indirizzo": mio, "sats": 20_000}],
     ]
     i_ck = mini.index("/* ============ IL CHECKSUM DEL DESCRITTORE")
     chiavi_js = mini[i_ck:mini.index("/* L'attesa PICCOLA", i_ck)]
@@ -256967,7 +256980,13 @@ console.log(JSON.stringify(fuori));
            "il resto non torna al tuo wallet", "la commissione della rete non torna",
            "un ingresso non è del tuo wallet", True, True,
            "un ingresso non è del tuo wallet"],
-          [o.get("ok") if o.get("ok") else o.get("errore") for o in out])
+          [o.get("ok") if o.get("ok") else o.get("errore") for o in out[:11]])
+    prova("...e un'uscita che la richiesta chiama con un nome sconosciuto, o un secondo "
+          "ritiro accanto al primo, non si firmano (28 dic 2026, revisione): il ritiro "
+          "di prova ha il suo resto, ed e' quello che qui viene raccontato storto",
+          [True, "c'è un'uscita estranea", "c'è un'uscita estranea"],
+          [bool((f_rit.get("resto") or {}).get("sats"))]
+          + [o.get("ok") if o.get("ok") else o.get("errore") for o in out[11:13]])
     n0 = len(bd.inviate)
     e_pag = bd.manda_firma(f_pag, psbt=out[0].get("psbt"))
     e_rit = bd.manda_firma(f_rit, psbt=out[1].get("psbt"))

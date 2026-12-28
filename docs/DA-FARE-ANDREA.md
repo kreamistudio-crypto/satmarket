@@ -2010,3 +2010,13 @@ systemctl restart barattolo
 Poi un avviso vero, e «Scollega».
 
 Per spegnere: la leva «Avvisi su SimpleX» dal pannello.
+
+## 56. La pagina di firma: riscaricarla dopo la promozione (28 dic 2026, revisione del codice, issue #126)
+
+La pagina di firma (`firma-riserva.html`) è cambiata: fa un controllo in più
+prima di firmare. Quella vecchia continua a funzionare, ma senza quel
+controllo. La fanno ANDREA e ALAN, ognuno sul suo PC, dopo la promozione:
+
+1. Scaricare il file `firma-riserva.html` nuovo dal repository (ramo `main`).
+2. Cancellare la copia vecchia sul PC e tenere solo la nuova.
+3. Alla prossima firma si usa quella. Le 12 parole non cambiano.

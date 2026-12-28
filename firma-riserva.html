@@ -10986,7 +10986,7 @@ zoo`.split("\n"));
 const caricaBitcoin = () => Promise.resolve(BarattoloBTC);
 let onchainSrv = {rete: 'mainnet'};
 const ONCHAIN_POLVERE = 546;
-/* ==== IL NUCLEO DEL TELEFONO (copiato da miniapp.html, 61785c4069d110f9) ==== */
+/* ==== IL NUCLEO DEL TELEFONO (copiato da miniapp.html, 7f1fcf24db5222f0) ==== */
 /* ============ IL CHECKSUM DEL DESCRITTORE (17 ott 2026) ============
    Le otto lettere dopo il `#` sono il codice correttore del BIP-380, e
    non sono un ornamento: `bitcoin-cli importdescriptors` RIFIUTA un
@@ -11314,6 +11314,15 @@ async function sdOcFirmaPsbt(parole, f, attesa){
     uscite.push([B.Address(rete).encode(B.OutScript.decode(x.script)), Number(x.amount)]);
   }
   const attese = (f.uscite || []).map(u => [String(u.indirizzo), Number(u.sats), u.cosa]);
+  /* (28 dic 2026, revisione) le uscite dette dalla richiesta hanno solo
+     tre nomi, e quella principale e' UNA: tutto il resto dei controlli
+     qui sotto (cifra, indirizzo, tetto della commissione) guarda quelle.
+     Un nome che non conosciamo, o un secondo ritiro, non lo guarderebbe
+     nessuno: si rifiuta prima di firmare. Il resto non passa di qui:
+     lo aggiunge solo la verifica della riga, appena sotto */
+  if (attese.some(u => !['ritiro', 'deposito', 'commissione'].includes(u[2]))
+      || attese.filter(u => u[2] === 'ritiro' || u[2] === 'deposito').length !== 1)
+    throw new Error('c\'è un\'uscita estranea');
   if (f.resto) {
     const v = await onchainVerificaRiga(parole, {strada}, f.resto.riga);
     if (!v.mia || !v.uguale) throw new Error('il resto non torna al tuo wallet');
