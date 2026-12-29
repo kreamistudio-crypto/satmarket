@@ -106016,3 +106016,11 @@ COME. In `.github/workflows/prove.yml` i collaudi installano `fastapi<0.170`. In
 SCARTATO. Accettare 405 o 200: il controllo non direbbe più niente. Togliere `@app.head` dall'assetlinks: in produzione serve ancora.
 
 DA SAPERE. Il tetto si toglie il giorno che si aggiorna fastapi sul VPS, insieme al controllo, e prima si guarda che cosa cambia con la HEAD accesa su tutte le rotte GET.
+
+## Digitale senza vendite concluse (29 dic 2026, #133; decisione del titolare)
+COSA. `DIGITALE_MIN_VENDITE` di serie da 1 a 0 (server.py e config_esempio): chi ha zero vendite concluse pubblica, modifica, importa da CSV e dai negozi collegati un annuncio digitale.
+PUNTI in cui agisce la regola, tutti attraverso `venditore_puo_digitale`: pubblica, modifica (solo chi DIVENTA digitale), import CSV, giro dei negozi collegati (WooCommerce/Shopify), riga dei NUMERI DI OGGI di Tappo, censimento e scrittura delle leve dal pannello («Vendite minime per vendere digitale»), comando `/digitale`. La Mini App non ha avvisi suoi: mostrava il rifiuto del server.
+DECISO. La leva resta (interruttore d'emergenza), con `/digitale` e la colonna dello sblocco. Il rifiuto a leva accesa non nomina più le vendite: «La consegna digitale non è disponibile per il tuo account…» in cinque lingue; idem il motivo del CSV/negozi e la risposta di `/digitale … spento`. Tetto di chi compra, codici uno alla volta, finestre della disputa: non toccati.
+SCARTATO. Togliere guardia e comando: il perimetro chiedeva il requisito, e con la leva a 0 non agiscono.
+PRODUZIONE. Un valore nel config o nella tabella `leve_pannello` vince: DA-FARE-ANDREA §57.
+PROVATO. Scena nuova in `collaudo_foto_obbligatorie` (rossa sul codice di prima, verde dopo): di serie zero vendite pubblica, modifica, e un annuncio spedito diventa digitale; a leva accesa i no di sempre. Niente provato dal vivo né nel browser.

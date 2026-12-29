@@ -12669,7 +12669,10 @@
   negozio — `_trova_per_digitale`, che a una parola con PIU' account
   dietro risponde «scrivi il numero», come `/subito`), avviso nei
   riepiloghi. Toglie SOLO
-  la regola del venditore: il tetto di chi compra resta. L'ORA E' LA PROVA (stesso cantiere): la nota di
+  la regola del venditore: il tetto di chi compra resta. DAL 29 DIC 2026
+  (#133) `DIGITALE_MIN_VENDITE` e' 0 di serie: si vende digitale anche
+  senza vendite concluse. Leva, guardia e `/digitale` restano per chi la
+  riaccende. L'ORA E' LA PROVA (stesso cantiere): la nota di
   apri_disputa scrive il minuto della rivelazione (con i riquadri,
   dell'apertura del codice contestato) e della consegna, in ora di
   Roma e UTC (`_ora_per_moderatore`), con la regola per leggerlo:

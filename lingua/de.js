@@ -14037,7 +14037,7 @@
   "Valuta non riconosciuta": "Währung nicht erkannt",
   "Se non spedisci nel tuo paese, scrivi il costo per almeno una zona estera: così com'è l'annuncio non si potrebbe spedire da nessuna parte.": "Wenn du nicht im eigenen Land verschickst, gib die Kosten für mindestens eine Auslandszone an: So wie die Anzeige ist, ließe sie sich nirgendwohin verschicken.",
   "Scrivi prima il costo di spedizione standard: è quello che finisce sugli articoli": "Gib zuerst die Kosten für den Standardversand an: Die landen bei den Artikeln",
-  "Per vendere con consegna digitale servono almeno {} vendite concluse su Barattolo: inizia con una spedizione o un ritiro in zona": "Um mit digitaler Lieferung zu verkaufen, brauchst du mindestens {} abgeschlossene Verkäufe auf Barattolo: Fang mit Versand oder Abholung vor Ort an",
+  "La consegna digitale non è disponibile per il tuo account: inizia con una spedizione o un ritiro in zona": "Die digitale Lieferung ist für dein Konto nicht verfügbar: Beginne mit einem Versand oder einer Abholung in deiner Nähe",
   "senza una npub provata": "ohne verifizierte npub",
   "con la npub": "mit der npub",
   "NESSUN CANALE (canale «{}», {})": "KEIN KANAL (Kanal „{}“, {})",

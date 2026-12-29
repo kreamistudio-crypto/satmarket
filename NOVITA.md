@@ -2446,3 +2446,9 @@ frase: Se hai $₿aratto sul tuo sito WooCommerce, ora i sats on-chain valgono g
 dove: Sul sito del negozio, nella cassa. Da che cifra a che cifra è disponibile adesso: Profilo → «Carica prodotti» → WooCommerce, riquadro «🧩 $₿aratto sul tuo sito». Il plugin non si aggiorna.
 leva: WOO_CASSA_ONCHAIN accesa di serie
 pubblico: no
+
+## 2026-12-29 · digitale-senza-vendite
+frase: Ora puoi vendere codici e buoni con la consegna digitale anche alla tua prima vendita: non servono più vendite già concluse.
+dove: In «Vendi», con la spunta «Invio del codice online».
+leva: DIGITALE_MIN_VENDITE (0 di serie)
+pubblico: no
