@@ -106031,3 +106031,9 @@ PERCHÉ. Il recapito arriva come lo scrive l'app, su più righe; il plugin lo me
 DECISO. Il server non cambia: il recapito lo legge il plugin (`barattolo_recapito`), con le stesse regole di `righeRecapitoP2P` dell'app. La causale non ha il tasto: è una parola. Dove il telefono non permette di copiare, il dato resta selezionato.
 PROVATO. Le funzioni PHP vere in `prove_woo_cassa`, con la controprova; la pagina in Chromium a 360 px: niente esce e ogni tasto copia il dato giusto.
 MAI PROVATO: sul sito del negozio, col suo tema.
+
+## Con che metodo arrivano gli euro dalla cassa di un sito (29 dic 2026, #110; Andrea: «si va bene cosi»)
+COSA. Chi vendeva i sats del primo ordine vero cercava i 13 € in banca, ed erano su Satispay: l'avviso non diceva il metodo, perché il sito non lo chiedeva. Ora nella pagina dell'ordine c'è un tasto per metodo («Ho pagato con Satispay», «Ho pagato con bonifico»; plugin 1.1.6, lo stesso della voce qui sopra) e l'avviso dice «Ti arrivano 13 € con Satispay…». Vale per i sats Lightning e per quelli on-chain, per i promemoria, il cassetto e i moderatori.
+DECISO. Nessuna colonna nuova: a «Ho pagato con …» il pagamento tiene solo quel metodo in `metodi`, e l'impegno on-chain in `metodo`. Un plugin vecchio non manda il metodo: l'avviso li dice tutti («con bonifico istantaneo o Satispay»). Un metodo che non è del pagamento si ignora.
+ANCHE. La pagina ricaricata mostrava per un attimo i dati per pagare, pure a ordine pagato (visto da Andrea): lo stato ora resta sull'ordine e la pagina riparte da lì; dall'ordine pagato i recapiti di chi vende si tolgono, come già da quello annullato. Un recapito vecchio senza etichette («Nome» e sotto l'IBAN) tiene il nome.
+PROVATO. `prove_woo_cassa` e la cassa on-chain di `prove_salvadanaio_onchain`, col server e il plugin veri su un banco di cartone. MAI PROVATO: dal vivo col plugin nuovo.

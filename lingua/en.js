@@ -19094,7 +19094,7 @@
   "Le date vanno in ordine: la tappa {} viene prima della tappa di prima": "Dates go in order: stop {} comes before the previous stop",
   "Un viaggio si mette al massimo {} giorni prima": "A trip can be added at most {} days ahead",
   "₿rum ₿rum {} · salto {}: prendi a {}, lascia a {}.": "₿rum ₿rum {} · leg {}: pick up in {}, drop off in {}.",
-  "💶 Ti arrivano {} € da chi compra con $₿aratto su un negozio online, con causale «{}». Quando li vedi sul conto, tocca «Ho ricevuto gli euro».": "💶 {} € are on their way to you from someone buying with $₿aratto on an online shop, with reference “{}”. When you see them on your account, tap «I have received the euros».",
+  "💶 Ti arrivano {} € con {} da chi compra con $₿aratto su un negozio online, con causale «{}». Quando li vedi sul conto, tocca «Ho ricevuto gli euro».": "💶 {} € are on their way to you via {} from someone buying with $₿aratto on an online shop, with reference “{}”. When you see them on your account, tap «I have received the euros».",
   "Retrogaming": "Retro gaming",
   "Fotocamere": "Cameras",
   "Cappellini": "Caps",

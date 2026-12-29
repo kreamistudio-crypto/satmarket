@@ -19085,7 +19085,7 @@
   "Le date vanno in ordine: la tappa {} viene prima della tappa di prima": "Die Daten müssen der Reihe nach kommen: Etappe {} liegt vor der vorherigen Etappe",
   "Un viaggio si mette al massimo {} giorni prima": "Eine Fahrt lässt sich höchstens {} Tage im Voraus eintragen",
   "₿rum ₿rum {} · salto {}: prendi a {}, lascia a {}.": "₿rum ₿rum {} · Strecke {}: Abholung in {}, Ablieferung in {}.",
-  "💶 Ti arrivano {} € da chi compra con $₿aratto su un negozio online, con causale «{}». Quando li vedi sul conto, tocca «Ho ricevuto gli euro».": "💶 {} € kommen zu dir von jemandem, der mit $₿aratto in einem Onlineshop kauft, Verwendungszweck „{}“. Wenn du sie auf dem Konto siehst, tippe auf „Ich habe die Euro erhalten“.",
+  "💶 Ti arrivano {} € con {} da chi compra con $₿aratto su un negozio online, con causale «{}». Quando li vedi sul conto, tocca «Ho ricevuto gli euro».": "💶 {} € kommen per {} zu dir von jemandem, der mit $₿aratto in einem Onlineshop kauft, Verwendungszweck „{}“. Wenn du sie auf dem Konto siehst, tippe auf „Ich habe die Euro erhalten“.",
   "Retrogaming": "Retrogaming",
   "Fotocamere": "Kameras",
   "Cappellini": "Kappen",

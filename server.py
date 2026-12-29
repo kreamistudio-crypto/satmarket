@@ -186920,7 +186920,8 @@ async def _avvisa_arrivo_salvadanaio_oc(imp_id: int, promemoria: bool = False) -
     testo = salvadanaio_testo_arrivo(_sd_cifra(imp), imp["metodo"], imp["fiat"],
                                      _campo_riga(imp, "txid_usdt", ""), promemoria)
     if int(imp["oc_ordine"]) < 0:      # dal sito di un negozio (#110), con la causale
-        testo = ("⏰ " if promemoria else "") + msg_woo_cassa_arrivo(imp["euro"])
+        testo = ("⏰ " if promemoria else "") + msg_woo_cassa_arrivo(
+            imp["euro"], imp["metodo"])
     # dal giro degli avvisi (15 dic 2026), come quello Lightning
     await notifica(int(imp["venditore_tg"]), testo,
                    _tastiera_salvadanaio_oc(imp_id, imp["fiat"]))
@@ -202223,10 +202224,33 @@ WOO_CASSA_SCONTI = (3, 5, 10, 15)
 _WOO_CASSA_MANO = asyncio.Lock()
 
 
-def msg_woo_cassa_arrivo(euro) -> str:
-    """A chi vende i sats: il cliente dice di aver mandato gli euro."""
-    return (f"💶 Ti arrivano {salvadanaio_euro_detti(euro)} € da chi compra con $₿aratto su un "
-            f"negozio online, con causale «{WOO_CASSA_CAUSALE}». Quando li "
+def woo_cassa_metodi_detti(metodi) -> str:
+    """PURA: «Satispay», «bonifico istantaneo o Satispay». `metodi` e' il
+    JSON [[metodo, recapito], ...] del pagamento."""
+    try:
+        return " o ".join(SALVADANAIO_NOMI.get(m, m) for m, _ in json.loads(metodi or "[]"))
+    except (TypeError, ValueError):
+        return ""
+
+
+def woo_cassa_metodo_scelto(metodi, detto) -> str:
+    """PURA (29 dic 2026, #110; il primo ordine vero: chi vendeva guardava
+    in banca e gli euro erano su Satispay): il JSON col solo metodo che chi
+    compra dice di aver usato. '' se non l'ha detto (il plugin prima della
+    1.1.6) o se non e' uno dei suoi."""
+    try:
+        suoi = [x for x in json.loads(metodi or "[]")
+                if SALVADANAIO_NOMI.get(x[0], x[0]) == str(detto or "")]
+    except (TypeError, ValueError, IndexError):
+        suoi = []
+    return json.dumps(suoi[:1], ensure_ascii=False) if suoi else ""
+
+
+def msg_woo_cassa_arrivo(euro, con_che: str) -> str:
+    """A chi vende i sats: il cliente dice di aver mandato gli euro, e
+    `con_che` metodo; se non l'ha detto, quelli dove guardare."""
+    return (f"💶 Ti arrivano {salvadanaio_euro_detti(euro)} € con {con_che} da chi compra con "
+            f"$₿aratto su un negozio online, con causale «{WOO_CASSA_CAUSALE}». Quando li "
             f"vedi sul conto, tocca «Ho ricevuto gli euro».")
 
 
@@ -203041,16 +203065,18 @@ async def woo_cassa(req: Request):
             raise HTTPException(404, "Pagamento non trovato")
         avvisi, impegno = [], 0
         if azione == "inviato":
-            cur = con.execute("UPDATE woo_pagamenti SET stato='inviato', inviato_il=? "
-                              "WHERE id=? AND stato='attesa'", (adesso, p["id"]))
+            metodi = woo_cassa_metodo_scelto(p["metodi"], d.get("metodo")) or p["metodi"]
+            detti = woo_cassa_metodi_detti(metodi)
+            cur = con.execute("UPDATE woo_pagamenti SET stato='inviato', inviato_il=?, metodi=? "
+                              "WHERE id=? AND stato='attesa'", (adesso, metodi, p["id"]))
             if cur.rowcount and int(p["oc_impegno"] or 0):
                 # chi vende puo' averli gia' visti e confermati da solo
                 if con.execute("UPDATE salvadanaio_oc_impegni SET stato='inviato', "
-                               "inviato_il=? WHERE id=? AND stato='attesa'",
-                               (adesso, p["oc_impegno"])).rowcount:
+                               "inviato_il=?, metodo=? WHERE id=? AND stato='attesa'",
+                               (adesso, detti, p["oc_impegno"])).rowcount:
                     impegno = int(p["oc_impegno"])
             elif cur.rowcount:
-                avvisi.append((p["venditore_tg"], msg_woo_cassa_arrivo(p["euro"]),
+                avvisi.append((p["venditore_tg"], msg_woo_cassa_arrivo(p["euro"], detti),
                                _tastiera_woo_cassa(p["id"])))
         # (revisione del 14 dic) NIENTE «ricevuto» dal sito: il tasto sta
         # sulla pagina del negozio, e il negozio potrebbe premerlo da solo
@@ -203096,7 +203122,7 @@ def woo_cassa_attese_di(con, tg_id) -> list:
     """Per il cassetto 🐷 (revisione del 14 dic): i pagamenti della cassa
     dove chi compra dice di aver mandato gli euro a `tg_id`, nella forma
     delle attese del salvadanaio, con `cassa` vero. Il metodo e' quello
-    che chi compra poteva usare (uno dei suoi). Coi sats on-chain le attese
+    che chi compra dice di aver usato (col plugin vecchio, uno dei suoi). Coi sats on-chain le attese
     stanno gia' nella tasca on-chain (`salvadanaio_oc_stato`)."""
     try:
         righe = con.execute(
@@ -203247,7 +203273,8 @@ async def woo_cassa_giro(adesso: int = None) -> None:
             elif fatti < len(SALVADANAIO_PROMEMORIA_S) and passati >= SALVADANAIO_PROMEMORIA_S[fatti]:
                 con.execute("UPDATE woo_pagamenti SET promemoria=? WHERE id=?",
                             (fatti + 1, p["id"]))
-                avvisi.append((p["venditore_tg"], "⏰ " + msg_woo_cassa_arrivo(p["euro"]),
+                avvisi.append((p["venditore_tg"], "⏰ " + msg_woo_cassa_arrivo(
+                    p["euro"], woo_cassa_metodi_detti(p["metodi"])),
                                _tastiera_woo_cassa(p["id"])))
         for p in con.execute("SELECT * FROM woo_pagamenti WHERE stato='garanzia' AND "
                              "rilascio_il>0 AND rilascio_il<=?", (adesso,)).fetchall():
