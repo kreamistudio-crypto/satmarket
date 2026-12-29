@@ -112052,6 +112052,19 @@ function sbarattoPctFette(fette){
       if (Number(f.tetti[p]) > 0 && Number(p) > m) m = Number(p);
   return m;
 }
+/* PURA: i sats di rete che paga chi compra `sats` da un salvadanaio
+   on-chain (29 dic 2026, #110). `r` e' il `rete` dell'offerta: `gradini` = i
+   sats oltre cui serve una moneta in piu', `tre`/`due` = la rete con 1, 2, ...
+   monete, con e senza la commissione fra le uscite, `quota` = la frazione di
+   Barattolo. Sotto la polvere la commissione non puo' uscire e paga la rete
+   lei: chi compra mette quel che manca. Gemella di
+   `salvadanaio_oc_rete_compra` nel server. */
+function sdOcRete(r, sats){
+  if (!r || !Array.isArray(r.tre) || !r.tre.length || !(sats > 0)) return 0;
+  const n = Math.min(r.gradini.filter(g => sats > g).length, r.tre.length - 1);
+  const commissione = Math.ceil(sats * r.quota - 1e-9);
+  return commissione < ONCHAIN_POLVERE ? Math.max(0, r.due[n] - commissione) : r.tre[n];
+}
 function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto, prioritaDi){
   const no = Array.isArray(nonHo) ? nonHo : [];
   /* (26 nov 2026) anche in franchi: la valuta dell'ordine e i suoi metodi */
@@ -112093,11 +112106,27 @@ function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk,
        la cifra all'insu' al centesimo, come il server (`salvadanaio_euro`
        con `cent`). In una moneta del P2P resta l'intero (si paga in moneta) */
     const tondo = (typeof viaEuroCentesimi === 'function' && viaEuroCentesimi(o, fiat)) ? viaEuroAlCentesimo : Math.ceil;
+    /* LA RETE DEI SALVADANAI ON-CHAIN la paga chi compra (29 dic 2026,
+       #110), al cambio secco, dentro il totale; le altre righe non ce l'hanno.
+       Dove chi vende l'oggetto copre il cambio sta nella copertura */
+    const reteDi = c => o.rete ? sdOcRete(o.rete, c) : 0;
+    const euroDi = c => tondo(lordoDi(c) * perSat * ricarico / quota + reteDi(c) * perSat);
     let chiesti = sats, scontoSats = 0, alTetto = false;
     if (pct > 0) {
-      const pieno = tondo(lordoDi(sats) * perSat * ricarico / quota);
-      const cambio = Math.max(0, 1 - sats * perSat / pieno);
-      const tetto = Math.min(Math.max(0, Number(o.premium) || 0), premioMax) / 100 + fee / 2 + agio / 100;
+      const pieno = euroDi(sats);
+      let cambio = Math.max(0, 1 - sats * perSat / pieno);
+      /* con la rete dentro la cifra non scende in proporzione ai sats: si
+         cerca il deposito che riporta al prezzo */
+      if (reteDi(sats) > 0) {
+        const meta = pieno - (base / sats) * (pieno - sats * perSat);
+        let giu = 0, su = sats;
+        while (su - giu > 1) {
+          const mezzo = Math.floor((giu + su) / 2);
+          if (euroDi(mezzo) <= tondo(meta - 1e-9)) giu = mezzo; else su = mezzo;
+        }
+        cambio = Math.max(cambio, (sats - giu + 0.5) / base);
+      }
+      const tetto = Math.min(Math.max(0, Number(o.premium) || 0), premioMax) / 100 + fee / 2 + agio / 100 + reteDi(sats) / base;
       const fraz = Math.min(pct / 100, cambio, tetto);
       scontoSats = Math.max(0, fette
         ? Math.min(sbarattoScontoFette(fette, Math.min(cambio, tetto)), Math.floor(base * fraz))
@@ -112111,7 +112140,6 @@ function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk,
          stessa cifra e si toglie a chi vende solo quanto serve: il
          `chiesti` piu' grande che resta su quell'euro intero */
       if (scontoSats > 0) {
-        const euroDi = c => tondo(lordoDi(c) * perSat * ricarico / quota);
         const fine = euroDi(chiesti);
         let giu = chiesti, su = sats;
         if (euroDi(su) <= fine) giu = su;
@@ -112123,7 +112151,7 @@ function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk,
         scontoSats = sats - giu;
       }
     }
-    const euro = tondo(lordoDi(chiesti) * perSat * ricarico / quota);
+    const euro = euroDi(chiesti);
     /* «il cambio te lo offre» si dice solo se chi compra manda il prezzo,
        al piu' arrotondato all'euro intero: si giudica dalla cifra vera */
     const coperto = scontoSats > 0 && euro <= tondo(base * perSat - 1e-9);
@@ -115764,7 +115792,7 @@ function viaEuroSdDiviso(offerte, sats, perSat, fee, valuta, metodiOk, oc){
   /* la cifra di una parte: la scelta di sempre su quel solo salvadanaio,
      fasce comprese */
   const euroDi = (c, s) => {
-    const riga = {id: String(c.x.id), lato: 'sell', fiat: fiat, stato: 'pending', euro: 1, euroMax: 1e9,
+    const riga = {id: String(c.x.id), lato: 'sell', fiat: fiat, stato: 'pending', euro: 1, euroMax: 1e9, rete: c.x.rete,
                   metodi: c.metodi, premium: Number(c.x.premio) || 0, creato: 0,
                   minuti: Number(c.x.minuti) || 0, salvadanaio: true};
     const sc = viaEuroScelta(sdRigheFasce(riga, c.x), s, perSat, fee, null, no, fiat, ok, null, null, null);
@@ -117913,7 +117941,7 @@ function viaEuroOrdiniSo(offerte, sats){
     /* sotto il minimo del server (7 dic 2026): la rete costerebbe troppo */
     if (Number(x.sats_min) > 0 && sats < Number(x.sats_min)) continue;
     const emin = Number(x.euro_min) || 0, emax = Number(x.euro_max) || 0;
-    const riga = {id: String(x.id), lato: 'sell', fiat: x.fiat || 'EUR', stato: 'pending',
+    const riga = {id: String(x.id), lato: 'sell', fiat: x.fiat || 'EUR', stato: 'pending', rete: x.rete,
                 euro: emax > 0 ? emin : 1,
                 euroMax: emax > 0 ? (emax > emin ? emax : 0) : 1e9,
                 metodi: Array.isArray(x.metodi) ? x.metodi : [],
