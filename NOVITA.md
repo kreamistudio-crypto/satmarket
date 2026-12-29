@@ -2466,7 +2466,7 @@ leva: WOO_ACQUISTO_LIBERO accesa di serie
 pubblico: no
 
 ## 2026-12-29 · giftcard-da-a
-frase: Chi pubblica un annuncio di gift card sceglie la fascia, «Da» e «Fino a», e chi compra vede solo i tagli e le quantità che ci stanno.
+frase: Chi pubblica un annuncio di gift card sceglie la fascia da due menu, «Da» (di serie 5 €, o il primo taglio che Bitpost accetta) e «Fino a», e chi compra vede solo i tagli e le quantità che ci stanno.
 dove: P2P → «Pubblica» → «🎁 Gift card Shoppy Code»; la card dell'annuncio nel libro.
 leva: BITPOST_SOLO_ADMIN accesa di serie
 pubblico: no

@@ -193996,6 +193996,8 @@ except (ImportError, TypeError, ValueError):
 # ...e la durata e' nostra: l'API non ne ha una. Allo scadere, se nessuno
 # l'ha presa, la richiesta si annulla da sola (`_bitpost_ronda_scadute`).
 BITPOST_DURATE_ORE = (1, 6, 24, 72)
+# il «da» di serie di un annuncio di chi vende, in centesimi (#135)
+BITPOST_DA_DI_SERIE = 500
 # la strada del conto di un ordine: il numero dell'ordine e' indurito,
 # cosi' da una xpub non si arriva alle altre
 BITPOST_STRADA_BASE = 100
@@ -194458,6 +194460,22 @@ def bitpost_ordine_ammesso(catalogo: dict, taglio, quanti,
     if tot < minimo:
         return f"il minimo per ordine è {_fmt_eur(minimo / 100)} €"
     return ""
+
+
+def bitpost_valore_composto(catalogo: dict, valore: int) -> bool:
+    """PURA: un ordine di `valore` centesimi si compone coi tagli di
+    Bitpost (un taglio solo, da 1 a 50 carte)."""
+    return any(d > 0 and valore % d == 0 and 1 <= valore // d <= 50 for d in
+               (int(x) for x in (catalogo or {}).get("denominations") or []))
+
+
+def bitpost_da_di_serie(catalogo: dict, massimo: int) -> int:
+    """PURA: il «da» di un annuncio che non lo dice (#135): il taglio piu'
+    piccolo che arriva a 5 € e al minimo della rete; se sta oltre il «fino
+    a», vale il «fino a»."""
+    soglia = max(BITPOST_DA_DI_SERIE, bitpost_minimo_bitcoin(catalogo))
+    return min((d for d in (int(x) for x in (catalogo or {}).get("denominations") or [])
+                if soglia <= d <= massimo), default=massimo)
 
 
 def _bitpost_porta(x_tg_init_data, barattolo_sessione) -> dict:
@@ -195148,7 +195166,7 @@ def bitpost_offerta_per_chi(riga) -> dict:
 @app.post("/api/bitpost/offerte")
 async def bitpost_offerta_nuova(req: Request, x_tg_init_data: str = Header(""),
                                 barattolo_sessione: str = Cookie("")):
-    """«Vendi gift card»: chi vende pubblica da quanto (facoltativo) a
+    """«Vendi gift card»: chi vende pubblica da quanto a
     quanto vende, la SUA parte di commissione e la durata, e lascia la xpub del conto con cui
     incasserà (numero riservato da adesso)."""
     user = _bitpost_porta(x_tg_init_data, barattolo_sessione)
@@ -195168,21 +195186,29 @@ async def bitpost_offerta_nuova(req: Request, x_tg_init_data: str = Header(""),
         massimo = int(d.get("massimo"))
     except (TypeError, ValueError):
         raise HTTPException(400, "Fino a quanto vendi?")
+    catalogo = await _bitpost_catalogo()
+    rete = bitpost_minimo_bitcoin(catalogo)
+    if rete < 0:
+        raise HTTPException(400, "i pagamenti bitcoin sono in pausa")
     tetto = BITPOST_MAX_EURO * 100 if BITPOST_MAX_EURO else 90000
+    tetto = min(tetto, int((catalogo or {}).get("max_order_price") or tetto))
     if massimo <= 0 or massimo > tetto:
         raise HTTPException(400, f"Al massimo {_fmt_eur(tetto / 100)} per ordine")
-    # il «da» (#135): intero in centesimi; assente, vuoto o 0 = nessuno
+    # il «da» (#135): intero in centesimi; assente, vuoto o 0 = di serie
     minimo = d.get("minimo")
     if minimo in (None, ""):
         minimo = 0
     if type(minimo) is not int or minimo < 0:
         raise HTTPException(400, "Il «da» non è valido")
-    if minimo:
-        rete = bitpost_minimo_bitcoin(await _bitpost_catalogo())
-        if minimo < rete:
-            raise HTTPException(400, f"Il «da» parte almeno da {_fmt_eur(rete / 100)} €")
-        if minimo > massimo:
-            raise HTTPException(400, "Il «da» non può superare il «fino a»")
+    if minimo and minimo < rete:
+        raise HTTPException(400, f"Il «da» parte almeno da {_fmt_eur(rete / 100)} €")
+    if minimo > massimo:
+        raise HTTPException(400, "Il «da» non può superare il «fino a»")
+    if massimo < rete:
+        raise HTTPException(400, f"il minimo per ordine è {_fmt_eur(rete / 100)} €")
+    minimo = minimo or bitpost_da_di_serie(catalogo, massimo)
+    if not all(bitpost_valore_composto(catalogo, v) for v in (minimo, massimo)):
+        raise HTTPException(400, "Scegli un valore che si compone coi tagli delle carte")
     adesso = int(time.time())
     con = _bitpost_db()
     try:

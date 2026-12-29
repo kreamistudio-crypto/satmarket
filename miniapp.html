@@ -6638,10 +6638,12 @@ body.ospite #view-profilo .grp:not(#grpSupporto),body.ospite #profiloTestata,bod
   /* (la tessera della carta nella riga di testa e' uscita il 17 dic 2026: la card e' un biglietto, vedi
      «LA GIFT CARD NEL LIBRO VESTE IL BIGLIETTO») */
   .p2p-voce-gift small{color:var(--muted);font-weight:600}
+  /* il nome scritto sulla card del libro (#135): la card e' viola nei due temi, il nome bianco */
+  .p2p-bp-nome{display:inline-block;margin-left:6px;font-weight:900;color:#fff;white-space:nowrap}
   /* «Da» e «Fino a» dell'annuncio di gift card (#135) */
   .gc-fascia{display:flex;gap:10px}
   .gc-fascia label{flex:1;min-width:0;font-size:13px;font-weight:700}
-  .gc-fascia input{width:100%;box-sizing:border-box;margin-top:4px}
+  .gc-fascia .p2p-tendina{margin-top:4px}
   /* il negozio delle carte (23 nov 2026): la griglia del mercatino, la
      carta scelta col bordo arancio, i marchi non ancora ordinabili spenti */
   /* la GiftBox (13 dic 2026): la scheda della carta scelta e il logo sul buono */
@@ -20726,20 +20728,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '7965ac9c0c';
+const LINGUA_VER = '3a0c437bbc';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '6829ebff69';
+const LINGUA_VER_ES = 'e1a0485918';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = 'c99507a901';
-const LINGUA_VER_FR = '68e3e38c33';
+const LINGUA_VER_DE = '580648a568';
+const LINGUA_VER_FR = '90b8a96c22';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -55772,6 +55774,10 @@ const PICKER = {
               : '<span>🏪</span><span><b>Decide il negozio</b><span class="p-desc">La categoria del tuo e-commerce, se è una delle nostre</span></span>'})),
     campo: v => connCampoCategoria(v),
     poi: v => { bozzaCon().categoria = v || ''; }},
+  /* la fascia dell'annuncio di gift card (#135) */
+  gcDa: {titolo: 'Da', voci: () => gcVociFascia(), campo: v => esc(gcEuro(v))},
+  gcMassimo: {titolo: 'Fino a', voci: () => gcVociFascia(), campo: v => esc(gcEuro(v)),
+    poi: () => gcContoDetta()},
   p2pMieiOrdinaSel: {titolo: 'Ordina i tuoi scambi',
     voci: () => [...el('p2pMieiOrdinaSel').options].map(o => ({val: o.value,
       resa: `<span>${esc(o.text)}</span>`})),
@@ -168141,7 +168147,8 @@ function rigaGiftP2P(r){
   const badge = '<span class="p2p-badge">' + (r.mio ? 'la tua commissione ' : 'commissione per te ')
     + '<b class="' + (fee * 2 <= tot ? 'p2p-affare' : 'p2p-avviso') + '">' + esc(gcParte(fee, tot)) + '</b></span>';
   const paga = '<div class="p2p-box p2p-paga p2p-paga-gift">🎁 ' + (richiesta && x.carta && x.carta.titolo ? esc(x.carta.titolo) : 'Gift card Shoppy Code')
-    + (richiesta ? ' · ' + Number(x.quantity) + ' × ' + esc(gcEuro(x.denomination)) : '') + '</div>';
+    + (richiesta ? ' · ' + Number(x.quantity) + ' × ' + esc(gcEuro(x.denomination)) : '')
+    + ' <span class="p2p-bp-nome">con BitPost</span></div>';
   const barra = Number(x.scade) && Number(x.creato) && typeof barraScadenzaP2P === 'function'
     ? barraScadenzaP2P({scade: Number(x.scade), creato: Number(x.creato)}) : '';
   /* IL BIGLIETTO (17 dic 2026, scelta A di Andrea): gli stessi pezzi di
@@ -168349,6 +168356,37 @@ function gcFascia(f){
   return [Math.max(gcMinimo(), Number(f.minimo) || 0), Math.min(gcTetto(), Number(f.massimo))];
 }
 
+/* I VALORI DEI DUE MENU «Da» e «Fino a» (#135, centesimi): i tagli delle
+   carte fra il minimo di Bitcoin e il tetto, i multipli del piu' grande e,
+   se si compone, il tetto stesso */
+function gcValoriFascia(){
+  const da = gcMinimo(), a = gcTetto();
+  const tagli = ((gcStato.catalogo || {}).denominations || []).map(Number).filter(d => d > 0);
+  const grande = Math.max(0, ...tagli.filter(d => d <= a));
+  const v = new Set(tagli);
+  for (let q = 2; grande && q <= 50; q++) v.add(q * grande);
+  if (tagli.some(d => a % d === 0 && a / d <= 50)) v.add(a);
+  return [...v].filter(x => x >= da && x <= a).sort((x, y) => x - y);
+}
+
+function gcVociFascia(){
+  return gcValoriFascia().map(x => ({val: String(x), resa: `<span>${esc(gcEuro(x))}</span>`}));
+}
+
+function gcMenuFascia(){
+  const v = gcValoriFascia();
+  if (!v.length) return '<div class="hint">Nessun taglio sotto il tetto.</div>';
+  /* di serie «Da» 5 € (o il primo valido sopra) e «Fino a» 100 € (o il piu' vicino sotto) */
+  const da = v.find(x => x >= 500) ?? v[v.length - 1];
+  const a = [...v].reverse().find(x => x <= 10000 && x >= da) ?? da;
+  /* la tendina di casa (il foglio di `apriPicker`), non il `<select>` del telefono */
+  const menu = (id, scelto) => `<input type="hidden" id="${id}" value="${scelto}">
+    <button type="button" class="p2p-tendina" id="${id}Btn" onclick="apriPicker('${id}')"><span class="cs-val">${esc(gcEuro(scelto))}</span><i aria-hidden="true">▼</i></button>`;
+  return `<div class="gc-fascia"><label>Da${menu('gcDa', da)}</label>
+    <label>Fino a${menu('gcMassimo', a)}</label></div>
+    <div class="hint">I valori sono quelli che si compongono coi tagli delle carte.</div>`;
+}
+
 /* PURA: quante carte da `d` stanno fra `da` e `a` centesimi, [meno, piu']
    fra 1 e 50; null se nessuna quantita' ci sta */
 function gcQuante(d, da, a){
@@ -168358,7 +168396,7 @@ function gcQuante(d, da, a){
 
 /* «da X a Y» quando chi vende ha scelto il «da», se no «fino a Y» */
 function gcFasciaTesto(f){
-  return Number(f.minimo) ? `da ${gcEuro(f.minimo)} a ${gcEuro(f.massimo)}` : `fino a ${gcEuro(f.massimo)}`;
+  return Number(f.minimo) ? `da ${gcEuro(Math.max(gcMinimo(), Number(f.minimo)))} a ${gcEuro(f.massimo)}` : `fino a ${gcEuro(f.massimo)}`;
 }
 
 /* ---- lo slider della commissione, col vestito del Premio ---- */
@@ -168435,7 +168473,7 @@ function gcContoDati(){
     return f ? {mandoSats: true, valore: c.taglio * c.quanti, c, mia: tot - Number(f.quota), tot} : null;
   }
   if (gcModo === 'offri') {
-    return {mandoSats: false, valore: Math.round(Number(el('gcMassimo')?.value || 0) * 100), fino: true,
+    return {mandoSats: false, valore: Number(el('gcMassimo')?.value || 0), fino: true,
             mia: gcQuotaAttuale(), tot};
   }
   if (gcModo === 'prendi') {
@@ -168637,15 +168675,9 @@ function gcModuloHTML(){
       + '<div id="gcConto"></div>'
       + '<button type="button" class="btn orange" onclick="gcCrea(this)">🎁 Pubblica la richiesta</button>';
   } else if (gcModo === 'offri') {
-    const tetto = gcTetto();
     h = '<h4 class="gc-modo-tit">Compra BTC, paghi con una gift card</h4>'
       + '<p class="hint">Pubblichi che vendi carte <b>Shoppy Code</b>: chi tocca il tuo annuncio paga il deposito on-chain, tu compri le carte coi tuoi euro e incassi i suoi sats.</p>'
-      + sez('Quanto vendi (€)', `<div class="gc-fascia">
-          <label>Da<input id="gcMinimo" type="number" min="${Math.ceil(gcMinimo() / 100)}" max="${Math.floor(tetto / 100)}"
-            placeholder="${Math.ceil(gcMinimo() / 100)}" inputmode="numeric"></label>
-          <label>Fino a<input id="gcMassimo" type="number" min="${Math.ceil(gcMinimo() / 100)}" max="${Math.floor(tetto / 100)}"
-            value="${Math.floor(Math.min(tetto, 10000) / 100)}" inputmode="numeric" oninput="gcContoDetta()"></label></div>
-        <div class="hint">«Da» è facoltativo: se lo lasci vuoto vale il minimo di Bitpost.</div>`)
+      + sez('Quanto vendi (€)', gcMenuFascia())
       + sez('La tua parte della commissione', gcSliderHTML('chi compra'))
       + sez('Resta aperto', gcDurateHTML())
       + '<div id="gcConto"></div>'
@@ -168686,13 +168718,11 @@ function gcModuloHTML(){
 
 async function gcPubblicaOfferta(btn){
   if (gcOccupato) return;
-  const massimo = Math.round(Number(el('gcMassimo')?.value || 0) * 100);
+  const massimo = Number(el('gcMassimo')?.value || 0);
   const quota = gcQuotaAttuale(), durata_ore = gcDurata;
   const tot = Number(gcStato.quota_totale || 0);
   if (!(massimo > 0)) { toast('Scrivi fino a quanto vendi'); return; }
-  const da = el('gcMinimo'), minimo = Math.round(Number(da?.value || 0) * 100);
-  if (da?.validity?.badInput || minimo < 0) { toast('Il «da» non è valido'); return; }
-  if (minimo && minimo < gcMinimo()) { toast(`Il «da» parte almeno da ${gcEuro(gcMinimo())}`, 5000); return; }
+  const minimo = Number(el('gcDa')?.value || 0);
   if (minimo > massimo) { toast('Il «da» non può superare il «fino a»'); return; }
   const ricevi = gcSatsDa(massimo, -quota);
   chiediConferma({titolo: 'Pubblichi l\'annuncio?', soldi: true,

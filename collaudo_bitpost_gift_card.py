@@ -502,6 +502,14 @@ def main():
         r = nuovo(m)
         prova(f"un «da» {che}: no, col perché", (400, True),
               (r.status_code, parola in r.json().get("detail", "")))
+    finto.tagli = [100, 500, 2500, 5000, 50000]
+    for che, corpo in (("«da» che non si compone coi tagli", dict(av, minimo=5150)),
+                       ("«fino a» che non si compone coi tagli", dict(av, massimo=10050))):
+        r = c.post("/api/bitpost/offerte", json=corpo)
+        prova(f"un {che}: no, col perché", (400, True),
+              (r.status_code, "tagli" in r.json().get("detail", "")))
+    prova("un «fino a» sotto il minimo di Bitcoin: nessuno comprerebbe, no", 400,
+          c.post("/api/bitpost/offerte", json=dict(av, massimo=4000)).status_code)
     r = nuovo(6000)
     fm = r.json().get("id")
     prova("«da 60 € a 100 €»: l'annuncio nasce", 200, r.status_code)
@@ -526,8 +534,42 @@ def main():
         r = c.post("/api/bitpost/offerte", json=dict(av, minimo=m, indice=ind + i))
         vuoti.append(r.json().get("id"))
     st = SRV._bitpost_db()
-    prova("«da» vuoto: si salva 0 (vale il minimo di Bitpost)", [0, 0, 0],
-          [st.execute("SELECT minimo FROM bitpost_offerte WHERE id=?", (f,)).fetchone()[0] for f in vuoti])
+    minimi = lambda ids: [st.execute("SELECT minimo FROM bitpost_offerte WHERE id=?",
+                                     (f,)).fetchone()[0] for f in ids]
+    prova("«da» non detto: il primo taglio che arriva al minimo di Bitcoin (42 €)",
+          [5000, 5000, 5000], minimi(vuoti))
+    st.close()
+    for f in vuoti:
+        c.post(f"/api/bitpost/offerte/{f}/ritira")
+
+    def di_serie(rete, tagli, massimo):
+        finto.minimo, finto.tagli = rete, tagli
+        SRV._BITPOST_CATALOGO.update(t=0, d=None)
+        i = c.get("/api/bitpost/stato").json()["prossimo_indice"]
+        r = c.post("/api/bitpost/offerte", json=dict(av, massimo=massimo, indice=i))
+        if r.status_code != 200:
+            return r.status_code
+        s = SRV._bitpost_db()
+        m = s.execute("SELECT minimo FROM bitpost_offerte WHERE id=?", (r.json()["id"],)).fetchone()[0]
+        s.close()
+        c.post(f"/api/bitpost/offerte/{r.json()['id']}/ritira")
+        return m
+
+    standard = [100, 500, 1000, 2500, 5000, 10000]
+    prova("di serie 5 € dove sono ammessi", 500, di_serie(0, standard, 10000))
+    prova("...col minimo a 9 € parte dal taglio valido piu' piccolo", 1000,
+          di_serie(900, standard, 10000))
+    prova("...se quel taglio sta oltre il «fino a», vale il «fino a»", 1000,
+          di_serie(900, [500, 2500], 1000))
+    finto.minimo, finto.tagli = 4200, [100, 500, 2500, 5000, 50000]
+    SRV._BITPOST_CATALOGO.update(t=0, d=None)
+    vuoti = []
+    ind = c.get("/api/bitpost/stato").json()["prossimo_indice"]
+    for i in range(3):
+        vuoti.append(c.post("/api/bitpost/offerte", json=dict(av, indice=ind + i)).json().get("id"))
+    st = sqlite3.connect(db)
+    st.execute("UPDATE bitpost_offerte SET minimo=0 WHERE id IN (?,?,?)", vuoti)
+    st.commit()
     st.close()
 
     # un database di prima: la tabella senza la colonna, con un annuncio aperto

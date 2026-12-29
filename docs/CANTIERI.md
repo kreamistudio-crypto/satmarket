@@ -106114,3 +106114,8 @@ DECISO. Il minimo di Bitpost non si salva nell'annuncio quando «Da» è vuoto: 
 PROVATO. `collaudo_bitpost_gift_card`, scena nuova (rossa sul server di prima), compresa la tabella senza la colonna. Nel browser, col Bitpost finto, a 390 e 1280 in chiaro e scuro.
 
 MAI PROVATO: Bitpost vero, Telegram, un telefono.
+
+## Gift card: «Da» e «Fino a» a tendina, «BitPost» scritto sulla card (29 dic 2026, #135; tre modifiche del titolare prima del merge)
+COSA. 1) «Da» di serie 5 € (`BITPOST_DA_DI_SERIE`); se la rete Bitcoin di Bitpost chiede di più, il primo taglio che ci arriva: l'annuncio non nasce mai con un minimo che nessuno può comprare. 2) «Da» e «Fino a» sono due menu con gli stessi valori: tagli del catalogo di Bitpost fra il minimo e il tetto, multipli del più grande, e il tetto se si compone (titolare: «non è proprio così liquido»). Il server accetta ogni valore che si compone con un taglio solo, da 1 a 50 carte (un ordine ha un taglio solo): il menu ne è un sottoinsieme. 3) Sulla card del libro «con BitPost», in bianco (la card è viola nei due temi).
+DECISO. «Da» a tendina come «Fino a»: coerente, e spariscono i controlli sulla cifra scritta a mano. Gli annunci già aperti (anche con `minimo` 0) restano com'erano. A rete Bitcoin in pausa l'annuncio non si pubblica.
+SOSTITUISCE, della voce sopra: «Da» vuoto che salva 0, e il catalogo interrogato solo col «da» scritto.
