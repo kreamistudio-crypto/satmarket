@@ -2066,3 +2066,16 @@ curl -s https://barattolo.store/plugin/barattolo-woocommerce.json
 Deve cominciare con la versione nuova. Poi chi ha già il plugin (Luca)
 carica lo zip a mano un'ultima volta: Plugin → Aggiungi plugin → Carica
 plugin → «Sostituisci l'attuale con quello caricato». La chiave resta.
+
+## 61. Il plugin 1.2.1: «Continua su Barattolo» sul sito del negozio (29 dic 2026, #143)
+**Perché.** L'invito dopo «Ho pagato con …» compare solo col plugin nuovo.
+Va fatto DOPO la promozione su main e il deploy; sul VPS non c'è niente da fare.
+
+La versione va firmata alla promozione (PRODUZIONE, «LA FIRMA DEL PLUGIN
+WOOCOMMERCE»): la 1.2.0 è già firmata e non si tocca. Chi ha la 1.2.0 poi
+aggiorna da Plugin → «Aggiorna ora»; chi ha una versione prima carica lo zip
+dal Profilo («Sostituisci l'attuale con quello caricato»; la chiave resta).
+Chi tiene il plugin vecchio va avanti come prima, senza l'invito.
+
+**La prova:** al primo ordine vero, toccato «Ho pagato con …», si tocca
+«Continua su Barattolo»: l'ordine deve comparire in «Ordini», col numero del sito.
