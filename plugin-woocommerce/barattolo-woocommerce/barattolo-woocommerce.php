@@ -3,7 +3,7 @@
  * Plugin Name: Barattolo per WooCommerce
  * Plugin URI: https://barattolo.store
  * Description: I tuoi clienti pagano in euro con $₿aratto e tu ricevi sats. Se il tuo negozio vende anche su Barattolo, può copiare qui gli ordini.
- * Version: 1.1.5
+ * Version: 1.1.6
  * Author: Barattolo
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -22,7 +22,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('BARATTOLO_WOO_VERSIONE', '1.1.5');
+define('BARATTOLO_WOO_VERSIONE', '1.1.6');
 define('BARATTOLO_WOO_OPZIONE', 'barattolo_woo_chiave');
 // quanto può essere vecchio un messaggio (in secondi): uno copiato e
 // rimandato dopo non passa
@@ -333,6 +333,63 @@ function barattolo_cassa_testo($prezzo) {
 }
 
 /**
+ * PURA (1.1.6): a chi mandare gli euro, un dato per riga. Il recapito
+ * arriva come lo scrive l'app: il nome del metodo da solo sulla prima
+ * riga e sotto «Etichetta: valore», oppure tutto su una riga («Satispay:
+ * 333…»). Torna array(nome, righe): il nome del metodo si legge una volta
+ * sola, e ogni riga e' array(etichetta o '', valore).
+ */
+function barattolo_recapito($metodo, $dove) {
+    $nome = ucfirst(trim((string) $metodo));
+    $righe = array();
+    $testi = array_values(array_filter(array_map('trim', explode("\n", (string) $dove)), 'strlen'));
+    foreach ($testi as $i => $t) {
+        if (preg_match('/^([^:]{1,60}):\s+(\S.*)$/u', $t, $m)) {
+            $righe[] = array(strcasecmp(trim($m[1]), $nome) === 0 ? '' : trim($m[1]), trim($m[2]));
+        } elseif ($i > 0 || count($testi) === 1 || preg_match('/[0-9]/', $t)) {
+            $righe[] = array('', $t);
+        }
+    }
+    return array($nome, $righe);
+}
+
+/**
+ * PURA (1.1.6): il valore da incollare nella banca e quello da leggere.
+ * Un IBAN si copia senza spazi e si legge a gruppi di quattro.
+ */
+function barattolo_da_copiare($valore) {
+    $nudo = preg_replace('/\s+/', '', $valore);
+    if (preg_match('/^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/i', $nudo)) {
+        return array(strtoupper($nudo), trim(chunk_split(strtoupper($nudo), 4, ' ')));
+    }
+    return array(preg_match('/^\+?[0-9 ]+$/', $valore) ? $nudo : $valore, $valore);
+}
+
+/**
+ * Le righe di «a chi mandarli», per la pagina (col tasto «Copia») e per
+ * l'email (senza: li' un tasto non funziona).
+ */
+function barattolo_recapiti_html($metodi, $tasti) {
+    $html = '';
+    foreach ((array) $metodi as $m) {
+        list($nome, $righe) = barattolo_recapito($m['metodo'], $m['dove']);
+        $html .= '<li style="margin:0 0 12px"><strong>' . esc_html($nome) . '</strong>';
+        foreach ($righe as $r) {
+            list($copia, $vista) = barattolo_da_copiare($r[1]);
+            $html .= '<br>' . ($r[0] === '' ? '' : esc_html($r[0]) . ': ')
+                . '<span style="overflow-wrap:anywhere;word-break:break-word">' . esc_html($tasti ? $vista : $copia) . '</span>';
+            if ($tasti) {
+                $html .= ' <button type="button" data-copia="' . esc_attr($copia) . '" style="display:inline-block;width:auto;'
+                    . 'margin:2px 0 2px 6px;padding:4px 10px;font-size:14px;line-height:1.4;text-transform:none;letter-spacing:0;'
+                    . 'color:inherit;background:transparent;border:1px solid currentColor;border-radius:8px;cursor:pointer">📋 Copia</button>';
+            }
+        }
+        $html .= '</li>';
+    }
+    return $html;
+}
+
+/**
  * Un messaggio firmato a Barattolo. Torna array(stato_http, dati).
  */
 function barattolo_chiama($dati, $attesa = 20) {
@@ -530,11 +587,7 @@ function barattolo_cassa_riquadro($ordine) {
       <div data-vista="attesa">
         <p>Manda <strong><?php echo esc_html(barattolo_euro($d['euro'])); ?> €</strong> con uno di questi metodi,
            con causale «<strong><?php echo esc_html($d['causale']); ?></strong>»:</p>
-        <ul>
-          <?php foreach ((array) $d['metodi'] as $m) : ?>
-            <li><?php echo esc_html($m['metodo']); ?>: <code><?php echo esc_html($m['dove']); ?></code></li>
-          <?php endforeach; ?>
-        </ul>
+        <ul style="list-style:none;margin:0 0 16px;padding:0"><?php echo barattolo_recapiti_html($d['metodi'], true); ?></ul>
         <p>Hai un'ora. Poi tocca il tasto qui sotto.</p>
         <button type="button" class="button" data-azione="inviato">Ho inviato gli euro</button>
       </div>
@@ -581,6 +634,31 @@ function barattolo_cassa_riquadro($ordine) {
           });
         });
       });
+      // (1.1.6) «Copia»: dove il telefono non lo permette il dato resta
+      // selezionato, e si copia col dito
+      box.querySelectorAll('[data-copia]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var scritta = b.textContent;
+          function fatto() {
+            b.textContent = '✓ Copiato';
+            setTimeout(function () { b.textContent = scritta; }, 2000);
+          }
+          function aMano() {
+            var c = document.createElement('textarea');
+            c.value = b.dataset.copia;
+            c.style.cssText = 'position:fixed;opacity:0';
+            document.body.appendChild(c);
+            c.select();
+            var ok = false;
+            try { ok = document.execCommand('copy'); } catch (e) {}
+            c.remove();
+            if (ok) { fatto(); } else { getSelection().selectAllChildren(b.previousElementSibling); }
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(b.dataset.copia).then(fatto, aMano);
+          } else { aMano(); }
+        });
+      });
       chiedi('stato');
       setInterval(function () { chiedi('stato'); }, 15000);
     })();
@@ -623,11 +701,7 @@ add_action('woocommerce_email_after_order_table', function ($ordine, $per_admin)
     $d = json_decode((string) $ordine->get_meta('_barattolo_cassa'), true);
     if ($ordine->has_status('on-hold') && is_array($d) && !empty($d['metodi'])) {
         echo '<p>Manda <strong>' . esc_html(barattolo_euro($d['euro'])) . ' €</strong> con causale «'
-            . esc_html($d['causale']) . '»:</p><ul>';
-        foreach ((array) $d['metodi'] as $m) {
-            echo '<li>' . esc_html($m['metodo']) . ': ' . esc_html($m['dove']) . '</li>';
-        }
-        echo '</ul>';
+            . esc_html($d['causale']) . '»:</p><ul>' . barattolo_recapiti_html($d['metodi'], false) . '</ul>';
         // (1.1.2) l'ora di scadenza, nell'ora del sito
         if (!empty($d['scade'])) {
             echo '<p>Hai tempo fino alle <strong>'

@@ -106024,3 +106024,10 @@ DECISO. La leva resta (interruttore d'emergenza), con `/digitale` e la colonna d
 SCARTATO. Togliere guardia e comando: il perimetro chiedeva il requisito, e con la leva a 0 non agiscono.
 PRODUZIONE. Un valore nel config o nella tabella `leve_pannello` vince: DA-FARE-ANDREA §57.
 PROVATO. Scena nuova in `collaudo_foto_obbligatorie` (rossa sul codice di prima, verde dopo): di serie zero vendite pubblica, modifica, e un annuncio spedito diventa digitale; a leva accesa i no di sempre. Niente provato dal vivo né nel browser.
+
+## Plugin WooCommerce 1.1.6: a chi mandare gli euro, da copiare (29 dic 2026, #110)
+COSA. Al primo ordine vero (13 €) sul sito del primo negozio l'IBAN usciva dal riquadro, non si poteva copiare con un tocco e il nome del metodo era scritto due volte («Satispay: Satispay: …»). Ora il nome sta una volta sola, sotto c'è un dato per riga, l'IBAN si legge a gruppi di quattro e va a capo dentro il riquadro, e ogni dato ha «📋 Copia». L'email «in attesa» ha le stesse righe, senza tasti e con l'IBAN tutto attaccato.
+PERCHÉ. Il recapito arriva come lo scrive l'app, su più righe; il plugin lo metteva in un `<code>` solo, e l'HTML mangiava gli a capo. Non era il tema del sito.
+DECISO. Il server non cambia: il recapito lo legge il plugin (`barattolo_recapito`), con le stesse regole di `righeRecapitoP2P` dell'app. La causale non ha il tasto: è una parola. Dove il telefono non permette di copiare, il dato resta selezionato.
+PROVATO. Le funzioni PHP vere in `prove_woo_cassa`, con la controprova; la pagina in Chromium a 360 px: niente esce e ogni tasto copia il dato giusto.
+MAI PROVATO: sul sito del negozio, col suo tema.

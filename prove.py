@@ -282674,6 +282674,49 @@ def prove_woo_cassa():
            "array('prezzo' => $prezzo, 'descrizione' => barattolo_cassa_testo($prezzo))" in php,
            "d.extensions.barattolo" in blocchi and "usaCassa().prezzo" in blocchi,
            "'wp-element', 'wp-data')" in php))
+    # (1.1.6, 29 dic 2026, il primo ordine vero) A CHI MANDARLI: l'IBAN
+    # usciva dal riquadro, non si copiava, e il nome del metodo era doppio
+    def recapiti_php(sorgente, tasti):
+        pezzi = []
+        for nome in ("barattolo_recapito", "barattolo_da_copiare", "barattolo_recapiti_html"):
+            k = sorgente.index("function " + nome + "(")
+            pezzi.append(sorgente[k:sorgente.index("\n}\n", k) + 3])
+        metodi = [["bonifico istantaneo", "Bonifico SEPA Instant\nIntestatario: Mario <b>Rossi\n"
+                   "IBAN: it60 X0542811101000000123456"],
+                  ["Satispay", "Satispay: 333 1234567"], ["Revolut", "Revolut: @mariorossi"],
+                  ["Revolut", "Revolut\nTelefono: +39 333 1234567"], ["Satispay", "3331234567"]]
+        r = subprocess.run(["php", "-r", """
+            function esc_html($t) { return htmlspecialchars($t); }
+            function esc_attr($t) { return htmlspecialchars($t); }
+            %s
+            $m = array_map(function ($x) { return array('metodo' => $x[0], 'dove' => $x[1]); },
+                           json_decode(stream_get_contents(STDIN), true));
+            echo barattolo_recapiti_html($m, %s);""" % ("\n".join(pezzi), "true" if tasti else "false")],
+            input=json.dumps(metodi), capture_output=True, text=True, timeout=30)
+        return r.stdout + r.stderr
+    pagina, posta = recapiti_php(php, True), recapiti_php(php, False)
+    prova("PHP (1.1.6): «Copia» da' il dato come lo vuole la banca, l'IBAN e "
+          "il telefono senza spazi",
+          ["Mario &lt;b&gt;Rossi", "IT60X0542811101000000123456", "3331234567",
+           "@mariorossi", "+393331234567", "3331234567"],
+          re.findall(r'data-copia="([^"]*)"', pagina))
+    righe_posta = [re.sub(r"<[^>]+>", "", x) for x in re.split(r"<br>|</li>", posta) if x]
+    prova("PHP (1.1.6): il nome del metodo si legge una volta, un dato per "
+          "riga, e l'email non ha tasti",
+          (["Bonifico istantaneo", "Intestatario: Mario &lt;b&gt;Rossi",
+            "IBAN: IT60X0542811101000000123456", "Satispay", "3331234567", "Revolut",
+            "@mariorossi", "Revolut", "Telefono: +393331234567", "Satispay", "3331234567"], 0),
+          (righe_posta, posta.count("<button")))
+    prova("PHP (1.1.6): nella pagina l'IBAN va a capo dentro il riquadro, a "
+          "gruppi di quattro", (True, 6),
+          ("IT60 X054 2811 1010 0000 0123 456<" in pagina, pagina.count("overflow-wrap:anywhere")))
+    prova("PHP (1.1.6): pagina ed email scrivono i recapiti con la stessa "
+          "funzione", (1, 1),
+          (php.count("barattolo_recapiti_html($d['metodi'], true)"),
+           php.count("barattolo_recapiti_html($d['metodi'], false)")))
+    doppio = php.replace("strcasecmp(trim($m[1]), $nome) === 0 ? '' : ", "")
+    prova("controprova PHP: senza il confronto il nome torna doppio", (True, True),
+          (doppio != php, "Satispay: " in re.sub(r"<[^>]+>", "", recapiti_php(doppio, False))))
     prova("PHP (1.1.2): una risposta buona spegne l'errore di prima", True,
           "mostra(d.stato); errore.hidden = true;" in php)
     prova("PHP (1.1.1): la cassa aspetta Barattolo al piu' 4 secondi", True,
