@@ -2464,3 +2464,9 @@ frase: Hai un sito WooCommerce? Ora il plugin per incassare sats con $₿aratto 
 dove: barattolo.store/plugin-woocommerce, oppure Profilo → «Quando vendi» → «🧩 $₿aratto sul tuo sito».
 leva: WOO_ACQUISTO_LIBERO accesa di serie
 pubblico: no
+
+## 2026-12-29 · giftcard-da-a
+frase: Chi pubblica un annuncio di gift card sceglie la fascia, «Da» e «Fino a», e chi compra vede solo i tagli e le quantità che ci stanno.
+dove: P2P → «Pubblica» → «🎁 Gift card Shoppy Code»; la card dell'annuncio nel libro.
+leva: BITPOST_SOLO_ADMIN accesa di serie
+pubblico: no

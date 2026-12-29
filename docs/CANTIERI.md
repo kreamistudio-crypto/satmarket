@@ -106104,3 +106104,13 @@ L'INVIO NON RESTA INCASTRATO. Alla firma la tariffa è almeno la «economy» del
 SCARTATO. Una stima con una moneta sola per tutti: con le monete piccole l'invio pesa il doppio, e la differenza la metteva chi vende. I tagli esatti delle monete al telefono: si danno le soglie al migliaio. Una riga «rete» nel conto: il totale è uno, e non cambia nessun testo.
 DA SAPERE. Un'app aperta da prima manda la cifra senza la rete: entro il 2% passa, sopra legge «Il prezzo è cambiato: riprova». Gli acquisti già nati si chiudono con la regola di prima. SE UN INVIO NON SI CONFERMA PER GIORNI: il sito è pagato alla trasmissione; il giro rimanda la transazione ogni mezz'ora se la rete l'ha persa; la garanzia di 10 giorni non libera niente finché i bitcoin non hanno una conferma, e poi li libera subito. Alzare la commissione di un invio già partito (RBF) non c'è.
 PROVATO. `_prove_rete_a_chi_compra` (embit vero, la mempool che controlla firme e rete): chi vende in pari al sat, rete che sale e che scende, minimo dei nodi, monete piccole, acquisti di prima; il telefono e il server uguali al centesimo in 84 casi; la cassa dei siti con la copertura e la scelta fra Lightning e on-chain. Quattro rotture apposta, tutte rosse. Undici collaudi vicini verdi. MAI: con bitcoin veri; su un telefono.
+
+## Gift card: «da» e «fino a» nell'annuncio, logo di Bitpost leggibile (29 dic 2026, #135)
+
+COSA. L'annuncio «vendo gift card» ha la fascia: «Da» (facoltativo) e «Fino a». Colonna `bitpost_offerte.minimo` (centesimi, 0 = non scelto), aggiunta con `ALTER TABLE` in `_bitpost_prepara`: gli annunci di prima valgono 0 e si comportano come prima. Il server rifiuta un «da» non intero, negativo, sotto il minimo Bitcoin di Bitpost o sopra il «fino a», e un acquisto sotto il «da». In pagina card, modulo di chi compra e venditori della GiftBox mostrano la fascia; comprando da un annuncio si propongono solo tagli e quantità (1–50) che ci stanno. La riga «in collaborazione con» ha il logo più grande su una targhetta scura.
+
+DECISO. Il minimo di Bitpost non si salva nell'annuncio quando «Da» è vuoto: si muove col cambio, e vale quello del momento dell'acquisto. Il catalogo si interroga alla pubblicazione solo se il «da» è scritto. Il logo resta il file di Bitpost: i margini negativi recuperano il bianco dell'SVG, senza ritagli né ricolori.
+
+PROVATO. `collaudo_bitpost_gift_card`, scena nuova (rossa sul server di prima), compresa la tabella senza la colonna. Nel browser, col Bitpost finto, a 390 e 1280 in chiaro e scuro.
+
+MAI PROVATO: Bitpost vero, Telegram, un telefono.
