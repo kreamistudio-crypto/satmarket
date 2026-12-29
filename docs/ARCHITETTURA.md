@@ -41479,6 +41479,21 @@ il foglio `estrazioneSheet`).
   con `ricarica_offerta_coin` PURA: cifra unica o intervallo stretto ai
   capi in euro al cambio della moneta (`cambio_coin_noto_ora`), sats fissi
   o dal controvalore in euro; l'avviso dice la cifra nella moneta.
+- LA RETE LA PAGA CHI COMPRA (29 dic 2026, #110), su ogni acquisto in euro
+  coi sats on-chain dei salvadanai: mercatino, acquisto diviso, cassa dei
+  siti. `salvadanaio_oc_rete_offerta` (monete di chi vende × tariffa) da' il
+  `rete` di ogni offerta: `gradini`, `tre`, `due`, `quota`;
+  `salvadanaio_oc_rete_compra` ne fa i sats, e `sdOcRete` nel telefono e' la
+  sua gemella. Entrano in `salvadanaio_euro(…, rete=)` al cambio secco, dopo
+  premio e commissione, e in `sbaratto_sconto_massimo_righe(…, rete=)` (lo
+  sconto di chi vende l'oggetto li copre). Sotto la polvere la commissione
+  paga la rete per prima. Fissati in `salvadanaio_oc_impegni.rete_compra`
+  (NULL = un impegno di prima: la rete e' di chi vende). Alla firma
+  `_salvadanaio_oc_paga` li da' TUTTI alla rete (`rete_pagata`), o di piu' se
+  la `onchain_tariffa_minima` di adesso lo chiede: la differenza esce dalla
+  riserva di chi vende. Sotto il minimo dei nodi (`_ONCHAIN_TARIFFA["nodi"]`)
+  non si prepara niente, e il giro riprova. La percentuale in home
+  (`sbarattoCostoDi`, `_costo_sbaratto`) non la conta, per scelta.
 - IL SALVADANAIO ON-CHAIN (7 dic 2026, cantiere salvadanaio-onchain): leve
   `SALVADANAIO_ONCHAIN` (accesa) e `SALVADANAIO_ONCHAIN_TETTO_SATS`
   (1.000.000 a persona); valgono anche `SALVADANAIO_ATTIVO`,
@@ -41498,7 +41513,8 @@ il foglio `estrazioneSheet`).
   REGISTRO: `ov:` versamento con una conferma, `b:` blocco, `s:` sblocco,
   `ra:` avanzo della rete, `or:` ritiro), `salvadanaio_oc_impegni` (un
   acquisto, `oc_ordine` = `onchain_ordini.id`; attesa → inviato →
-  confermato → pagato, o disputa o liberato; `rete` = la riserva bloccata)
+  confermato → pagato, o disputa o liberato; `rete` = la riserva bloccata;
+  `rete_compra` = la rete pagata da chi compra, sotto)
   e `salvadanaio_oc_uscite` (pagamento | ritiro; la transazione FIRMATA e
   scritta prima di trasmetterla, `rif` UNIQUE, firmata → trasmessa →
   confermata, o ferma dopo `SALVADANAIO_OC_TRASMISSIONI_MAX` rifiuti;

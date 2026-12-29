@@ -219987,7 +219987,7 @@ def prove_premio_fasce():
            # (8 dic 2026, risparmio-sbaratto) il premio della fascia ha un nome:
            # serve anche al «Quanto hai guadagnato»
            "premio_usato = salvadanaio_oc_premio_per(o, euro)\n"
-           "        giusti = salvadanaio_euro(deposito, fee, premio_usato, cambio)"
+           "        giusti = salvadanaio_euro(deposito, fee, premio_usato, cambio, rete=rete_compra)"
            in pezzo("salvadanaio_oc_prepara")])
     # --- la rinascita, sul database ---
     amb3 = {"json": json, "sqlite3": sqlite3, "time": time, "secrets": __import__("secrets"),
@@ -245458,8 +245458,8 @@ console.log(JSON.stringify({casi, provaE, minimi}));
     prog = prog.replace("@@PREMIO_MAX@@", str(amb["SBARATTO_SCONTO_PREMIO_MAX"]))
     # lo sconto PIENO di prima (6 dic 2026: il blocco «SOLO IL MINIMO» tolto)
     blocco_minimo = ("      if (scontoSats > 0) {\n"
-                     "        const euroDi = c => tondo(lordoDi(c) * perSat * ricarico / quota);")
-    prog_pieno = (prog.replace(blocco_minimo, "      if (false) {\n        const euroDi = c => 0;")
+                     "        const fine = euroDi(chiesti);")
+    prog_pieno = (prog.replace(blocco_minimo, "      if (false) {\n        const fine = 0;")
                   if blocco_minimo in prog else None)
     tutto = _node_banco(prog)
     tutto_pieno = _node_banco(prog_pieno) if prog_pieno else None
@@ -245469,7 +245469,7 @@ console.log(JSON.stringify({casi, provaE, minimi}));
     # premio chiede piu' di quanto il server ammette; senza il numero da
     # /api/me (premioMax 0) chiede meno, mai di piu'
     riga_tetto = ("const tetto = Math.min(Math.max(0, Number(o.premium) || 0), premioMax) "
-                  "/ 100 + fee / 2 + agio / 100;")
+                  "/ 100 + fee / 2 + agio / 100 + reteDi(sats) / base;")
     casi_rotti = (_node_banco(prog.replace(riga_tetto, "const tetto = Math.max(0, "
                                            "Number(o.premium) || 0) / 100 + fee / 2 + agio / 100;"))
                   if riga_tetto in prog else None)
@@ -251504,7 +251504,9 @@ def prove_cure_sbaratto_gruppo4():
            "not salvadanaio_cifra_valida(euro)" in pezzo("salvadanaio_oc_prepara")])
     prova("...il telefono: centesimi solo per le righe del salvadanaio (non per le crypto "
           "del P2P), e la cassa usa lo stesso arrotondamento per prezzo, sconto e coperto",
-          [True, 4],
+          # (29 dic 2026) prezzo e sconto sono lo stesso conto, `euroDi`; con
+          # la rete anche il deposito che riporta al prezzo
+          [True, 3],
           ["viaEuroCentesimi(o, fiat)) ? viaEuroAlCentesimo : Math.ceil;" in mini,
            _fn_js(mini, "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, "
                         "metodiOk, minutiDi, sconto, prioritaDi){").count("tondo(")])
@@ -255757,7 +255759,7 @@ def prove_salvadanaio_onchain():
                      "_onchain_prossimo_barattolo", "onchain_chiave",
                      "onchain_descrittore", "onchain_indirizzo_da", "onchain_riga_per",
                      "onchain_xpub_motivo", "_onchain_sembra_privata", "onchain_incasso",
-                     "_testa_ordine"):
+                     "onchain_tariffa_minima", "_testa_ordine"):
             exec(pezzo(nome), amb)
         exec(reti, amb)
         exec(blocco_ln, amb)
@@ -255768,6 +255770,8 @@ def prove_salvadanaio_onchain():
                    SALVADANAIO_OC_RIPROVA_S=0,
                    onchain_mempool_utxo=onchain_mempool_utxo,
                    onchain_mempool_tariffa=onchain_mempool_tariffa,
+                   # (29 dic 2026) la tariffa minima di adesso, muta di serie
+                   _ONCHAIN_TARIFFA={"sat_vb": 2.0, "minima": 0, "nodi": 0, "quando": 0},
                    onchain_mempool_invia=onchain_mempool_invia,
                    onchain_mempool_tx_confermata=onchain_mempool_tx_confermata,
                    _salvadanaio_oc_mano=asyncio.Lock(),
@@ -255914,7 +255918,10 @@ def prove_salvadanaio_onchain():
             sats = con.execute("SELECT importo_sats FROM onchain_ordini WHERE id=?",
                                (oid,)).fetchone()[0]
             if euro is None:
-                euro = amb["salvadanaio_euro"](sats, FEE, premio, CAMBIO)
+                # (29 dic 2026) come il telefono: la rete la paga chi compra
+                euro = amb["salvadanaio_euro"](
+                    sats, FEE, premio, CAMBIO,
+                    rete=amb["salvadanaio_oc_rete_conto"](con, conto_id, FEE, 2.0, (sats,)))
             return come(compratore, amb["salvadanaio_oc_compra"],
                         {"ordine": oid, "conto": conto_id, "euro": euro, "metodo": metodo},
                         "", "")
@@ -255942,10 +255949,273 @@ def prove_salvadanaio_onchain():
                                     "EPSBT": EPSBT, "EPub": _EPubK})
         _prove_woo_cassa_onchain(banco, gira, CONTI, CONTO_R2, _HTTPExc, blocco,
                                  VEND, TERZO, ADMIN, ADMIN2)
+        _prove_rete_a_chi_compra(banco, gira, mini, blocco, VEND, COMP, TERZO, FEE, CAMBIO)
     finally:
         loop.close()
         for c in cartelle:
             _shutil.rmtree(c, ignore_errors=True)
+
+
+def _prove_rete_a_chi_compra(banco, gira, mini, blocco, VEND, COMP, TERZO, FEE, CAMBIO):
+    """LA RETE LA PAGA CHI COMPRA (29 dic 2026, #110; Andrea, con Alan: «si
+    salira' di quei pochissimi centesimi anche per l'acquisto in euro»).
+    Il conto del server e del telefono al centesimo, quel che va alla rete
+    alla firma, e chi vende i bitcoin in pari al sat. Sul banco vero
+    dell'on-chain: embit, e la mempool che controlla firme e rete."""
+    def cassetto(monete=(400_000,), sorgente=blocco, premio=0.0, tariffa=2.0):
+        b = banco(sorgente)
+        b.amb.update(SALVADANAIO_DALL_ORDINE=False, SALVADANAIO_ACQUISTI_VIVI_MAX=9)
+        b.tariffa = [tariffa]
+
+        async def ora():
+            return b.tariffa[0]
+        b.amb["onchain_mempool_tariffa"] = ora
+        b.come(VEND, b.amb["salvadanaio_oc_riserva_vedi"], "", "")
+        b.chiave()
+        b.cid = b.conto(premio=premio)
+        for m in monete:
+            b.pieno(m)
+        b.rete_di = lambda sats: b.amb["salvadanaio_oc_rete_conto"](
+            b.con, b.cid, FEE, b.tariffa[0], (sats,))
+        return b
+
+    def acquisto(b, oid, sats, euro=None):
+        """Nasce, si paga e chi vende firma: (impegno, uscita, quanto e'
+        uscito dal saldo di chi vende)."""
+        b.ordine_oc(oid, sats)
+        prima = b.saldo()
+        r = b.compra(oid, b.cid, premio=0.0, euro=euro)
+        if not isinstance(r, dict):
+            return r
+        b.ricevuto(r["impegno"])
+        return b.imp(r["impegno"]), b.uscita(r["impegno"]), prima - b.saldo()
+
+    # --- quanto: una moneta sola, a 2 sat/vB
+    b = cassetto()
+    amb = b.amb
+    E = amb["salvadanaio_euro"]
+    prova("la rete che paga chi compra: 100.000 sats, tre uscite, 254 vbyte a 2; sotto la "
+          "polvere (la commissione che non puo' uscire) solo quel che manca, e zero quando "
+          "basta la commissione", [508, 422 - 200, 0, 508],
+          [b.rete_di(100_000), b.rete_di(20_000), b.rete_di(50_000), b.rete_di(54_600)])
+    prova("...dentro gli euro al cambio secco: 508 sats sono 51 centesimi, senza premio ne' "
+          "commissione sopra; e si legge anche a premio 10",
+          [0.51, 0.51], [round(E(100_000, FEE, p, CAMBIO, cent=True, rete=508)
+                               - E(100_000, FEE, p, CAMBIO, cent=True), 2) for p in (0, 10)])
+    prova("l'esempio dato ad Andrea (47.000 €, commissione 3%, premio 7): 100 € diventano "
+          "109,95 invece di 109,72, e 13 € restano 14,27",
+          [109.72, 109.95, 14.27, 14.27],
+          [E(s, 0.03, 7, 47_000, cent=True, rete=r) for s, r in (
+              (212_766, 0), (212_766, 508), (27_660, 0), (27_660, max(0, 422 - 415)))])
+
+    # --- alla firma: va tutto alla rete, e chi vende e' in pari
+    i, u, uscito = acquisto(b, 71, 100_000)
+    prova("«Ho ricevuto»: alla rete va quel che ha messo chi compra, al sat, e a chi vende "
+          "escono i sats venduti, la commissione e quella rete, che ha avuto in euro",
+          [508, 508, 100_000 + i["commissione"] + 508, 0, "pagato"],
+          [i["rete_compra"], u["rete"], uscito, b.bloccati(), i["stato"]])
+    i, u, uscito = acquisto(b, 72, 20_000)
+    prova("sotto la polvere: niente uscita per Barattolo, la commissione trattenuta e i "
+          "sats di chi compra fanno la rete", [200, 222, 0, 422, 20_000 + 200 + 222],
+          [i["commissione"], i["rete_compra"], u["quota_sats"], u["rete"], uscito])
+    i, u, uscito = acquisto(b, 73, 50_000)
+    prova("...quando la commissione avanza va tutta alla rete anche lei", [500, 0, 500, 50_500],
+          [i["commissione"], i["rete_compra"], u["rete"], uscito])
+    prova("...e i conti del portafoglio tornano", 0, b.cassa_meno_dovuto())
+
+    # --- la rete cambia fra l'acquisto e la firma
+    def con_la_rete(dopo, minima, nodi=0, sorgente=blocco):
+        b = cassetto(sorgente=sorgente)
+        b.ordine_oc(74, 100_000)
+        prima = b.saldo()
+        n = b.compra(74, b.cid, premio=0.0)["impegno"]
+        b.tariffa[0] = dopo
+        b.amb["_ONCHAIN_TARIFFA"].update(minima=minima, nodi=nodi)
+        b.ricevuto(n)
+        return b, n, (b.uscita(n) or {}).get("rete"), prima - b.saldo()
+    base = 100_000 + 1_000
+    _, _, r_su, u_su = con_la_rete(9.0, 5.0)
+    prova("la rete rincara: si parte alla tariffa minima di adesso, e quel che manca lo "
+          "mette chi vende", [254 * 5, base + 254 * 5], [r_su, u_su])
+    _, _, r_giu, u_giu = con_la_rete(1.0, 1.0)
+    prova("la rete cala: la cifra pagata da chi compra va alla rete lo stesso, chi vende "
+          "non ci guadagna", [508, base + 508], [r_giu, u_giu])
+    b, n, r_no, _ = con_la_rete(60.0, 40.0, nodi=30.0)
+    prova("sotto il minimo dei nodi non si prepara niente (resterebbe firmata e mai in "
+          "rete): l'acquisto aspetta", [None, "confermato", 0],
+          [r_no, b.imp(n)["stato"], len(b.inviate)])
+    b.amb["_ONCHAIN_TARIFFA"].update(minima=3.0, nodi=1.0)
+    b.giro()
+    prova("...e riparte appena la rete scende", ["da_firmare", 254 * 3],
+          [b.uscita(n).get("stato"), b.uscita(n).get("rete")])
+    b = cassetto()
+    b.ordine_oc(75, 100_000)
+    prima = b.saldo()
+    n = b.compra(75, b.cid, premio=0.0)["impegno"]
+    b.con.execute("UPDATE salvadanaio_oc_impegni SET rete_compra=NULL WHERE id=?", (n,))
+    b.con.commit()
+    b.tariffa[0] = 1.5
+    b.ricevuto(n)
+    prova("un acquisto nato prima di oggi: come allora, la rete alla tariffa la mette chi "
+          "vende", [381, base + 381], [b.uscita(n)["rete"], prima - b.saldo()])
+
+    # --- piu' monete, e chi compra non decide lui
+    b = cassetto(monete=(60_500, 60_300, 60_100, 60_200))
+    of = b.amb["salvadanaio_oc_offerte"](b.con, COMP, FEE, 2.0)[0]["rete"]
+    prova("con le monete piccole la rete cresce a gradini (al migliaio: i tagli di chi vende "
+          "non si dicono)", [[59_000, 118_000, 178_000], [508, 736, 964, 1192]],
+          [of["gradini"], of["tre"]])
+    i, u, uscito = acquisto(b, 76, 100_000)
+    prova("...due monete, 736 sats pagati da chi compra e andati alla rete",
+          [736, 736, base + 736], [i["rete_compra"], u["rete"], uscito])
+    b = cassetto(tariffa=20.0)
+    b.ordine_oc(77, 100_000)
+    prova("chi manda gli euro senza la rete (a 20 sat/vB sono 5 €): no", 409,
+          b.compra(77, b.cid, euro=E(100_000, FEE, 0, CAMBIO, cent=True))[0])
+    b = cassetto(premio=5.0)
+    b.ordine_oc(78, 100_000)
+    b.compra(78, b.cid, premio=5.0)
+    g = b.con.execute("SELECT guad_premio_sats FROM salvadanaio_oc_impegni").fetchone()[0]
+    euro = E(100_000, FEE, 5, CAMBIO, rete=508)
+    prova("«Quanto hai guadagnato» non conta la rete come premio",
+          round((euro - 0.508) * 0.05 * 1000), g)
+    b = cassetto()
+    b.con.execute("INSERT INTO salvadanaio_conti(tg_id, premio, metodi, recapiti, acceso) "
+                  "SELECT ?, premio, metodi, recapiti, 1 FROM salvadanaio_conti", (TERZO,))
+    gia = b.amb["_tabelle_salvadanaio_oc"]
+    gia(b.con)
+    prova("la colonna nasce una volta sola, vuota; un conto che non c'e' o storto non ha rete",
+          [1, 0, 0, 0],
+          [sum(r[1] == "rete_compra" for r in b.con.execute(
+              "PRAGMA table_info(salvadanaio_oc_impegni)"))]
+          + [b.amb["salvadanaio_oc_rete_conto"](b.con, c, FEE, 2.0, (100_000,))
+             for c in (999, True, "1")])
+
+    # --- controprove
+    def cp(vecchio, nuovo):
+        assert blocco.count(vecchio) == 1, vecchio
+        return blocco.replace(vecchio, nuovo)
+    _, _, r_cp, u_cp = con_la_rete(1.0, 1.0, sorgente=cp(
+        "max(int(rete_pagata or 0),", "max(0,"))
+    prova("CONTROPROVA: senza dare alla rete tutta la cifra pagata, l'avanzo resterebbe a "
+          "chi vende", [254, True], [r_cp, u_cp < base + 508])
+    b, n, r_cp, _ = con_la_rete(60.0, 40.0, nodi=30.0, sorgente=cp(
+        " * max(1.0, float(nodi or 0)):", ":"))
+    prova("CONTROPROVA: senza il minimo dei nodi si firmerebbe una transazione che nessuno "
+          "accetta", True, bool(r_cp) and r_cp < 254 * 30)
+
+    # --- la tariffa: quel che dice la rete
+    class _R:
+        def __init__(self, d):
+            self.d = d
+
+        def raise_for_status(self):
+            if self.d is None:
+                raise RuntimeError("muta")
+
+        def json(self):
+            return self.d
+
+    class _Cl:
+        def __init__(self, d):
+            self.d = d
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def get(self, _u):
+            return _R(self.d)
+
+    def tariffe(d):
+        a = {"time": time, "httpx": type("H", (), {"AsyncClient": lambda timeout=0: _Cl(d)}),
+             "onchain_mempool_api": lambda: "x",
+             "_ONCHAIN_TARIFFA": {"sat_vb": 0.0, "minima": 9.0, "nodi": 9.0, "quando": 0.0}}
+        exec("async " + pezzo("onchain_mempool_tariffa"), a)
+        exec(pezzo("onchain_tariffa_minima"), a)
+        t = gira(a["onchain_mempool_tariffa"]())
+        return [t, a["onchain_tariffa_minima"](t), a["_ONCHAIN_TARIFFA"]["nodi"]]
+    prova("la tariffa della mezz'ora, la piu' bassa che non resta incastrata (la «economy», "
+          "mai sotto il minimo dei nodi ne' sopra la mezz'ora) e il minimo dei nodi; muta, "
+          "quella di sempre", [[8, 4, 2], [8, 6, 6], [3, 3, 1], [2, 2, 0]],
+          [tariffe({"halfHourFee": 8, "economyFee": 4, "minimumFee": 2}),
+           tariffe({"halfHourFee": 8, "economyFee": 4, "minimumFee": 6}),
+           tariffe({"halfHourFee": 3, "economyFee": 5, "minimumFee": 1}), tariffe(None)])
+
+    # --- il telefono: lo stesso conto, al centesimo
+    prem_max = 15.0
+    prog = (_riga_js(mini, "const VIA_EURO_METODI = ")
+            + _riga_js(mini, "const VIA_EURO_MARGINE = ")
+            + _riga_js(mini, "const VIA_EURO_MINUTI_SERIE = ")
+            + _riga_js(mini, "const ONCHAIN_POLVERE = ")
+            + "const viaEuroMonetaCoin = () => null, viaEuroNonHo = [], sdDiviso = true, sdParteMin = 10;\n"
+            + "".join(_fn_js(mini, f) + "\n" for f in (
+                "function viaEuroCentesimi(o, fiat){", "function viaEuroAlCentesimo(x){",
+                "function sbarattoScontoFette(fette, limite){",
+                "function sbarattoPctFette(fette){", "function sdOcRete(r, sats){",
+                "function viaEuroSoId(id){", "function sdRigheFasce(riga, x){",
+                "function viaEuroOrdiniSo(offerte, sats){",
+                "function viaEuroSdDiviso(offerte, sats, perSat, fee, valuta, metodiOk, oc){",
+                "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, "
+                "metodiOk, minutiDi, sconto, prioritaDi){"))
+            + "const RETI = " + json.dumps([of, dict(of, gradini=[], tre=[1270], due=[1055])])
+            + ", FEE = " + str(FEE) + ", PM = " + str(prem_max) + r""";
+const X = (rete, premio) => ({id: 'so1', fiat: 'EUR', metodi: ['Satispay'], premio, creato: 1,
+                              minuti: 60, sats_max: 1e9, sats_min: 10000, rete});
+const casi = [];
+RETI.forEach((rete, k) => { for (const s of [15000, 33333, 54599, 54600, 59001, 120000, 777777])
+  for (const prem of [0, 7]) for (const pct of [0, 5, 15]) {
+    const o = viaEuroScelta(viaEuroOrdiniSo([X(rete, prem)], s), s, 0.001, FEE, null, [], 'EUR', null,
+                            null, pct ? {pct, agio: 1.5, premioMax: PM} : null);
+    casi.push({k, s, prem, pct, rete: sdOcRete(rete, s), euro: o.euro, sconto: o.scontoSats, coperto: o.coperto});
+  } });
+const div = viaEuroSdDiviso([Object.assign(X(RETI[0], 0), {sats_max: 70000}),
+  Object.assign(X(RETI[1], 0), {id: 'so2', sats_max: 90000})], 120000, 0.001, FEE, 'EUR', null, true);
+console.log(JSON.stringify({casi, div, niente: [sdOcRete(null, 9), sdOcRete(RETI[0], 0)]}));
+""")
+    amb["SBARATTO_SCONTO_PREMIO_MAX"] = prem_max
+    amb.setdefault("SBARATTO_SCONTO_AGIO_PERCENTO", 1.5)
+    amb["SBARATTO_SCONTO_SCELTE"] = (0, 3, 5, 10, 15)
+    amb["sbaratto_percento_valido"] = lambda p: int(p or 0)
+    exec(pezzo("sbaratto_sconto_massimo_righe"), amb)
+    R, SM = amb["salvadanaio_oc_rete_compra"], amb["sbaratto_sconto_massimo_righe"]
+    reti = [of, dict(of, gradini=[], tre=[1270], due=[1055])]
+
+    def diversi(t):
+        return [c for c in t["casi"] if c["rete"] != R(reti[c["k"]], c["s"])
+                or abs(c["euro"] - E(c["s"] - c["sconto"], FEE, c["prem"], CAMBIO, cent=True,
+                                     rete=R(reti[c["k"]], c["s"] - c["sconto"]))) > 0.011]
+
+    def troppi(t):
+        return [c for c in t["casi"] if c["sconto"] > SM(
+            c["s"], c["s"], {c["pct"]: c["s"]}, c["prem"], FEE,
+            max(R(reti[c["k"]], c["s"]), R(reti[c["k"]], c["s"] - c["sconto"])))]
+    t = _node_banco(prog)
+    if t is None:
+        salta("la rete nel conto del telefono", "node non installato")
+        return
+    prova("il telefono fa lo stesso conto del server, al centesimo, sconti compresi "
+          "(84 casi)", [84, [], [0, 0]], [len(t["casi"]), diversi(t)[:2], t["niente"]])
+    prova("lo sconto di chi vende copre anche la rete: col 15% chi compra manda il prezzo, "
+          "e mai un sat oltre quel che il server ammette", [[], []],
+          [[c for c in t["casi"] if c["pct"] == 15 and c["s"] > 20_000 and not c["coperto"]][:2],
+           troppi(t)[:2]])
+    prova("l'acquisto diviso: ogni parte ha la sua rete (due invii)",
+          round(sum(E(p["sats"], FEE, 0, CAMBIO, cent=True, rete=R(reti[k], p["sats"]))
+                    for p in t["div"]["parti"]
+                    for k in [int(p["id"][-1]) - 1]), 2), t["div"]["euro"])
+    rotto = _node_banco(prog.replace(" + reteDi(c) * perSat);", ");"))
+    prova("CONTROPROVA: un telefono che scorda la rete dice cifre diverse dal server", True,
+          len(diversi(rotto)) > 20)
+    rotto = _node_banco(prog.replace(" + reteDi(sats) / base;", ";"))
+    prova("CONTROPROVA: senza la rete nel tetto lo sconto non coprirebbe tutto", True,
+          any(not c["coperto"] for c in rotto["casi"] if c["pct"] == 15 and c["s"] > 20_000))
+    prova("la percentuale in home non conta la rete (decisione del 29 dic)", [False, False],
+          ["rete" in _fn_js(mini, "function sbarattoCostoDi(ordini, fee, miei, nonHo, valuta, "
+                                  "metodiOk, fisse){").replace("strette", ""),
+           "rete" in pezzo("_costo_sbaratto")])
 
 
 def _prove_woo_cassa_onchain(banco, gira, CONTI, CONTO_R2, _HTTPExc, blocco,
@@ -256096,6 +256366,34 @@ def _prove_woo_cassa_onchain(banco, gira, CONTI, CONTO_R2, _HTTPExc, blocco,
     prova("...e dopo dieci giorni sono suoi, coi conti in pari",
           ("rilasciato", p["sats"], scarto, True),
           (b.pag()["stato"], b.saldo(NEGOZIO), b.cassa_meno_dovuto(), scarto >= 0))
+
+    # --- la rete la paga chi compra (29 dic 2026)
+    b = sito()
+    b.chiama("crea")
+    p, i = b.pag(), b.imp(1)
+    solo = b.amb["salvadanaio_euro"](p["sats"], 0.02, 2, 100_000, cent=True)
+    prova("la rete dei sats on-chain sta nel totale del cliente: 508 sats, 51 centesimi",
+          (508, 0.51), (i["rete_compra"], round(p["euro"] - solo, 2)))
+    b = sito()
+    b.con.execute("UPDATE woo_plugin SET sconto_cassa=15")
+    b.chiama("crea")
+    q = b.pag()
+    prova("...se il negozio copre la commissione copre anche lei: il cliente paga 79 €, il "
+          "negozio prende circa 508 sats in meno di quanto prenderebbe senza la rete",
+          (79, True), (q["euro"], 480 < int(7900 / solo * p["sats"] / 100) - q["sats"] < 530))
+
+    def scelta(premio):
+        """I sats on-chain a premio 2 contro un salvadanaio Lightning piu'
+        caro di `premio`: chi vince alla cassa? (1 = on-chain)"""
+        b = sito()
+        b.conto(tg=ADMIN, recapiti={"Satispay": "333 7654321"}, premio=premio)
+        b.amb["_salvadanaio_movimento"](b.con, ADMIN, 200_000, "versamento", "ln3")
+        b.con.commit()
+        b.chiama("crea")
+        return int(b.pag()["oc_impegno"] > 0)
+    prova("fra Lightning e on-chain vince il totale piu' basso, rete compresa: su 79 € i "
+          "Lightning a premio 2,4 (33 centesimi in piu') battono la rete, a premio 3 no",
+          [0, 1], [scelta(2.4), scelta(3.0)])
 
     # --- il giro intero, col telefono di chi vende che firma
     b = sito()
@@ -273036,9 +273334,10 @@ def prove_sbaratto_crypto():
            "quanto_moneta = _sd_quanto_moneta(compratore, metodo, euro_server, quanto)" in prep_oc
            and "if salvadanaio_coin_di(fiat) and SALVADANAIO_DALL_ORDINE:" in prep_oc
            and "_sd_quanto_moneta(compratore, metodo, euro, quanto)" not in prep_oc
-           and prep_oc.index("if not buona:") < prep_oc.index("euro_server = salvadanaio_euro(deposito, fee, premio_usato, cambio)") < prep_oc.index("_sd_quanto_moneta("),
+           and prep_oc.index("if not buona:") < prep_oc.index("euro_server = salvadanaio_euro(deposito, fee, premio_usato, cambio, rete=rete_compra)") < prep_oc.index("_sd_quanto_moneta("),
            "guad_premio_sats, guad_risparmio_sats, quanto) " in pezzo("salvadanaio_blocca"),
-           "guad_premio_sats, guad_risparmio_sats, quanto) " in pezzo("salvadanaio_oc_blocca"),
+           "guad_premio_sats, guad_risparmio_sats, quanto, rete_compra) "
+           in pezzo("salvadanaio_oc_blocca"),
            src.count('quanto=d.get("quanto_moneta")')])
     rot = src[src.index('@app.post("/api/salvadanaio/impostazioni")'):][:3000]
     prova("la rotta del Salva: quel che dice la rete XRP lo mette il server (mai il "
@@ -281866,7 +282165,7 @@ def prove_woo_cassa():
                "salvadanaio_oc_attivo": lambda: False,
                "_conto_salvadanaio": lambda con, tg_id=None, conto_id=None:
                    dict(detto["conti"][conto_id]) if conto_id in detto["conti"] else None,
-               "salvadanaio_premio_di": lambda c, s, f, cb: c["premio"],
+               "salvadanaio_premio_di": lambda c, s, f, cb, r=0: c["premio"],
                "_fmt_sats": lambda n: f"{int(n):,}".replace(",", "."),
                "_fee_p2p_ora": lambda: 0.01, "cambio_noto_ora": lambda v="eur": 50_000.0,
                "SALVADANAIO_VENDE_GRATIS": True, "SALVADANAIO_SCONTO_PERCENTO": 0,
