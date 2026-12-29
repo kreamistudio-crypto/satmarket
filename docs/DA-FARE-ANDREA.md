@@ -1795,7 +1795,8 @@ sats arrivano nel salvadanaio on-chain del negozio dopo 10 giorni.
 riscarica lo zip dal Profilo e lo carica sul sito («Sostituisci l'attuale
 con quello caricato»; la chiave resta). Alla cassa, accanto a «Paga in
 euro con $₿aratto», si legge quanto si paga, e nella pagina dell'ordine
-l'IBAN sta nel riquadro col tasto «📋 Copia».
+l'IBAN sta nel riquadro col tasto «📋 Copia» e un tasto «Ho pagato con …»
+per metodo.
 
 Fatta la prova, questa voce si cancella. Per aprire la cassa a tutti i
 negozi: riga `WOO_CASSA_SOLO_ADMIN = False` nel config del VPS (e prima

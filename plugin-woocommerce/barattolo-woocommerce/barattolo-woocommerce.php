@@ -292,7 +292,7 @@ function barattolo_woo_pagina() {
 // ====================================================================
 // LA CASSA: «Paga in euro con $₿aratto» (dalla 1.1.0, 14 dic 2026).
 // Il cliente resta su questo sito: vede qui a chi mandare gli euro, tocca
-// «Ho inviato gli euro», e quando chi vende i sats conferma, Barattolo
+// «Ho pagato con …», e quando chi vende i sats conferma, Barattolo
 // manda «pagato» e l'ordine va avanti da solo. Le cifre e i recapiti li
 // decide sempre Barattolo; questo sito li mostra e basta.
 // ====================================================================
@@ -335,7 +335,7 @@ function barattolo_cassa_testo($prezzo) {
 /**
  * PURA (1.1.6): a chi mandare gli euro, un dato per riga. Il recapito
  * arriva come lo scrive l'app: il nome del metodo da solo sulla prima
- * riga e sotto «Etichetta: valore», oppure tutto su una riga («Satispay:
+ * riga (se la prima riga e' altro, un intestatario, si legge) e sotto «Etichetta: valore», oppure tutto su una riga («Satispay:
  * 333…»). Torna array(nome, righe): il nome del metodo si legge una volta
  * sola, e ogni riga e' array(etichetta o '', valore).
  */
@@ -346,7 +346,7 @@ function barattolo_recapito($metodo, $dove) {
     foreach ($testi as $i => $t) {
         if (preg_match('/^([^:]{1,60}):\s+(\S.*)$/u', $t, $m)) {
             $righe[] = array(strcasecmp(trim($m[1]), $nome) === 0 ? '' : trim($m[1]), trim($m[2]));
-        } elseif ($i > 0 || count($testi) === 1 || preg_match('/[0-9]/', $t)) {
+        } elseif ($i > 0 || count($testi) === 1 || !preg_match('/^(bonifico|sepa|satispay|revolut)\b/i', $t)) {
             $righe[] = array('', $t);
         }
     }
@@ -441,15 +441,16 @@ function barattolo_cassa_evento($dati, $evento) {
     } elseif (!$ordine->is_paid() && $ordine->get_status() !== 'cancelled') {
         $ordine->update_status('cancelled', $nota);
     }
-    if ($evento !== 'pagato') {
-        // (1.1.1) i recapiti di chi vende i sats non restano sull'ordine
-        // annullato: riaperto, non li mostra piu' (ne' la pagina ne' l'email)
-        $d = json_decode((string) $ordine->get_meta('_barattolo_cassa'), true);
-        if (is_array($d)) {
-            $d['metodi'] = array();
-            $ordine->update_meta_data('_barattolo_cassa', wp_json_encode($d));
-            $ordine->save();
-        }
+    // (1.1.1) i recapiti di chi vende i sats non restano sull'ordine
+    // annullato: riaperto, non li mostra piu' (ne' la pagina ne' l'email).
+    // (1.1.6) nemmeno su quello pagato: la pagina ricaricata li mostrava
+    // per un attimo, come se si dovesse pagare di nuovo
+    $d = json_decode((string) $ordine->get_meta('_barattolo_cassa'), true);
+    if (is_array($d)) {
+        $d['metodi'] = array();
+        $d['stato'] = $ordine->is_paid() ? 'garanzia' : 'annullato';
+        $ordine->update_meta_data('_barattolo_cassa', wp_json_encode($d));
+        $ordine->save();
     }
     return barattolo_woo_risposta(array('ok' => true, 'numero' => $ordine->get_order_number()));
 }
@@ -563,6 +564,19 @@ function barattolo_cassa_prezzo() {
 }
 
 /**
+ * PURA (1.1.6): che cosa mostra la pagina appena si apre, prima che
+ * Barattolo risponda. L'ordine pagato non chiede mai di pagare.
+ */
+function barattolo_prima_vista($stato, $pagato) {
+    $viste = array('inviato' => 'inviato', 'disputa' => 'disputa', 'garanzia' => 'garanzia',
+        'problema' => 'problema', 'rilasciato' => 'fatto', 'annullato' => 'annullato');
+    if ($pagato && !in_array($stato, array('garanzia', 'problema', 'rilasciato'), true)) {
+        return 'garanzia';
+    }
+    return isset($viste[$stato]) ? $viste[$stato] : 'attesa';
+}
+
+/**
  * Il riquadro per chi compra: nella pagina «Grazie» e in quella
  * dell'ordine. Gli euro, i recapiti e i tasti; lo stato si rilegge da
  * solo ogni 15 secondi.
@@ -576,6 +590,10 @@ function barattolo_cassa_riquadro($ordine) {
         return;
     }
     $ajax = admin_url('admin-ajax.php');
+    $prima = barattolo_prima_vista(isset($d['stato']) ? $d['stato'] : '', $ordine->is_paid());
+    $cela = function ($vista) use ($prima) {
+        return $vista === $prima ? '' : ' hidden';
+    };
     ?>
     <section class="barattolo-cassa" id="barattolo-cassa"
              data-ordine="<?php echo esc_attr($ordine->get_id()); ?>"
@@ -584,24 +602,26 @@ function barattolo_cassa_riquadro($ordine) {
              style="border:2px solid #f7931a;border-radius:12px;padding:16px;margin:16px 0">
       <h2 style="margin-top:0">Paga in euro con <?php echo esc_html(BARATTOLO_NOME); ?></h2>
       <?php if (!empty($d['metodi'])) : ?>
-      <div data-vista="attesa">
+      <div data-vista="attesa"<?php echo $cela('attesa'); ?>>
         <p>Manda <strong><?php echo esc_html(barattolo_euro($d['euro'])); ?> €</strong> con uno di questi metodi,
            con causale «<strong><?php echo esc_html($d['causale']); ?></strong>»:</p>
         <ul style="list-style:none;margin:0 0 16px;padding:0"><?php echo barattolo_recapiti_html($d['metodi'], true); ?></ul>
-        <p>Hai un'ora. Poi tocca il tasto qui sotto.</p>
-        <button type="button" class="button" data-azione="inviato">Ho inviato gli euro</button>
+        <p>Hai un'ora. Poi tocca qui sotto come hai pagato.</p>
+        <?php foreach ((array) $d['metodi'] as $m) : ?>
+        <button type="button" class="button" style="display:block;width:100%;margin:0 0 10px" data-azione="inviato" data-metodo="<?php echo esc_attr($m['metodo']); ?>">Ho pagato con <?php echo esc_html(str_replace('bonifico istantaneo', 'bonifico', $m['metodo'])); ?></button>
+        <?php endforeach; ?>
       </div>
       <?php endif; ?>
-      <div data-vista="inviato" hidden><p>⏳ Aspettiamo che chi vende confermi gli euro. Puoi chiudere la pagina: ti arriva un'email quando l'ordine è pagato.</p></div>
-      <div data-vista="garanzia" hidden>
+      <div data-vista="inviato"<?php echo $cela('inviato'); ?>><p>⏳ Aspettiamo che chi vende confermi gli euro. Puoi chiudere la pagina: ti arriva un'email quando l'ordine è pagato.</p></div>
+      <div data-vista="garanzia"<?php echo $cela('garanzia'); ?>>
         <p>✅ Pagato. Se qualcosa non va, dillo qui.</p>
         <button type="button" class="button" data-azione="problema">C'è un problema</button>
       </div>
-      <div data-vista="problema" hidden><p>🛟 Ci pensano i moderatori di Barattolo insieme al negozio.</p></div>
-      <div data-vista="fatto" hidden><p>✅ Pagato con <?php echo esc_html(BARATTOLO_NOME); ?>. Grazie!</p></div>
-      <div data-vista="annullato" hidden><p>Il pagamento con <?php echo esc_html(BARATTOLO_NOME); ?> è scaduto e l'ordine è annullato.</p>
+      <div data-vista="problema"<?php echo $cela('problema'); ?>><p>🛟 Ci pensano i moderatori di Barattolo insieme al negozio.</p></div>
+      <div data-vista="fatto"<?php echo $cela('fatto'); ?>><p>✅ Pagato con <?php echo esc_html(BARATTOLO_NOME); ?>. Grazie!</p></div>
+      <div data-vista="annullato"<?php echo $cela('annullato'); ?>><p>Il pagamento con <?php echo esc_html(BARATTOLO_NOME); ?> è scaduto e l'ordine è annullato.</p>
         <p>Se avevi già mandato gli euro, scrivi a @ilbarattolobot su Telegram col numero dell'ordine (<?php echo esc_html($ordine->get_order_number()); ?>): ci pensano i moderatori.</p></div>
-      <div data-vista="disputa" hidden><p>🛟 Chi vende non vede ancora gli euro: ci pensano i moderatori di Barattolo.</p></div>
+      <div data-vista="disputa"<?php echo $cela('disputa'); ?>><p>🛟 Chi vende non vede ancora gli euro: ci pensano i moderatori di Barattolo.</p></div>
       <p data-errore hidden>Non riesco a parlare con Barattolo: riprova fra poco.</p>
     </section>
     <script>
@@ -615,9 +635,9 @@ function barattolo_cassa_riquadro($ordine) {
         var v = viste[stato] || 'attesa';
         box.querySelectorAll('[data-vista]').forEach(function (el) { el.hidden = el.getAttribute('data-vista') !== v; });
       }
-      function chiedi(azione) {
+      function chiedi(azione, metodo) {
         var corpo = new URLSearchParams({action: 'barattolo_cassa', azione: azione,
-          ordine: box.dataset.ordine, chiave: box.dataset.chiave});
+          ordine: box.dataset.ordine, chiave: box.dataset.chiave, metodo: metodo || ''});
         return fetch(box.dataset.ajax, {method: 'POST', body: corpo, credentials: 'same-origin'})
           .then(function (r) { return r.json(); })
           // (1.1.2) una risposta buona spegne anche l'errore di prima
@@ -629,7 +649,7 @@ function barattolo_cassa_riquadro($ordine) {
           b.disabled = true;
           errore.hidden = true;
           // (1.1.1) se Barattolo non risponde il tasto torna, e si dice
-          chiedi(b.dataset.azione).then(function (d) {
+          chiedi(b.dataset.azione, b.dataset.metodo).then(function (d) {
             if (!d || !d.stato) { b.disabled = false; errore.hidden = false; }
           });
         });
@@ -686,7 +706,19 @@ function barattolo_cassa_ajax() {
         || !in_array($azione, array('stato', 'inviato', 'problema'), true)) {
         wp_send_json(array('ok' => false), 403);
     }
-    list($stato, $d) = barattolo_chiama(array('azione' => $azione, 'woo_ordine' => (string) $ordine->get_id()));
+    // (1.1.6) con che metodo ha pagato: chi vende sa dove guardare
+    $metodo = isset($_POST['metodo']) ? sanitize_text_field(wp_unslash($_POST['metodo'])) : '';
+    list($stato, $d) = barattolo_chiama(array('azione' => $azione, 'woo_ordine' => (string) $ordine->get_id(),
+        'metodo' => substr($metodo, 0, 60)));
+    // (1.1.6) lo stato resta sull'ordine: ricaricata, la pagina riparte da li'
+    $salvato = json_decode((string) $ordine->get_meta('_barattolo_cassa'), true);
+    if ($stato === 200 && is_array($salvato) && !empty($d['stato'])
+        && (!isset($salvato['stato']) || $salvato['stato'] !== $d['stato'])) {
+        $salvato['stato'] = $d['stato'];
+        $salvato['metodi'] = isset($d['metodi']) ? $d['metodi'] : array();
+        $ordine->update_meta_data('_barattolo_cassa', wp_json_encode($salvato));
+        $ordine->save_meta_data();
+    }
     wp_send_json($stato === 200 ? $d : array('ok' => false), $stato === 200 ? 200 : 502);
 }
 add_action('wp_ajax_barattolo_cassa', 'barattolo_cassa_ajax');
@@ -708,7 +740,7 @@ add_action('woocommerce_email_after_order_table', function ($ordine, $per_admin)
                 . esc_html(function_exists('wp_date') ? wp_date('H:i', intval($d['scade'])) : date('H:i', intval($d['scade'])))
                 . '</strong>: dopo, l\'ordine si annulla da solo.</p>';
         }
-        echo '<p>Poi tocca «Ho inviato gli euro» qui: <a href="'
+        echo '<p>Poi tocca «Ho pagato con …» qui: <a href="'
             . esc_url($ordine->get_checkout_order_received_url()) . '">il tuo ordine</a>.</p>';
     } elseif ($ordine->is_paid()) {
         echo '<p>Se qualcosa non va, dillo qui: <a href="'

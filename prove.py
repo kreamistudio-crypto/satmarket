@@ -282533,7 +282533,10 @@ def prove_woo_cassa():
         return {"tempo": t, "firma": amb["woo_firma"]("brt_prova", t, grezzo),
                 "corpo": grezzo.decode()}
 
-    righe = [{"prepara": {"id": 1001, "meta": {"_barattolo_pagamento": "1"}}},
+    righe = [{"prepara": {"id": 1001, "meta": {"_barattolo_pagamento": "1",
+                                               "_barattolo_cassa": json.dumps(
+                                                   {"euro": 13, "metodi": [{"metodo": "Satispay",
+                                                                            "dove": "333"}]})}}},
              {"prepara": {"id": 1002, "meta": {"_barattolo_pagamento": "2",
                                                "_barattolo_cassa": json.dumps(
                                                    {"euro": 53, "metodi": [
@@ -282573,6 +282576,9 @@ def prove_woo_cassa():
               "_barattolo_cassa", "{}")).get("metodi"),
            json.loads((ordini.get(1002) or {}).get("meta", {}).get(
                "_barattolo_cassa", "{}")).get("euro")))
+    prova("PHP (1.1.6): anche da quello pagato, che resta «garanzia»", [[], "garanzia"],
+          [json.loads((ordini.get(1001) or {}).get("meta", {}).get(
+              "_barattolo_cassa", "{}")).get(k) for k in ("metodi", "stato")])
     import tempfile
     rotto = php.replace("$d['metodi'] = array();", "")
     prova("controprova PHP: il plugin rotto e' davvero diverso", True, rotto != php)
@@ -282714,6 +282720,42 @@ def prove_woo_cassa():
           "funzione", (1, 1),
           (php.count("barattolo_recapiti_html($d['metodi'], true)"),
            php.count("barattolo_recapiti_html($d['metodi'], false)")))
+    # la pagina VERA del riquadro, appena aperta (Andrea: «per un attimo era
+    # comparso, poi era sparito»): quale vista si vede prima della risposta
+    def aperta(stato, pagato, sorgente=php):
+        pezzi = []
+        for nome in ("barattolo_euro", "barattolo_recapito", "barattolo_da_copiare",
+                     "barattolo_recapiti_html", "barattolo_prima_vista", "barattolo_cassa_riquadro"):
+            k = sorgente.index("function " + nome + "(")
+            pezzi.append(sorgente[k:sorgente.index("\n}\n", k) + 3])
+        with tempfile.NamedTemporaryFile("w", suffix=".php", encoding="utf-8") as f:
+            f.write("""<?php define('BARATTOLO_NOME', '$B'); define('BARATTOLO_WOO_METODO', 'x');
+                function esc_html($t) { return htmlspecialchars((string) $t); }
+                function esc_attr($t) { return esc_html($t); } function esc_url($t) { return $t; }
+                function admin_url($t) { return $t; }
+                class O { function get_payment_method() { return 'x'; } function get_id() { return 1; }
+                  function get_order_key() { return 'k'; } function get_order_number() { return '1'; }
+                  function is_paid() { return %s; }
+                  function get_meta($k) { return json_encode(array('euro' => 13, 'causale' => 'Pagamento',
+                    'stato' => '%s', 'metodi' => array(array('metodo' => 'Satispay', 'dove' => 'Satispay: 333'),
+                      array('metodo' => 'bonifico istantaneo', 'dove' => 'IT60')))); } }
+                %s barattolo_cassa_riquadro(new O());"""
+                    % ("true" if pagato else "false", stato, "\n".join(pezzi)))
+            f.flush()
+            r = subprocess.run(["php", f.name], capture_output=True, text=True, timeout=30)
+        return r.stdout + r.stderr
+    def si_vede(*a):
+        return re.findall(r'data-vista="(\w+)">', aperta(*a))
+    prova("PHP (1.1.6): la pagina ricaricata riparte da dov'era, e un ordine pagato "
+          "non chiede mai di pagare",
+          [["attesa"], ["inviato"], ["garanzia"], ["garanzia"], ["problema"], ["fatto"], ["annullato"]],
+          [si_vede("attesa", False), si_vede("inviato", False), si_vede("attesa", True),
+           si_vede("inviato", True), si_vede("problema", True), si_vede("rilasciato", True),
+           si_vede("annullato", False)])
+    prova("PHP (1.1.6): i tasti che si leggono", ["Ho pagato con Satispay", "Ho pagato con bonifico"],
+          re.findall(r'data-azione="inviato" data-metodo="[^"]*">([^<]+)<', aperta("attesa", False)))
+    prova("PHP (1.1.6): il tasto e la rilettura lasciano lo stato sull'ordine", True,
+          "$salvato['stato'] = $d['stato'];" in php and "$ordine->save_meta_data();" in php)
     doppio = php.replace("strcasecmp(trim($m[1]), $nome) === 0 ? '' : ", "")
     prova("controprova PHP: senza il confronto il nome torna doppio", (True, True),
           (doppio != php, "Satispay: " in re.sub(r"<[^>]+>", "", recapiti_php(doppio, False))))
