@@ -1268,7 +1268,7 @@ def main():
           (uno(wid, "18:182")["stato"], uno(wid, "18:182")["quantita"]))
 
     # LA REGOLA DELLA PRIMA VENDITA SUL NEGOZIO COLLEGATO (11 dic 2026,
-    # audit giro 10): senza vendite concluse e senza `/digitale`, il
+    # audit giro 10), a leva accesa: senza vendite concluse e senza `/digitale`, il
     # prodotto «virtuale» non nasce e il report dice perche'; chi era
     # gia' digitale resta com'e' (la regola ferma il prossimo).
     con = SRV.db()
@@ -1280,7 +1280,10 @@ def main():
     con.close()
     CATALOGO_WOO.append(dict(prodotto_woo(20, "Buono regalo", "10.00",
                                           gestito=False), virtual=True))
+    leva_prima = SRV.DIGITALE_MIN_VENDITE
+    SRV.DIGITALE_MIN_VENDITE = 1     # spenta di serie (#133): qui accesa
     giro()
+    SRV.DIGITALE_MIN_VENDITE = leva_prima
     con = SRV.db()
     esito = json.loads(con.execute(
         "SELECT ultimo_esito FROM connettori WHERE id=?", (wid,)

@@ -245,8 +245,8 @@ def scena_guardie():
         SRV.EBOOK_ATTIVO = True
     SRV.DIGITALE_MIN_VENDITE = 1
     try:
-        rifiuta("la regola dei digitali resta: senza una vendita no",
-                corpo_ebook(), "vendit")
+        rifiuta("a leva accesa la regola dei digitali vale anche qui",
+                corpo_ebook(), "consegna digitale non è disponibile")
     finally:
         SRV.DIGITALE_MIN_VENDITE = 0
     prova("nessun annuncio nato dai no", 0,
