@@ -233,19 +233,19 @@ def main():
           (200, None, 0), (r.status_code, r.json().get("catalogo"), r.json()["prossimo_indice"]))
     prova("...e le carte del negozio non mostrano tagli inventati",
           True, all(not k.get("tagli") for k in r.json()["carte"]))
-    r = c.post("/api/bitpost/ordini", json={"taglio": 5000, "quanti": 1,
+    r = c.post("/api/bitpost/ordini", json={"quota_totale": 500, "taglio": 5000, "quanti": 1,
                                             "xpub": XPUB_A, "indice": 0})
     prova("creare con Bitpost muto: 502 e nessuna riga", (502, 0),
           (r.status_code, quante_righe(db)))
     del finto.guasti[("GET", "/gift-cards/shoppycode")]
     SRV._BITPOST_CATALOGO.update(t=0, d=None)
     finto.guasti[("POST", "/shoppycode/orders")] = HTTPException(502, "Bitpost ha un problema, riprova fra poco")
-    r = c.post("/api/bitpost/ordini", json={"taglio": 5000, "quanti": 1,
+    r = c.post("/api/bitpost/ordini", json={"quota_totale": 500, "taglio": 5000, "quanti": 1,
                                             "xpub": XPUB_A, "indice": 0})
     prova("catalogo si', creazione muta: 502, nessuna riga", (502, 0),
           (r.status_code, quante_righe(db)))
     finto.guasti[("POST", "/shoppycode/orders")] = HTTPException(400, "Bitpost: Invalid xpub (validation)")
-    r = c.post("/api/bitpost/ordini", json={"taglio": 5000, "quanti": 1,
+    r = c.post("/api/bitpost/ordini", json={"quota_totale": 500, "taglio": 5000, "quanti": 1,
                                             "xpub": XPUB_A, "indice": 0})
     prova("un rifiuto di Bitpost arriva a chi compra col suo perche'",
           (400, "Bitpost: Invalid xpub (validation)", 0),
@@ -264,13 +264,13 @@ def main():
                                     "min_order_price": 4200}]}
     SRV._BITPOST_CATALOGO.update(t=0, d=None)
     prima = creazioni()
-    r = c.post("/api/bitpost/ordini", json={"taglio": 5000, "quanti": 1,
+    r = c.post("/api/bitpost/ordini", json={"quota_totale": 500, "taglio": 5000, "quanti": 1,
                                             "xpub": XPUB_A, "indice": 0})
     prova("rete Bitcoin in pausa: 400 «in pausa», Bitpost non chiamato",
           (400, True, prima), (r.status_code, "pausa" in r.json()["detail"], creazioni()))
     finto.catalogo = dict(finto.catalogo, networks=[{"network": "Liquid", "available": True}])
     SRV._BITPOST_CATALOGO.update(t=0, d=None)
-    r = c.post("/api/bitpost/ordini", json={"taglio": 2500, "quanti": 1,
+    r = c.post("/api/bitpost/ordini", json={"quota_totale": 500, "taglio": 2500, "quanti": 1,
                                             "xpub": XPUB_A, "indice": 0})
     prova("niente rete Bitcoin nel catalogo: oggi l'ordine passa il nostro "
           "giudice (minimo 0) e decide Bitpost — vedi #46",
@@ -283,7 +283,7 @@ def main():
                                  ("oltre il nostro tetto di 250 €", 5000, 6),
                                  ("un taglio che non c'e'", 3000, 1),
                                  ("51 carte", 100, 51), ("zero carte", 5000, 0)):
-        r = c.post("/api/bitpost/ordini", json={"taglio": taglio, "quanti": quanti,
+        r = c.post("/api/bitpost/ordini", json={"quota_totale": 500, "taglio": taglio, "quanti": quanti,
                                                 "xpub": XPUB_A, "indice": ind})
         prova(f"{nome}: 400", 400, r.status_code)
     prova("...e Bitpost non ha visto nessuna di queste", prima, creazioni())
@@ -292,7 +292,7 @@ def main():
     print("\n[l'annullo: dopo il pagamento no, la rinuncia del Bitworker si']")
     banco.come(111, admin=True)
     ind = c.get("/api/bitpost/stato").json()["prossimo_indice"]
-    r = c.post("/api/bitpost/ordini", json={"taglio": 5000, "quanti": 1,
+    r = c.post("/api/bitpost/ordini", json={"quota_totale": 500, "taglio": 5000, "quanti": 1,
                                             "xpub": XPUB_A, "indice": ind})
     oid = r.json()["ordine"]["id"]
     banco.come(222, admin=True)
@@ -434,7 +434,7 @@ def main():
     # il pagamento visto due volte con due eventi diversi
     banco.come(111, admin=True)
     ind = c.get("/api/bitpost/stato").json()["prossimo_indice"]
-    o2 = c.post("/api/bitpost/ordini", json={"taglio": 5000, "quanti": 1, "xpub": XPUB_A,
+    o2 = c.post("/api/bitpost/ordini", json={"quota_totale": 500, "taglio": 5000, "quanti": 1, "xpub": XPUB_A,
                                              "indice": ind}).json()["ordine"]["id"]
     banco.come(222, admin=True)
     c.post(f"/api/bitpost/ordini/{o2}/prendi", json={"xpub": XPUB_B, "indice": 1})
@@ -499,7 +499,7 @@ def main():
     for _ in range(2):
         ind = c.get("/api/bitpost/stato").json()["prossimo_indice"]
         scadute.append(c.post("/api/bitpost/ordini", json={
-            "taglio": 5000, "quanti": 1, "xpub": XPUB_A, "indice": ind,
+            "quota_totale": 500, "taglio": 5000, "quanti": 1, "xpub": XPUB_A, "indice": ind,
             "durata_ore": 1}).json()["ordine"]["id"])
     con = sqlite3.connect(db)
     con.execute("UPDATE bitpost_ordini SET scade=? WHERE id IN (?,?)",

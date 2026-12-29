@@ -20743,20 +20743,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '7196e91437';
+const LINGUA_VER = 'd0f28c76c3';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '2cac56555f';
+const LINGUA_VER_ES = 'd54eefda4b';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = 'e254c5c003';
-const LINGUA_VER_FR = '7a41b297c5';
+const LINGUA_VER_DE = '0e62979a7b';
+const LINGUA_VER_FR = 'ec453e0d25';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -168297,8 +168297,31 @@ async function gcApi(percorso, metodo, corpo){
     headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
     body: corpo ? JSON.stringify(corpo) : undefined});
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.detail || `errore ${r.status}`);
+  if (!r.ok) throw Object.assign(new Error(d.detail || `errore ${r.status}`), {dati: d});
   return d;
+}
+
+/* LA SECONDA CONFERMA (29 dic 2026, #136, il titolare). Se fra la pagina e il
+   tocco la commissione di Bitpost cambia, il server non fa nascere niente e
+   manda le cifre nuove: `chiedi(quota, tot, prima)` riapre il foglio con
+   quelle, e si va avanti solo se chi legge tocca di nuovo. Se cambia ancora,
+   si richiede ancora. Vero = la domanda e' riaperta */
+function gcRiconferma(e, prima, chiedi){
+  if (e.dati?.motivo !== 'commissione_cambiata') return false;
+  const tot = Number(e.dati.quota_totale), quota = Number(e.dati.quota);
+  gcStato.quota_totale = tot;
+  gcStatoAt = 0;
+  chiedi(quota, tot, prima);
+  gcContoDetta();
+  return true;
+}
+
+/* la testa del foglio: vuota la prima volta, alla seconda dice cos'e'
+   cambiato (`prima` = la commissione mostrata prima) */
+function gcCambiataHTML(prima, tot){
+  return prima == null ? '' : '<div class="gc-cambiata" role="alert"><p><b>⚠️ La commissione di Bitpost è cambiata</b></p>'
+    + '<p>Prima era ' + esc(gcPerc(prima)) + ', adesso è ' + esc(gcPerc(tot)) + '.</p>'
+    + '<p>Non è ancora nato niente: guarda le cifre nuove e, se ti vanno bene, conferma di nuovo.</p></div>';
 }
 
 function gcEuro(cent){
@@ -169172,27 +169195,32 @@ function gcModuloHTML(){
 async function gcPubblicaOfferta(btn){
   if (gcOccupato) return;
   const massimo = Number(el('gcMassimo')?.value || 0);
-  const quota = gcQuotaAttuale(), durata_ore = gcDurata;
-  const tot = Number(gcStato.quota_totale || 0);
+  const durata_ore = gcDurata;
   if (!(massimo > 0)) { toast('Scrivi fino a quanto vendi'); return; }
   const minimo = Number(el('gcDa')?.value || 0);
   if (minimo > massimo) { toast('Il «da» non può superare il «fino a»'); return; }
-  const ricevi = gcSatsDa(massimo, -quota);
-  chiediConferma({titolo: 'Pubblichi l\'annuncio?', soldi: true,
-    corpo: `Tu paghi: carte Shoppy Code ${gcFasciaTesto({minimo, massimo})}, comprate coi tuoi euro.\nRicevi: ${ricevi ? '≈ ' + fmt(ricevi) + ' sats' : 'i sats'} per una vendita da ${gcEuro(massimo)}.\nCommissione di Bitpost oggi: ${gcPerc(tot)}.\nPaghi tu: ${gcParte(quota, tot)} (${gcPerc(quota)}).\nPaga chi compra: ${gcParte(tot - quota, tot)} (${gcPerc(tot - quota)}).\nResta aperto ${gcDurataTesto(durata_ore)}.\n\nQuando qualcuno compra, dopo il suo deposito hai 5 giorni per comprare le carte.`,
-    etichetta: 'Pubblica', poi: async () => {
-      gcOccupato = true;
-      try {
-        const indice = gcStato.prossimo_indice;
-        const xpub = await gcXpub(indice);
-        await gcApi('/offerte', 'POST', {minimo, massimo, quota, quota_totale: tot, durata_ore, xpub, indice});
-        toast('🎁 Annuncio pubblicato');
-        gcModo = '';
-        gcStatoAt = 0;
-        go('p2p');
-      } catch(e){ toast('⚠️ ' + e.message, 5000); }
-      finally { gcOccupato = false; }
-    }});
+  const chiedi = (quota, tot, prima) => {
+    const ricevi = gcSatsDa(massimo, -quota);
+    chiediConferma({titolo: prima == null ? 'Pubblichi l\'annuncio?' : 'Pubblichi con le nuove cifre?', soldi: true,
+      testata: gcCambiataHTML(prima, tot),
+      corpo: `Tu paghi: carte Shoppy Code ${gcFasciaTesto({minimo, massimo})}, comprate coi tuoi euro.\nRicevi: ${ricevi ? '≈ ' + fmt(ricevi) + ' sats' : 'i sats'} per una vendita da ${gcEuro(massimo)}.\nCommissione di Bitpost oggi: ${gcPerc(tot)}.\nPaghi tu: ${gcParte(quota, tot)} (${gcPerc(quota)}).\nPaga chi compra: ${gcParte(tot - quota, tot)} (${gcPerc(tot - quota)}).\nResta aperto ${gcDurataTesto(durata_ore)}.\n\nQuando qualcuno compra, dopo il suo deposito hai 5 giorni per comprare le carte.`,
+      etichetta: 'Pubblica', poi: async () => {
+        gcOccupato = true;
+        try {
+          const indice = gcStato.prossimo_indice;
+          const xpub = await gcXpub(indice);
+          await gcApi('/offerte', 'POST', {minimo, massimo, quota, quota_totale: tot, durata_ore, xpub, indice});
+          toast('🎁 Annuncio pubblicato');
+          gcModo = '';
+          gcStatoAt = 0;
+          go('p2p');
+        } catch(e){
+          if (!gcRiconferma(e, tot, (q, t, p) => { gcQuotaScelta = q; chiedi(q, t, p); })) toast('⚠️ ' + e.message, 5000);
+        }
+        finally { gcOccupato = false; }
+      }});
+  };
+  chiedi(gcQuotaAttuale(), Number(gcStato.quota_totale || 0));
 }
 
 async function gcRitiraOfferta(id){
@@ -169210,21 +169238,28 @@ async function gcCompraOfferta(id, btn){
   const taglio = Number(el('gcTaglio')?.value), quanti = Number(el('gcQuanti')?.value);
   const [da, a] = gcFascia(f);
   if (!(taglio * quanti >= da && taglio * quanti <= a)) { toast(`Con questo annuncio si compra da ${gcEuro(da)} a ${gcEuro(a)}`, 5000); return; }
-  const tot = Number(gcStato.quota_totale || 0), mia = tot - Number(f.quota);
-  const invii = gcSatsDa(taglio * quanti, mia);
-  chiediConferma({titolo: 'Compri queste gift card?', soldi: true,
-    corpo: `Tu paghi: ${invii ? '≈ ' + fmt(invii) + ' sats' : 'i sats'} nel deposito on-chain, in sats veri.\nRicevi: ${quanti} ${quanti === 1 ? 'carta' : 'carte'} ${gcCartaAttuale()?.titolo || 'Shoppy Code'} da ${gcEuro(taglio)} (${gcEuro(taglio * quanti)}).\nCommissione di Bitpost oggi: ${gcPerc(tot)}.\nPaghi tu: ${gcParte(mia, tot)} (${gcPerc(mia)}).\nPaga chi vende: ${gcParte(tot - mia, tot)} (${gcPerc(tot - mia)}).`,
-    etichetta: 'Compra', poi: async () => {
-      gcOccupato = true;
-      try {
-        const indice = gcStato.prossimo_indice;
-        const xpub = await gcXpub(indice);
-        const d = await gcApi(`/offerte/${id}/compra`, 'POST', {taglio, quanti, xpub, indice, quota_totale: tot, carta: gcCartaDaMandare()});
-        toast(d.agganciato ? '🎁 Fatto: ora paga il deposito' : '🎁 Richiesta creata: chi vende non ha risposto, resta nel P2P un\'ora');
-        gcApriDettaglio(d.ordine.id);
-      } catch(e){ toast('⚠️ ' + e.message, 5000); }
-      finally { gcOccupato = false; }
-    }});
+  const chiedi = (mia, tot, prima) => {
+    const invii = gcSatsDa(taglio * quanti, mia);
+    chiediConferma({titolo: prima == null ? 'Compri queste gift card?' : 'Compri con le nuove cifre?', soldi: true,
+      testata: gcCambiataHTML(prima, tot),
+      corpo: `Tu paghi: ${invii ? '≈ ' + fmt(invii) + ' sats' : 'i sats'} nel deposito on-chain, in sats veri.\nRicevi: ${quanti} ${quanti === 1 ? 'carta' : 'carte'} ${gcCartaAttuale()?.titolo || 'Shoppy Code'} da ${gcEuro(taglio)} (${gcEuro(taglio * quanti)}).\nCommissione di Bitpost oggi: ${gcPerc(tot)}.\nPaghi tu: ${gcParte(mia, tot)} (${gcPerc(mia)}).\nPaga chi vende: ${gcParte(tot - mia, tot)} (${gcPerc(tot - mia)}).`,
+      etichetta: 'Compra', poi: async () => {
+        gcOccupato = true;
+        try {
+          const indice = gcStato.prossimo_indice;
+          const xpub = await gcXpub(indice);
+          const d = await gcApi(`/offerte/${id}/compra`, 'POST', {taglio, quanti, xpub, indice, quota_totale: tot, carta: gcCartaDaMandare()});
+          toast(d.agganciato ? '🎁 Fatto: ora paga il deposito' : '🎁 Richiesta creata: chi vende non ha risposto, resta nel P2P un\'ora');
+          gcApriDettaglio(d.ordine.id);
+        } catch(e){
+          /* la parte di chi vende segue: e' quel che resta del totale nuovo */
+          if (!gcRiconferma(e, tot, (q, t, p) => { f.quota = t - q; f.quota_su = t; chiedi(q, t, p); })) toast('⚠️ ' + e.message, 5000);
+        }
+        finally { gcOccupato = false; }
+      }});
+  };
+  const oggi = Number(gcStato.quota_totale || 0);
+  chiedi(oggi - Number(f.quota), oggi);
 }
 
 function gcListaHTML(lista, bacheca){
@@ -169242,22 +169277,27 @@ function gcListaHTML(lista, bacheca){
 async function gcCrea(btn){
   if (gcOccupato) return;
   const taglio = Number(el('gcTaglio')?.value), quanti = Number(el('gcQuanti')?.value);
-  const quota = gcQuotaAttuale(), tot = Number(gcStato.quota_totale || 0);
   const durata_ore = gcDurata;
-  const invii = gcSatsDa(taglio * quanti, quota);
-  chiediConferma({titolo: 'Pubblichi la richiesta?', soldi: true,
-    corpo: `Tu paghi: ${invii ? '≈ ' + fmt(invii) + ' sats' : 'i sats'} nel deposito on-chain, in sats veri, quando qualcuno la prende.\nRicevi: ${quanti} ${quanti === 1 ? 'carta' : 'carte'} ${gcCartaAttuale()?.titolo || 'Shoppy Code'} da ${gcEuro(taglio)} (${gcEuro(taglio * quanti)}).\nCommissione di Bitpost oggi: ${gcPerc(tot)}.\nPaghi tu: ${gcParte(quota, tot)} (${gcPerc(quota)}).\nPaga chi vende: ${gcParte(tot - quota, tot)} (${gcPerc(tot - quota)}).\nResta aperta ${gcDurataTesto(durata_ore)}.`,
-    etichetta: 'Pubblica', poi: async () => {
-      gcOccupato = true;
-      try {
-        const indice = gcStato.prossimo_indice;
-        const xpub = await gcXpub(indice);
-        const d = await gcApi('/ordini', 'POST', {taglio, quanti, xpub, indice, quota, quota_totale: tot, durata_ore, carta: gcCartaDaMandare()});
-        toast('🎁 Richiesta pubblicata: aspettiamo chi vende');
-        gcApriDettaglio(d.ordine.id);
-      } catch(e){ toast('⚠️ ' + e.message, 5000); }
-      finally { gcOccupato = false; }
-    }});
+  const chiedi = (quota, tot, prima) => {
+    const invii = gcSatsDa(taglio * quanti, quota);
+    chiediConferma({titolo: prima == null ? 'Pubblichi la richiesta?' : 'Pubblichi con le nuove cifre?', soldi: true,
+      testata: gcCambiataHTML(prima, tot),
+      corpo: `Tu paghi: ${invii ? '≈ ' + fmt(invii) + ' sats' : 'i sats'} nel deposito on-chain, in sats veri, quando qualcuno la prende.\nRicevi: ${quanti} ${quanti === 1 ? 'carta' : 'carte'} ${gcCartaAttuale()?.titolo || 'Shoppy Code'} da ${gcEuro(taglio)} (${gcEuro(taglio * quanti)}).\nCommissione di Bitpost oggi: ${gcPerc(tot)}.\nPaghi tu: ${gcParte(quota, tot)} (${gcPerc(quota)}).\nPaga chi vende: ${gcParte(tot - quota, tot)} (${gcPerc(tot - quota)}).\nResta aperta ${gcDurataTesto(durata_ore)}.`,
+      etichetta: 'Pubblica', poi: async () => {
+        gcOccupato = true;
+        try {
+          const indice = gcStato.prossimo_indice;
+          const xpub = await gcXpub(indice);
+          const d = await gcApi('/ordini', 'POST', {taglio, quanti, xpub, indice, quota, quota_totale: tot, durata_ore, carta: gcCartaDaMandare()});
+          toast('🎁 Richiesta pubblicata: aspettiamo chi vende');
+          gcApriDettaglio(d.ordine.id);
+        } catch(e){
+          if (!gcRiconferma(e, tot, (q, t, p) => { gcQuotaScelta = q; chiedi(q, t, p); })) toast('⚠️ ' + e.message, 5000);
+        }
+        finally { gcOccupato = false; }
+      }});
+  };
+  chiedi(gcQuotaAttuale(), Number(gcStato.quota_totale || 0));
 }
 
 async function gcPrendi(id, btn){
@@ -169408,19 +169448,6 @@ function gcDettaglioHTML(){
   else h += `<p><b>${esc(o.stato_testo)}</b></p>
     <p class="hint">Sei ${io === 'compratore' ? 'chi compra' : 'chi vende'} ·
       commissioni: chi compra ${esc(gcParte(o.buyer_fee, gcTotDi(o)))}, chi vende ${esc(gcParte(o.bitworker_fee, gcTotDi(o)))}${o.total_sats ? ` · deposito ${Number(o.total_sats).toLocaleString('it-IT')} sats` : ''}</p>`;
-  /* LA COMMISSIONE E' CAMBIATA MENTRE ORDINAVA (#136): si dice prima del
-     deposito, con le cifre dell'ordine vero */
-  if (a.commissione_cambiata) {
-    const valore = Number(o.denomination) * Number(o.quantity), veri = Number(a.pagamento?.amount_sats || o.total_sats || 0);
-    const stima = gcSatsDa(valore, o.buyer_fee), fee = stima ? stima - gcSatsDa(valore, 0) : 0;
-    h += '<div class="gc-cambiata" role="status"><p><b>⚠️ La commissione di Bitpost è cambiata</b></p>'
-      + '<p>È cambiata mentre ordinavi, quindi le cifre non sono più quelle che hai visto prima. La tua parte resta la stessa: <b>'
-      + esc(gcParte(o.buyer_fee, gcTotDi(o))) + '</b>.</p>'
-      + (fee ? '<p>La tua commissione adesso: <b>' + esc(gcPerc(o.buyer_fee)) + ' · ≈ ' + esc(fmt(fee)) + ' sats</b></p>' : '')
-      + (veri ? '<p>Il tuo deposito: <b>' + esc(fmt(veri)) + ' sats</b></p>'
-        : stima ? '<p>Il tuo deposito: <b>≈ ' + esc(fmt(stima)) + ' sats</b></p>' : '')
-      + '<p>Se non ti va bene, annulla l\'ordine prima di pagare.</p></div>';
-  }
   if (io === 'compratore' && st === 2 && a.pagamento && !arrivo) {
     const p = a.pagamento;
     h += `<p>Paga <b>esattamente ${Number(p.amount_sats).toLocaleString('it-IT')} sats</b>, in una sola transazione:</p>
