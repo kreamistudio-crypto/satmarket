@@ -106220,3 +106220,13 @@ PROVATO. `prove_causale_sepa` (invio e riquadro veri, metodo per metodo) e due s
   dichiarato da chi vende o dal moderatore (è «articolo per adulti», e il
   server non sa se è una bottiglia).
 - PROVATO: prove mirate, cinque collaudi, schermate a 390 px prima/dopo.
+
+## Dalla cassa di un sito a Barattolo, se il cliente vuole (29 dic 2026, #143)
+COSA. Chi paga con $₿aratto sul sito di un negozio non aveva niente su Barattolo. Dopo «Ho pagato con …» la pagina dell'ordine consiglia «Continua su Barattolo» (plugin 1.2.1): l'ordine entra nell'account con cui è entrato, o in uno che nasce al momento su barattolo.store, e si legge in «Ordini», «🛍️ Dai siti dei negozi», col numero del negozio. Chi ignora l'invito resta come prima.
+DECISO DAL TITOLARE. Niente passaggio da Barattolo prima di pagare, né al tasto di pagamento: l'invito viene dopo. Gli account nati al volo sono account veri; chi perde la chiave perde l'account.
+DECISO. Il gettone lo chiede il plugin con la sua firma, vale dieci minuti e una volta. La pagina chiede sempre un sì prima di agganciare, anche a chi è già entrato: il link di un altro metterebbe nel conto un ordine non suo. L'ordine si aggancia una volta sola, e resta così anche se l'account si cancella. In Barattolo si guarda soltanto: i gesti restano sulla pagina del negozio, che ha già le sue regole. Il negozio sa che l'ordine è in un account, non in quale.
+SCARTATO. Passare da Barattolo prima della cassa, per sapere subito chi è entrato: un giro in più per tutti prima di pagare. Riconoscere l'account dalla pagina del negozio: il sito di un altro non deve sapere chi è entrato qui; il riconoscimento si vede appena si arriva su Barattolo. Far nascere la chiave sul sito del negozio: la leggerebbe il sito.
+VERSIONE. Scritta come 1.1.7, esce come 1.2.1: la 1.2.0 (#145) è già firmata, e una versione firmata non si tocca. La firma la mette chi promuove.
+CI SI APPOGGIA. La nascita dell'account, il link da salvare, i limiti e il login sono quelli di #117 (`ospiteNasce` è il pezzo di `compraDaOspite`, spostato); la cassa firmata e il riquadro sono quelli di #110 e #137.
+DA SAPERE. Il bot non avvisa chi ha comprato quando l'ordine cambia stato. I testi del plugin restano solo in italiano, come tutti gli altri suoi; la parte su Barattolo è nelle cinque lingue. A leva COMPRA_DA_OSPITE spenta resta «Entra col mio account».
+PROVATO. `collaudo_cassa_continua` (server vero, firme vere: ignorare, senza account, con account, il gettone usato, scaduto, vecchio, inventato, due account insieme, chi incassa, l'unione, la cancellazione, un database di ieri), `prove_cassa_continua` e `prove_woo_cassa`; le pagine in Chromium. MAI: un WordPress vero, soldi veri, un telefono vero.

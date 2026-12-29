@@ -16,6 +16,17 @@ function ospiteLeggiHash(){
   window.LINK_OSPITE = m[1];
   history.replaceState(null, '', location.pathname + location.search);
 }
+/* L'ORDINE PAGATO SUL SITO DI UN NEGOZIO (29 dic 2026, #143): dopo `#cassa=`
+   c'e' un gettone di dieci minuti. Resta in questa scheda, che deve reggere il
+   ricarico di chi entra (vedi cassaDaLink). */
+function cassaLeggiHash(){
+  var m = /^#cassa=([A-Za-z0-9_-]{43})$/.exec(location.hash);
+  if (!m) return;
+  window.LINK_CASSA = m[1];
+  try { sessionStorage.setItem('barattolo_da_cassa', m[1]); } catch(e){}
+  history.replaceState(null, '', location.pathname + location.search);
+}
+cassaLeggiHash();
 ospiteLeggiHash();
 </script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -34,6 +45,7 @@ ospiteLeggiHash();
 .ospite-box .btn,#linkOspiteCorpo .btn{margin-top:8px}
 .ospite-box #rigaPush{margin:14px 0 0!important;padding:12px 0 0!important;border-top:1px solid var(--line);border-bottom:0!important}
 #linkOspiteAvanti:disabled{opacity:.45}
+.siti-nota{margin:0 var(--pad) 10px;font-size:13px;line-height:1.45;color:var(--muted);font-weight:600}
 body.ospite #view-profilo .grp:not(#grpSupporto),body.ospite #profiloTestata,body.ospite #contoPastiglia,body.ospite #profiloTutorial{display:none!important}
   /* ---------- I FONT, DA CASA NOSTRA (ago 2026) ----------
      Fino a ieri li chiedeva un <link> ai font di Google, e quel <link>
@@ -20728,20 +20740,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'ac736c8f25';
+const LINGUA_VER = 'a3baf654aa';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '4d933d21be';
+const LINGUA_VER_ES = 'af3826d59e';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '5d6f0bd5cd';
-const LINGUA_VER_FR = '14c02470ac';
+const LINGUA_VER_DE = '5dce1d3dca';
+const LINGUA_VER_FR = 'dc597dd06c';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -23847,6 +23859,12 @@ document.getElementById('cartello')?.remove();</script>
     <div id="bnbBlocco" style="display:none">
       <div class="section-label" style="padding-top:22px">🛏️ Prenotazioni</div>
       <div id="bnbList" style="margin-top:12px"></div>
+    </div>
+    <!-- GLI ORDINI PAGATI SUL SITO DI UN NEGOZIO e portati qui da chi ha
+         comprato (29 dic 2026, #143; renderAcquistiSiti) -->
+    <div id="sitiBlocco" style="display:none">
+      <div class="section-label" style="padding-top:22px">🛍️ Dai siti dei negozi</div>
+      <div id="sitiList" style="margin-top:12px"></div>
     </div>
     <!-- Le trattative in corso, sopra gli ordini: compaiono solo se
          ce n'e' almeno una viva (renderOfferte) -->
@@ -35996,6 +36014,7 @@ function go(view){
     .catch(()=>{});
       loadPuntate().then(renderPuntate).catch(()=>{});
       loadPrenotazioniBnb().then(renderPrenotazioniBnb).catch(()=>{});
+      caricaAcquistiSiti().then(renderAcquistiSiti).catch(()=>{});
     } else { loadMyListings().catch(() => {}).then(renderOrders).then(ripristinaOrdiniPos); renderOfferte(); renderPuntate(); }
   }
   /* Il ritorno lo dice `navApplicando`, come per la vetrina — ma qui
@@ -111326,7 +111345,15 @@ function ospiteRicarica(riprendi){
   segnaEntrando();
   navDaCapo(); location.reload();
 }
-/* «Compra senza account»: chi e' gia' stato ospite qui riprende la sua chiave */
+/* chi e' gia' stato ospite qui riprende la sua chiave, se no ne nasce una */
+async function ospiteNasce(){
+  await caricaNostrTools();
+  const gia = ospiteChiave();
+  if (gia && await ospiteEntra(gia.sk, {solo_aperto: true})) return;
+  const nuova = window.NostrTools.generateSecretKey();
+  await ospiteEntra(window.NostrTools.utils.bytesToHex(nuova), {ospite: true});
+}
+/* «Compra senza account» */
 async function compraDaOspite(){
   haptic();
   const l = ospiteAnnuncio, b = el('invitoOspite');
@@ -111334,12 +111361,7 @@ async function compraDaOspite(){
   ospiteInCorso = true;
   b.disabled = true; b.textContent = 'Un attimo…';
   try {
-    await caricaNostrTools();
-    const gia = ospiteChiave();
-    if (!gia || !(await ospiteEntra(gia.sk, {solo_aperto: true}))) {
-      const nuova = window.NostrTools.generateSecretKey();
-      await ospiteEntra(window.NostrTools.utils.bytesToHex(nuova), {ospite: true});
-    }
+    await ospiteNasce();
     ospiteRicarica(String(l.id));
   } catch(e) {
     b.disabled = false; b.textContent = 'Compra senza account';
@@ -111353,6 +111375,8 @@ async function ospiteRiprendi(){
   try { dove = sessionStorage.getItem(OSPITE_RIPRENDI) || ''; sessionStorage.removeItem(OSPITE_RIPRENDI); } catch(e){}
   if (!dove || !myOspite) return;
   if (dove === 'ordini') { go('affari'); return; }
+  /* arriva dalla cassa di un sito (#143): il link si salva subito */
+  if (dove === 'cassa') { go('affari'); ospiteSalvaPrima(() => {}); return; }
   const id = Number(dove);
   if (!Number.isInteger(id) || id <= 0) return;
   if (!listings.find(x => x.id === id)) {
@@ -111391,7 +111415,7 @@ function ospiteDaLink(){
     }});
 }
 /* il link incollato in una scheda che ha gia' Barattolo aperto */
-window.addEventListener('hashchange', () => { ospiteLeggiHash(); ospiteDaLink(); });
+window.addEventListener('hashchange', () => { ospiteLeggiHash(); ospiteDaLink(); cassaLeggiHash(); cassaDaLink(); });
 
 /* PRIMA DI PAGARE IL LINK SI SALVA: vero = il foglio e' aperto, e `poi`
    riparte da «Continua». Una volta sola per ospite. */
@@ -111467,6 +111491,85 @@ function ospiteDisegna(){
   aggiornaStatoPush();
 }
 /* ══ fine: comprare senza account ═════════════════════════════════════ */
+
+/* ══ DALLA CASSA DI UN SITO (29 dic 2026, #143) ═══════════════════════
+   «Continua su Barattolo» sulla pagina di un negozio WooCommerce porta qui
+   con un gettone monouso. Si chiede SEMPRE prima di agganciare: il link di un
+   altro metterebbe un ordine non suo nel conto di chi lo apre. L'ordine si
+   guarda e basta: i soldi li decide la pagina del negozio, come prima. */
+const CASSA_STATI = {
+  inviato: '⏳ Chi vende i sats deve confermare gli euro',
+  disputa: '🛟 Chi vende i sats non vede gli euro: ci pensano i moderatori',
+  garanzia: '✅ Pagato', rilasciato: '✅ Pagato',
+  problema: '🛟 C\'è un problema: ci pensano i moderatori',
+  annullato: '✖ Annullato'};
+let acquistiSiti = [];
+function cassaScorda(){
+  window.LINK_CASSA = '';
+  try { sessionStorage.removeItem('barattolo_da_cassa'); } catch(e){}
+}
+async function cassaChiedi(percorso, gettone){
+  /* in vetrina l'account e' nato adesso e la pagina non lo sa ancora (`WEB`):
+     lo dice il cookie, e una testata piena gli passerebbe davanti */
+  const r = await fetch(`${API_BASE}/woo/passaggio${percorso}`, {method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': VETRINA ? '' : authHdr()},
+    body: JSON.stringify({gettone})});
+  const d = await r.json().catch(() => ({}));
+  if (r.ok) return d;
+  if (r.status === 404 || r.status === 403) cassaScorda();
+  throw new Error(d.detail || 'riprova fra poco');
+}
+async function cassaDaLink(){
+  let gettone = window.LINK_CASSA || '';
+  try { gettone = gettone || sessionStorage.getItem('barattolo_da_cassa') || ''; } catch(e){}
+  if (!gettone || DEMO) return;
+  window.LINK_CASSA = '';
+  let o;
+  try { o = await cassaChiedi('', gettone); }
+  catch(e) { toast(e.message, 8000); return; }
+  const ordine = `Ordine ${o.numero} di ${o.negozio}, ${cassaEuro(o.euro)}.`;
+  const metti = async nuovo => {
+    try {
+      if (nuovo) await ospiteNasce();
+      await cassaChiedi('/aggancia', gettone);
+      cassaScorda();
+      if (nuovo) { ospiteRicarica('cassa'); return; }
+      toast('✅ Ordine aggiunto: lo trovi qui in Ordini');
+      go('affari');
+    } catch(e) { toast(`Non è riuscito: ${e.message || 'riprova'}`, 8000); }
+  };
+  if (!VETRINA) {
+    chiediConferma({titolo: '🛍️ Aggiungo l\'ordine al tuo account?', via: ordine,
+      corpo: `Sei connesso come ${myNome || myUsername || 'Barattolo'}. Se il link te lo ha mandato qualcun altro, non aggiungerlo.`,
+      etichetta: 'Sì, aggiungi', indietro: 'Non è mio', poi: () => metti(false), poiNo: cassaScorda});
+    return;
+  }
+  /* a leva COMPRA_DA_OSPITE spenta un account non nasce qui */
+  const nasce = compraOspite.attivo;
+  chiediConferma({titolo: '🛍️ Continua su Barattolo', via: ordine,
+    corpo: nasce ? 'Entra col tuo Telegram o con la tua chiave Nostr e l\'ordine va nel tuo account. Se non ne hai uno lo creo adesso, senza email e senza password.'
+      : 'Entra col tuo Telegram o con la tua chiave Nostr e l\'ordine va nel tuo account.',
+    etichetta: 'Entra col mio account', poi: apriAccountSheet,
+    altra: nasce ? {etichetta: 'Non ho un account: creane uno', poi: () => metti(true)} : null});
+}
+const cassaEuro = v => `${Number(v || 0).toLocaleString('it-IT', {minimumFractionDigits: 2, maximumFractionDigits: 2})} €`;
+async function caricaAcquistiSiti(){
+  const r = await fetch(`${API_BASE}/me/acquisti-siti`, {headers: {'X-Tg-Init-Data': authHdr()}});
+  if (r.ok) acquistiSiti = await r.json();
+}
+function renderAcquistiSiti(){
+  const blocco = el('sitiBlocco');
+  if (!blocco) return;
+  blocco.style.display = acquistiSiti.length ? '' : 'none';
+  el('sitiList').innerHTML = acquistiSiti.map(o => `<div class="order" style="cursor:default">
+    <div class="row"><div class="order-left"><span class="order-ic">🛍️</span>
+      <div class="order-main"><b>${esc(o.negozio)}</b>
+        <div class="sub">Ordine ${esc(o.numero)} · ${esc(cassaEuro(o.euro))}</div>
+        <div class="sub">${CASSA_STATI[o.stato] || ''}</div>
+      </div></div></div></div>`).join('')
+    + '<p class="siti-nota">Per la consegna o un problema apri la pagina dell\'ordine sul sito del negozio: il link è nella sua email.</p>';
+}
+/* ══ fine: dalla cassa di un sito ═════════════════════════════════════ */
 
 /* Il foglio del firmatario serve a DUE cose: entrare (login, il
    default) e FIRMARE un evento (la modifica degli annunci importati).
@@ -166931,6 +167034,7 @@ async function avviaVetrina(){
     apriCercoDaUrl();
     apriRaccoltaDaUrl();
     ospiteDaLink();
+    cassaDaLink();
     apriBarattoloDaUrl();
     apriBozzaDaUrl();
     apriInvitoDaUrl();
@@ -167689,6 +167793,7 @@ async function avvia(){
     apriCercoDaUrl();
     apriRaccoltaDaUrl();
     ospiteDaLink();
+    cassaDaLink();
     apriBarattoloDaUrl();
     apriBozzaDaUrl();
     /* chi ha toccato «Swap» da fuori ed e' appena entrato (16 nov 2026) */

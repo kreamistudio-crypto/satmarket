@@ -43359,6 +43359,22 @@ server.py; il perche' in CANTIERI, «La cassa WooCommerce». I pezzi:
   esce dalla riserva di chi vende. Il negozio moderatore non decide ne'
   firma sul suo sito (`_salvadanaio_oc_negozio_di`). Niente XP ne' credito
   di riacquisto a chi vende, come nella cassa Lightning.
+· «CONTINUA SU BARATTOLO» (29 dic 2026, #143): chi ha detto «Ho pagato»
+  porta l'ordine nel suo account. CHI E' CHI PAGA lo dice il sito: la
+  pagina dell'ordine si apre con la chiave d'ordine di WooCommerce, e il
+  plugin chiede con la sua firma l'azione `continua`, che torna
+  `/#cassa=<gettone>` (256 bit, 10 minuti, uno per pagamento; in
+  `woo_passaggi` solo lo sha256). `POST /api/woo/passaggio` dice di che
+  ordine si parla e non brucia niente; `…/aggancia` (con la sessione) lo
+  scrive UNA VOLTA in `woo_pagamenti`: `cliente_tg`, `cliente_il`,
+  `cliente_sito`, `woo_numero`. No al negozio e a chi vende quei sats. SI
+  TIENE solo questo legame; al sito torna `agganciato`, mai di chi.
+  `cliente_il` resta anche a account cancellato: l'ordine non si
+  riaggancia. `esegui_fusione` lo porta sull'account Telegram. La pagina
+  (`cassaDaLink`) chiede SEMPRE prima, e tiene il gettone in
+  sessionStorage per reggere il ricarico di chi entra; un account nuovo
+  nasce con `ospiteNasce` (#117). `GET /api/me/acquisti-siti` e' in sola
+  lettura: niente gesti, avvisi, XP.
 · FIN DOVE (#110): `woo_cassa_fasce` dice al riquadro del negozio gli
   ordini che la cassa prende adesso, [[da, a], …], con lo stesso giudice
   del preventivo.
