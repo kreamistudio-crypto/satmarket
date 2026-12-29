@@ -3987,6 +3987,101 @@ def prove_importo_uscita():
 
 
 # ====================================================================
+def prove_lnd_022():
+    """LND 0.22 (29 dic 2026, #142): le fatture coi titoli brutti, i blocchi
+    della trattenuta, il saldo partito e non confermato. Il giro intero sta
+    in `collaudo_hold_mercatino`; qui i giudici puri."""
+    print("\n[LND 0.22: descrizione della fattura e stato della hold]")
+    import unicodedata as _u
+    src = _SORGENTE
+    amb = {"unicodedata": _u, "_fmt_sats": lambda n: f"{n:,}".replace(",", ".")}
+    for f in ("descrizione_fattura", "lnd_stato_hold", "_mhold_perche_caduta"):
+        exec(pezzo(f), amb)
+    D = amb["descrizione_fattura"]
+    prova("un titolo gia' buono esce identico, doppi spazi compresi",
+          ["Perché no?  5 € \u20bf ⚡ 🍕 👍🏽 ❤️", "日本語 العربية"],
+          [D("Perché no?  5 € \u20bf ⚡ 🍕 👍🏽 ❤️"), D("日本語 العربية")])
+    prova("a capo, tabulazioni e separatori diventano UNO spazio",
+          "Bici da corsa rossa bella",
+          D("Bici\r\nda\tcorsa\u2028rossa\x0b\u2029 bella\n"))
+    prova("la famiglia composta resta a pezzi, gli invisibili spariscono",
+          "👨👩👧 casa 🏴",
+          D("👨\u200d👩\u200d👧 ca\u00adsa\u200b\ufeff\u202e 🏴\U000e0067\U000e007f"))
+    prova("un surrogato spaiato (JSON storto) non arriva a LNbits", "ab",
+          D("a\ud83db"))
+    prova("se non resta niente, il nome di casa; il vuoto resta vuoto",
+          ["Barattolo", "", ""], [D("\u200d\n"), D(""), D(None)])
+    # LND: `unicode.In(r, L, M, N, P, S, Zs)`. Contro il Go vero (Unicode
+    # 17) e' stato confrontato un carattere alla volta il 29 dic 2026
+    ammesse = {"Lu", "Ll", "Lt", "Lm", "Lo", "Mn", "Mc", "Me", "Nd", "Nl",
+               "No", "Pc", "Pd", "Ps", "Pe", "Pi", "Pf", "Po", "Sm", "Sc",
+               "Sk", "So", "Zs"}
+    tutti = "".join(map(chr, range(0x110000)))
+    prova("fra tutti i caratteri che esistono non ne passa uno fuori dalla "
+          "lista di LND", set(), {_u.category(c) for c in D(tutti)} - ammesse)
+    prova("il taglio del titolo a 40 non lascia un pezzo di emoji appeso",
+          "x" * 38 + "👨", D(("x" * 38 + "👨\u200d👩")[:40]))
+
+    # LE FATTURE SONO TUTTE QUI: chi ne conia una con un testo suo o passa
+    # dal filtro o usa una costante gia' buona
+    cod = codice(src)
+    memi = sorted(set(re.findall(r'"memo": ([^,\n]+),', cod)))
+    prova("ogni «memo» mandato a LNbits o a LND e' filtrato o e' una costante",
+          ["ESTRAZIONE_HOLD_MEMO", "P2P_ONCHAIN_CAUZIONE_MEMO",
+           'PROVA_HOLD_MEMO + " (" + lettera + ")"', "descrizione_fattura(memo)",
+           "memo or ZAP_TESTO"], memi)
+    fisse = {}
+    for n in ("ESTRAZIONE_HOLD_MEMO", "P2P_ONCHAIN_CAUZIONE_MEMO", "PROVA_HOLD_MEMO",
+              "ZAP_TESTO", "SWAP_TESTO", "LABS_TESTO"):
+        m = re.search(rf"\n{n} = (\([^)]*\)|[^\n]*)", src)
+        fisse[n] = eval(m.group(1))
+    prova("...e le costanti sono gia' buone", [],
+          [n for n, t in fisse.items() if not t or D(t) != t])
+
+    # LO STATO DI UNA HOLD
+    S = amb["lnd_stato_hold"]
+    prova("con le risposte della 0.19 niente cambia",
+          ["OPEN", "ACCEPTED", "SETTLED", "CANCELED", "", ""],
+          [S({"state": x}) for x in ("OPEN", "accepted", "SETTLED", "CANCELED")]
+          + [S({}), S(None)])
+    prova("0.22: ACCEPTED col preimage uscito e' SALDANDO, anche col nome nuovo",
+          ["SALDANDO", "SALDANDO", "ACCEPTED", "CANCELED", "SETTLED"],
+          [S({"state": "ACCEPTED", "preimage_released": True}),
+           S({"state": "PENDING_SETTLE", "preimage_released": True}),
+           S({"state": "ACCEPTED", "preimage_released": False}),
+           S({"state": "CANCELED", "preimage_released": True}),
+           S({"state": "SETTLED", "preimage_released": True})])
+    P = amb["_mhold_perche_caduta"]
+    prova("CANCELED: sciolta prima, o a saldo partito coi sats che sono sul nodo",
+          ("LND l'ha sciolta prima del saldo", True, True),
+          (P({"state": "CANCELED"}),
+           "20.000 sats" in P({"preimage_released": True, "amt_paid_sat": "20000"}),
+           "0 sats" in P({"preimage_released": True})))
+    prova("nessuno legge piu' lo stato di una hold senza passare dal giudice", [],
+          [f for f in ("_mhold_tenuta", "_mhold_caduta", "_mhold_salda", "_mhold_annulla",
+                       "_p2p_onchain_cauzione_lnd")
+           if "lnd_stato_hold(" not in pezzo(f) or '.get("state")' in pezzo(f)])
+    # cauzioni ed estrazioni: un saldo partito e' gia' «SETTLED»
+    import asyncio as _a
+
+    def cauz(d):
+        async def lnd(*_x, **_k):
+            return d, ""
+        b = dict(amb, re=re, _lnd_cauzione=lnd)
+        exec("async " + pezzo("_p2p_onchain_cauzione_lnd"), b)
+        return _a.run(b["_p2p_onchain_cauzione_lnd"]("ab" * 32))
+    prova("cauzioni: saldo partito = SETTLED, ferma = ACCEPTED, muto = ''",
+          ["SETTLED", "ACCEPTED", "CANCELED", ""],
+          [cauz({"state": "ACCEPTED", "preimage_released": True}),
+           cauz({"state": "ACCEPTED"}), cauz({"state": "CANCELED"}), cauz(None)])
+    gh = codice(pezzo("_guarda_hold"))
+    prova("estrazioni: nessun cancel di cui non si guarda la risposta", 0,
+          len(re.findall(r"\n\s+await _p2p_onchain_cauzione_annulla\(", gh)))
+    prova("i blocchi di LND: 18, e le ore della garanzia P2P che ne vengono",
+          (True, 93), ("\nHOLD_LND_DELTA = 18 " in src, (576 - 18) // 6))
+
+
+# ====================================================================
 def prove_orfani():
     """GLI INCASSI SENZA RIGA (set 2026): lo strumento che incrocia il
     registro di LNbits col database sulle due casseforti. Le sentinelle
@@ -175532,7 +175627,7 @@ def prove_garanzia_lunga():
            "• «Ho inviato gli euro»: <b>no</b>\n"
            "• Disputa: <b>no</b>\n\n"
            "Verso le 92 ore il coordinatore annulla lo scambio (se chi compra non ha segnato "
-           "il pagamento) o apre una disputa da solo (se l'ha segnato); verso le 94 i sats "
+           "il pagamento) o apre una disputa da solo (se l'ha segnato); verso le 93 i sats "
            "tornano da soli a chi vende. Se c'è una disputa, va decisa prima.")
     M88 = ("🚨 <b>Scambio P2P in garanzia da 88 ore: restano circa 4 ore</b> (ordine "
            "<code>1a2b3c4d</code>)\n"
@@ -175541,7 +175636,7 @@ def prove_garanzia_lunga():
            "• «Ho inviato gli euro»: <b>no</b>\n"
            "• Disputa: <b>no</b>\n\n"
            "Verso le 92 ore il coordinatore annulla, o apre una disputa da solo; "
-           "verso le 94 i sats tornano da soli a chi vende, anche se chi "
+           "verso le 93 i sats tornano da soli a chi vende, anche se chi "
            "compra aveva ragione. Se c'è una disputa, decidila adesso.")
     m72, m88 = tm(72, 72, D, 500), tm(88, 88, D, 500)
     prova("i due avvisi ai moderatori, come approvati (a meno del separatore delle migliaia)",
@@ -275766,7 +275861,7 @@ CATEGORIE = {
     foto_telegram_fallita pagamento_incerto esito_pagamento
     pagamenti_in_volo fatture_scadute fattura_solo_incasso fattura_lightning in_pagamento
     altra_cassaforte chiusura_saas doppio_wallet saas_senza_doveri
-    orfani capitale_cassa disputa_incagliata disputa_cambia_strada
+    lnd_022 orfani capitale_cassa disputa_incagliata disputa_cambia_strada
     chiusure_audit busta_ritiro
     contenuto_digitale_forma foto_contenuto indirizzo_casa
     email_corriere nota_compratore nascondi_ordine cancella_conclusi lista_ordini
@@ -283092,7 +283187,7 @@ def main():
               prove_fattura_solo_incasso, prove_fattura_lightning,
               prove_in_pagamento, prove_altra_cassaforte,
               prove_chiusura_saas,
-              prove_doppio_wallet, prove_saas_senza_doveri, prove_orfani, prove_capitale_cassa,
+              prove_doppio_wallet, prove_saas_senza_doveri, prove_lnd_022, prove_orfani, prove_capitale_cassa,
               prove_disputa_incagliata, prove_disputa_cambia_strada,
               prove_chiusure_audit,
               prove_idor_verifica, prove_contenuti_cifrati,

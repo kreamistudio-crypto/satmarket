@@ -696,6 +696,43 @@ def main():
     asyncio.run(SRV.giro_estrazioni())
     prova("...LND risponde: il giro dopo la scioglie", ("annullata", True),
           (stato_pag(dl["id"]), hash_di(dl["id"]) in nodo["annullate"]))
+    # (29 dic 2026, #142) la hold di una estrazione chiusa non si scrive
+    # «annullata» se LND non l'ha annullata: resta da guardare
+    con = _db()
+    con.execute("UPDATE estrazioni_pagamenti SET stato='chiesta' WHERE id=?",
+                (dl["id"],))
+    con.commit()
+    con.close()
+    nodo["stati"][hash_di(dl["id"])] = "ACCEPTED"
+    nodo["muto"] = True
+    prova("pagata a estrazione chiusa, il cancel non passa: resta da guardare",
+          "chiesta", asyncio.run(SRV._guarda_hold(dl["id"])))
+    nodo["stati"][hash_di(dl["id"])] = "OPEN"
+    con = _db()
+    con.execute("UPDATE estrazioni_pagamenti SET scade=? WHERE id=?",
+                (int(time.time()) - 600, dl["id"]))
+    con.commit()
+    con.close()
+    prova("...e cosi' una scaduta mai pagata", "chiesta",
+          asyncio.run(SRV._guarda_hold(dl["id"])))
+    nodo["muto"] = False
+    prova("...LND risponde: annullata", "annullata",
+          asyncio.run(SRV._guarda_hold(dl["id"])))
+    # col minimo raggiunto e l'estrazione annullata, idem
+    con = _db()
+    con.execute("UPDATE estrazioni_pagamenti SET stato='tenuta' WHERE id=?",
+                (dl["id"],))
+    con.execute("UPDATE estrazioni SET stato='annullata', "
+                "minimo_raggiunto_il=1 WHERE id=?", (el_["id"],))
+    con.commit()
+    con.close()
+    nodo["stati"][hash_di(dl["id"])] = "ACCEPTED"
+    nodo["muto"] = True
+    prova("minimo raggiunto, estrazione annullata, il cancel non passa: resta "
+          "tenuta", "tenuta", asyncio.run(SRV._guarda_hold(dl["id"])))
+    nodo["muto"] = False
+    prova("...LND risponde: annullata", "annullata",
+          asyncio.run(SRV._guarda_hold(dl["id"])))
     # il secondo: il minimo e' raggiunto (biglietti SALDATI) e l'annuncio
     # esce da «attivo» prima della chiusura. I sats tornano a chi ha
     # pagato, una riga per biglietto, e una volta sola

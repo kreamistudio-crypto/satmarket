@@ -30,7 +30,10 @@ macaroon delle cauzioni: la LookupInvoice, il settle e il cancel).
   10. il sospeso dura le sue ore (24 dic 2026): chi preme «Spedito» lo
       salda in quel momento e senza saldo non si segna; il giro salda
       le consegne partite da sole, il server che riparte salda prima che LND sciolga, un saldo
-      a meta' si finisce, e una hold caduta la sa anche chi vende.
+      a meta' si finisce, e una hold caduta la sa anche chi vende;
+  12. LND 0.22 (29 dic 2026, #142): il titolo con a capo ed emoji
+      composte, e il saldo partito col vicino di canale muto: un annullo
+      in quel momento non rimborsa due volte.
 Nelle scene 3 e 5 anche il margine della cassaforte (24 dic 2026): un
 pagamento in sospeso non fa suonare la guardia, un margine basso si'.
 
@@ -51,7 +54,9 @@ prova = banco.prova
 LND = {}
 # LNbits di cartone per le hold: hash → stato della riga ('pending',
 # 'success', 'failed'); e come risponde il settle
-HOLD = {"settle_ok": True, "vecchio": False, "intanto": None, "muto": False}
+# ("vicino_muto": la 0.22 col vicino di canale che non conferma il saldo)
+HOLD = {"settle_ok": True, "vecchio": False, "intanto": None, "muto": False,
+        "vicino_muto": False}
 CONIATE = []
 
 
@@ -82,12 +87,19 @@ def main():
             h = hashlib.sha256(base64.b64decode(corpo["preimage"])).hexdigest()
             if LND[h]["state"] == "CANCELED":
                 return None, "LND ha risposto 500"
+            if HOLD["vicino_muto"]:
+                LND[h]["preimage_released"] = True   # resta ACCEPTED
+                return {}, ""
             LND[h]["state"] = "SETTLED"
             if not HOLD["muto"]:
                 banco.PAGAMENTI[h] = "success"   # LNbits la vede alla domanda
             return {}, ""
         if percorso == "/v2/invoices/cancel":
             h = base64.b64decode(corpo["payment_hash"]).hex()
+            if (LND[h]["state"] == "SETTLED"
+                    or (LND[h].get("preimage_released")
+                        and LND[h]["state"] != "CANCELED")):
+                return None, "LND ha risposto 500: invoice already settled"
             LND[h]["state"] = "CANCELED"
             banco.PAGAMENTI[h] = "failed"
             return {}, ""
@@ -191,8 +203,8 @@ def main():
     # ============ 1. IL CONTO DELLE ORE ================================
     print("\n[1. il conto delle ore]")
     t = 1_000_000
-    prova("80 blocchi (il nodo di serie): 50 sicuri a 7 minuti = 5 h 50",
-          t + 50 * 7 * 60,
+    prova("80 blocchi (il nodo di serie): 44 sicuri a 7 minuti = 5 h 08",
+          t + 44 * 7 * 60,
           SRV.hold_salda_entro(t, 20, 0, [{"accept_height": 10,
                                            "expiry_height": 90}]))
     prova("576 blocchi: comandano le 6 ore del tetto", t + 6 * 3600,
@@ -205,7 +217,7 @@ def main():
           t + 5 * 3600 - 2 * 3600,
           SRV.hold_salda_entro(t, 20, t + 5 * 3600,
                                [{"accept_height": 10, "expiry_height": 586}]))
-    prova("HTLC senza blocchi: si conta da 80", t + 50 * 7 * 60,
+    prova("HTLC senza blocchi: si conta da 80", t + 44 * 7 * 60,
           SRV.hold_salda_entro(t, 20, 0, []))
     prova("la fattura della hold muore 15 minuti dopo la nascita",
           (5000 + SRV.INVOICE_EXPIRY, 99999),
@@ -245,8 +257,8 @@ def main():
           (1, True), sospeso_fino(riga_hold(h)["salda_entro"]))
     banco.chiama(SRV._incassa_ordine, o["id"])
     r = riga_hold(h)
-    prova("...il sospeso dura 5 ore e 50, non un giro", True,
-          abs(r["salda_entro"] - time.time() - 350 * 60) < 60)
+    prova("...il sospeso dura 5 ore e 8 minuti, non un giro", True,
+          abs(r["salda_entro"] - time.time() - 308 * 60) < 60)
     asyncio.run(SRV.giro_hold_mercatino())
     prova("...e il giro dopo il pagamento non lo salda", ("ACCEPTED", "tenuta"),
           (LND[h]["state"], riga_hold(h)["stato"]))
@@ -536,6 +548,115 @@ def main():
           ("saldata", "tenuta", "tenuta"),
           (riga_hold(hc)["stato"], riga_hold(ha)["stato"], riga_hold(hb)["stato"]))
     SRV.HOLD_SOSPESI_TETTO_SATS = 150_000
+
+    # ============ 12. LND 0.22 (29 dic 2026, #142) =====================
+    print("\n[12. LND 0.22: il titolo, e il saldo che aspetta il vicino]")
+    brutto = "Foto di\nfamiglia \U0001F468\u200d\U0001F469\u200d\U0001F467 a 5 €"
+    con = SRV.db()
+    con.execute("UPDATE mercatino_hold SET stato='saldata' "
+                "WHERE stato IN ('tenuta','saldando')")
+    # l'ordine mai incassato della scena 6: `compra` ridarebbe quello
+    con.execute("UPDATE ordini SET stato='annullato' WHERE stato='creato'")
+    buono = con.execute("SELECT titolo FROM annunci WHERE id=?",
+                        (ids[2],)).fetchone()["titolo"]
+    con.execute("UPDATE annunci SET titolo=? WHERE id=?", (brutto, ids[2]))
+    con.commit()
+    con.close()
+    iv, hv = nuova(ids[2])
+    con = SRV.db()
+    resta = con.execute("SELECT titolo FROM annunci WHERE id=?",
+                        (ids[2],)).fetchone()["titolo"]
+    con.execute("UPDATE annunci SET titolo=? WHERE id=?", (buono, ids[2]))
+    con.commit()
+    con.close()
+    prova("a capo ed emoji composta: la fattura nasce pulita, il titolo che si "
+          "vede resta com'era",
+          (f"Barattolo escrow #{ids[2]}: Foto di famiglia "
+           "\U0001F468\U0001F469\U0001F467 a 5 €", brutto),
+          (CONIATE[-1][1]["memo"], resta))
+
+    def usciti():
+        return len(banco.USCITE)
+
+    def annulla(oid):
+        banco.come(222)
+        return banco.chiama(SRV.annulla_vendita, oid, None,
+                            corpo={"motivo": "esaurito"})
+
+    con = SRV.db()       # chi compra ha dove ricevere un rimborso
+    con.execute("UPDATE utenti SET ln_address='compra@wallet.it' "
+                "WHERE tg_id=111")
+    con.commit()
+    con.close()
+    HOLD["vicino_muto"] = True
+    # l'orologio finto: le quattro domande a LNbits senza aspettare davvero
+    dormi = asyncio.sleep
+    asyncio.sleep = lambda s, *a: dormi(0 if s == 1.5 else s, *a)
+    segna(hv, salda_entro=int(time.time()) - 1)
+    asyncio.run(SRV.giro_hold_mercatino())
+    prova("all'ora del saldo il vicino tace: la riga resta 'saldando', non torna "
+          "'tenuta'", ("ACCEPTED", "saldando"),
+          (LND[hv]["state"], riga_hold(hv)["stato"]))
+    prova("...e chi vende non puo' ancora spedire", (503, "locked", "saldando"),
+          preme(iv))
+    banco.USCITE.clear()
+    annulla(iv)
+    prova("chi vende annulla in quel momento: nessun sat esce e niente dice "
+          "«tornati»", (0, "saldando", False),
+          (usciti(), riga_hold(hv)["stato"],
+           banco.riga(iv)["stato"] == "refunded"))
+    banco.chiama(SRV._rimborsa_compratore, iv)
+    prova("...e nemmeno riprovando", (0, False),
+          (usciti(), banco.riga(iv)["stato"] == "refunded"))
+    LND[hv]["state"] = "SETTLED"
+    banco.PAGAMENTI[hv] = "success"
+    HOLD["vicino_muto"] = False
+    for _ in range(2):
+        asyncio.run(SRV.giro_hold_mercatino())
+        banco.chiama(SRV._rimborsa_compratore, iv)
+    prova("il vicino torna: il rimborso parte dalla cassaforte, UNA volta",
+          (1, "saldata", "refunded"),
+          (usciti(), riga_hold(hv)["stato"], banco.riga(iv)["stato"]))
+
+    # la risposta del settle si perde: per noi e' ancora 'tenuta'
+    def perso(oid_h):
+        LND[oid_h]["preimage_released"] = True
+
+    iw, hw = nuova(ids[1])
+    perso(hw)
+    HOLD["vicino_muto"] = True
+    banco.USCITE.clear()
+    annulla(iw)
+    prova("settle arrivato e risposta persa: l'annullo se ne accorge e non "
+          "rimborsa", (0, "saldando", False),
+          (usciti(), riga_hold(hw)["stato"],
+           banco.riga(iw)["stato"] == "refunded"))
+    _i, hy = nuova(ids[1])
+    perso(hy)
+    asyncio.run(SRV.giro_hold_mercatino())
+    prova("...e se nessuno annulla se ne accorge il giro", "saldando",
+          riga_hold(hy)["stato"])
+
+    # il canale si chiude: CANCELED DOPO che il preimage e' uscito
+    ik, hk = nuova(ids[1])
+    LND[hk].update(state="CANCELED", preimage_released=True,
+                   amt_paid_sat="20000")
+    banco.USCITE.clear()
+    banco.AVVISI.clear()
+    annulla(ik)
+    prova("CANCELED a saldo partito non vale un rimborso: riga 'persa', nessun "
+          "sat, e i moderatori sanno quanti sats sono sul nodo",
+          (0, "persa", False, True),
+          (usciti(), riga_hold(hk)["stato"],
+           banco.riga(ik)["stato"] == "refunded",
+           any("20.000 sats" in str(a) for a in banco.AVVISI)))
+
+    HOLD["vicino_muto"] = False
+    asyncio.sleep = dormi
+    con = SRV.db()       # «esaurito» li aveva tolti dalla vetrina
+    con.execute("UPDATE annunci SET quantita=5, stato='attivo'")
+    con.commit()
+    con.close()
 
     # ============ 9. LEVA SPENTA =======================================
     print("\n[9. leva spenta]")

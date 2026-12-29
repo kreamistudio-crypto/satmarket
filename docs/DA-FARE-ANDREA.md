@@ -1358,7 +1358,7 @@ normale», è troppo vecchio e l'ordine va come sempre (niente di rotto).
 grep -rn "timelockdelta\|holdexpirydelta" ~/nodo 2>/dev/null
 ```
 Niente = il default di LND, 80 blocchi: con quello il sospeso dura
-circa 6 ore (il server lo accorcia da solo, mai oltre quel che regge).
+circa 5 ore (il server lo accorcia da solo, mai oltre quel che regge).
 
 **3. Scrive: alzare il CLTV per arrivare a 20 ore.** Dal 24 dic 2026 il
 codice si ferma a 6 ore (`HOLD_ORE_MAX`): fatto questo passo, chiedi di
