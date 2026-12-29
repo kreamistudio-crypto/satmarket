@@ -3944,6 +3944,7 @@ FRENI = {
     # sats di un salvadanaio e fa leggere l'IBAN di chi li vende
     "ospite_nuovo": (5, 3600), "ospite_tutti": (120, 3600),
     "ospite_euro": (4, 21600),
+    "woo_passaggio": (60, 3600),    # «Continua su Barattolo» da un sito (#143), per IP
     "cassetta_spedisci": (60, 60),  # i 24133 che la cassetta spedisce per la pagina, per IP
     "canale": (1, 600),         # il post nel canale P2P, per persona (non un 429: si salta il post)
     "foto_recensione": (20, 3600),  # un feedback con foto (caricate su Blossom), per persona
@@ -18386,6 +18387,8 @@ _OSPITE_SCRIVE = re.compile(r"/api/(?:" + "|".join((
     # gli avvisi: il telefono e «I tuoi avvisi»
     r"push/(?:iscrivi|stato|togli|prova)", r"me/avvisi/letti",
     r"me/relay-dm/avvisato", r"contatta/elenco",
+    # l'ordine pagato sul sito di un negozio, da portare qui (#143)
+    r"woo/passaggio(?:/aggancia)?",
     # la cassa e l'ordine, solo i gesti di chi compra
     r"orders", r"orders/preventivo", r"punti-inpost/cerca", r"sbaratto/cassa",
     r"orders/\d+/(?:verifica-pagamento|nuova-fattura|annulla|invoice|"
@@ -37339,6 +37342,8 @@ def esegui_fusione(id_telegram: int, id_nostr: int, sessione: str = ""):
                 ("raccolta_zap", ("sostenitore_id", "autore_id")),
                 ("cassa_vendite", ("venditore_id",)),
                 ("mance", ("compratore_id", "venditore_id")),
+                # (#143) gli ordini dei siti portati qui da chi ha comprato
+                ("woo_pagamenti", ("cliente_tg",)),
                 # (4 dic 2026) il premio in sats: chi l'ha versato, perche'
                 # un versamento libero si riusi e torni a chi resta
                 ("estrazioni_premi", ("tg_id",))):
@@ -192761,6 +192766,10 @@ def esegui_cancellazione(tg_id: int) -> dict:
         for tab, col in CANCELLA_TOGLI:
             if col in _colonne_di(con, tab):
                 con.execute(f"DELETE FROM {tab} WHERE {col}=?", (tg,))
+        # (#143) l'ordine di un sito resta al negozio, il legame con chi ha
+        # comprato no; `cliente_il` resta, e nessun altro se lo prende
+        if "cliente_tg" in _colonne_di(con, "woo_pagamenti"):
+            con.execute("UPDATE woo_pagamenti SET cliente_tg=0 WHERE cliente_tg=?", (tg,))
         # (14 dic 2026) il messaggio che aveva scritto a chi affitta e'
         # suo: la prenotazione resta, le sue parole no
         if "nota" in _colonne_di(con, "bnb_prenotazioni"):
@@ -203925,6 +203934,7 @@ try:
     from config import WOO_CASSA_ONCHAIN
 except ImportError:
     WOO_CASSA_ONCHAIN = True    # anche i sats on-chain dei salvadanai (#110)
+WOO_PASSAGGIO_S = 600           # quanto vale un «Continua su Barattolo» (#143)
 # DA QUANTI EURO I SATS ON-CHAIN (28 dic 2026, #110; Andrea, card: «Sì, da
 # 10 €»). Era 50 fisso: al primo sito un libro da 13 € restava nel buco fra i
 # Lightning (finivano a 10) e gli on-chain. La rete la paga chi compra (29
@@ -204067,13 +204077,30 @@ def _tabelle_woo_cassa(con) -> None:
                                               -- di salvadanaio_oc_impegni
             oc_indirizzo TEXT DEFAULT '',     -- dove li riceve il negozio
             oc_arrivato INTEGER DEFAULT 0,    -- 1 = la rete li ha confermati
+            -- «Continua su Barattolo» (#143): l'account di chi ha comprato,
+            -- solo se l'ha voluto lui. `cliente_il` resta anche se l'account
+            -- si cancella: un ordine si aggancia una volta sola
+            cliente_tg INTEGER DEFAULT 0,
+            cliente_il INTEGER DEFAULT 0,
+            cliente_sito TEXT DEFAULT '',     -- il dominio del negozio, quel giorno
+            woo_numero TEXT DEFAULT '',       -- il numero che si legge sul sito
             UNIQUE(connettore_id, woo_ordine)
+        )""")
+    con.execute(
+        """CREATE TABLE IF NOT EXISTS woo_passaggi(
+            impronta TEXT PRIMARY KEY,        -- sha256 del gettone, mai il gettone
+            pagamento_id INTEGER NOT NULL,
+            scade INTEGER NOT NULL
         )""")
     gia = _colonne_di(con, "woo_pagamenti")
     for col, tipo in (("sconto_sats", "INTEGER DEFAULT 0"),
                       ("oc_impegno", "INTEGER DEFAULT 0"),
                       ("oc_indirizzo", "TEXT DEFAULT ''"),
-                      ("oc_arrivato", "INTEGER DEFAULT 0")):
+                      ("oc_arrivato", "INTEGER DEFAULT 0"),
+                      ("cliente_tg", "INTEGER DEFAULT 0"),
+                      ("cliente_il", "INTEGER DEFAULT 0"),
+                      ("cliente_sito", "TEXT DEFAULT ''"),
+                      ("woo_numero", "TEXT DEFAULT ''")):
         if col not in gia:
             con.execute(f"ALTER TABLE woo_pagamenti ADD COLUMN {col} {tipo}")
 
@@ -204661,8 +204688,122 @@ def woo_cassa_vista(p) -> dict:
             "metodi": [{"metodo": SALVADANAIO_NOMI.get(m, m), "dove": r}
                        for m, r in metodi] if p["stato"] == "attesa" else [],
             "scade": scade if p["stato"] == "attesa" else 0,
+            # (#143) il sito sa se l'ordine sta in un account, mai in quale
+            "continua": woo_si_aggancia(p), "agganciato": bool(p["cliente_il"]),
             "rilascio": int(p["rilascio_il"] or 0)
             if p["stato"] in WOO_CASSA_IN_GARANZIA else 0}
+
+
+# «CONTINUA SU BARATTOLO» (29 dic 2026, #143). Decisione del titolare: niente
+# passaggi da Barattolo prima di aver pagato. La pagina del negozio non puo'
+# sapere chi e' entrato su barattolo.store, e non glielo diciamo. Detto «Ho
+# pagato con …», il plugin chiede con la sua firma un gettone di dieci minuti,
+# e il browser apre `/#cassa=<gettone>`: l'ordine entra nell'account solo dopo
+# un si'. Chi lo prende lo GUARDA e basta: niente gesti, punti, recensioni.
+WOO_SI_AGGANCIA = ("inviato", "disputa") + WOO_CASSA_IN_GARANZIA + ("rilasciato",)
+MSG_WOO_PASSAGGIO = ("Questo passaggio non vale più: torna alla pagina del negozio e "
+                     "tocca di nuovo «Continua su Barattolo»")
+
+
+def woo_si_aggancia(p) -> bool:
+    """PURA: chi ha comprato ha detto di aver pagato, e l'ordine non e' mai
+    stato di nessun account."""
+    return p["stato"] in WOO_SI_AGGANCIA and not int(p["cliente_il"] or 0)
+
+
+def _woo_passaggio_nuovo(con, pid: int, adesso: int) -> str:
+    """Un gettone nuovo per un pagamento; quello di prima muore. Non committa."""
+    con.execute("DELETE FROM woo_passaggi WHERE scade<=? OR pagamento_id=?",
+                (adesso, int(pid)))
+    gettone = secrets.token_urlsafe(32)
+    con.execute("INSERT INTO woo_passaggi(impronta, pagamento_id, scade) VALUES(?,?,?)",
+                (hashlib.sha256(gettone.encode()).hexdigest(), int(pid),
+                 adesso + WOO_PASSAGGIO_S))
+    return gettone
+
+
+def _woo_passaggio_di(con, gettone, adesso: int):
+    """Il pagamento di un gettone vivo che si puo' ancora agganciare; None se no."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{43}", str(gettone or "")):
+        return None
+    p = con.execute(
+        "SELECT p.*, c.url_negozio FROM woo_passaggi t "
+        "JOIN woo_pagamenti p ON p.id=t.pagamento_id "
+        "LEFT JOIN connettori c ON c.id=p.connettore_id WHERE t.impronta=? AND t.scade>?",
+        (hashlib.sha256(str(gettone).encode()).hexdigest(), int(adesso))).fetchone()
+    return p if p and woo_si_aggancia(p) else None
+
+
+def woo_acquisto_vista(p) -> dict:
+    """L'ordine del sito come lo legge chi ha comprato, dentro Barattolo."""
+    return {"id": int(p["id"]), "negozio": p["cliente_sito"] or _host_negozio(
+                p["url_negozio"] if "url_negozio" in p.keys() else ""),
+            "numero": p["woo_numero"] or p["woo_ordine"],
+            "euro": salvadanaio_cifra(p["euro"]), "stato": p["stato"],
+            "creato": int(p["creato"] or 0)}
+
+
+@app.post("/api/woo/passaggio")
+async def woo_passaggio_guarda(req: Request):
+    """Prima del si': di che ordine si parla. Non brucia il gettone."""
+    _frena("woo_passaggio", _ip_di(req))
+    d = await leggi_json(req)
+    con = db()
+    try:
+        _tabelle_woo_cassa(con)
+        con.commit()
+        p = _woo_passaggio_di(con, d.get("gettone"), int(time.time()))
+        if not p:
+            raise HTTPException(404, MSG_WOO_PASSAGGIO)
+        return woo_acquisto_vista(p)
+    finally:
+        con.close()
+
+
+@app.post("/api/woo/passaggio/aggancia")
+async def woo_passaggio_aggancia(req: Request, x_tg_init_data: str = Header(""),
+                                 barattolo_sessione: str = Cookie("")):
+    """L'ordine entra nell'account di chi e' entrato, una volta sola."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    _frena("woo_passaggio", _ip_di(req))
+    d = await leggi_json(req)
+    adesso, uid = int(time.time()), int(user["id"])
+    con = db()
+    try:
+        _tabelle_woo_cassa(con)
+        con.commit()
+        con.execute("BEGIN IMMEDIATE")
+        p = _woo_passaggio_di(con, d.get("gettone"), adesso)
+        if not p:
+            raise HTTPException(404, MSG_WOO_PASSAGGIO)
+        # chi incassa quest'ordine non e' chi l'ha comprato
+        if uid in (int(p["negozio_tg"]), int(p["venditore_tg"])):
+            raise HTTPException(403, "Quest'ordine è di chi ha comprato: non puoi "
+                                     "aggiungerlo al tuo account")
+        con.execute("UPDATE woo_pagamenti SET cliente_tg=?, cliente_il=?, cliente_sito=? "
+                    "WHERE id=? AND cliente_il=0",
+                    (uid, adesso, _host_negozio(p["url_negozio"]), int(p["id"])))
+        con.execute("DELETE FROM woo_passaggi WHERE pagamento_id=?", (int(p["id"]),))
+        con.commit()
+        return {"ok": True, "acquisto": woo_acquisto_vista(p)}
+    finally:
+        con.close()      # senza commit, la scrittura cade da sola
+
+
+@app.get("/api/me/acquisti-siti")
+def woo_acquisti_miei(x_tg_init_data: str = Header(""),
+                      barattolo_sessione: str = Cookie("")):
+    """Gli ordini fatti sui siti dei negozi che ho portato qui (#143)."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    con = db()
+    try:
+        if "cliente_tg" not in _colonne_di(con, "woo_pagamenti"):
+            return []
+        return [woo_acquisto_vista(p) for p in con.execute(
+            "SELECT * FROM woo_pagamenti WHERE cliente_tg=? ORDER BY id DESC LIMIT 50",
+            (int(user["id"]),)).fetchall()]
+    finally:
+        con.close()
 
 
 def _woo_cassa_accredita(con, p, adesso: int, chi: int = 0) -> bool:
@@ -204880,7 +205021,7 @@ def woo_cassa_scelta(connettore_id: int, cosa: str, valore: str,
 @app.post("/api/woo/cassa")
 async def woo_cassa(req: Request):
     """LA PORTA DEL PLUGIN (senza sessione: decide la FIRMA della chiave
-    del moderatore). Azioni: preventivo, crea, stato, inviato, ricevuto,
+    del moderatore). Azioni: preventivo, crea, stato, inviato, continua,
     problema («ricevuto» non c'e' piu': revisione del 14 dic). Le cifre e i
     recapiti li decide sempre il server."""
     if not (req.headers.get("x-barattolo-chiave")
@@ -204949,6 +205090,16 @@ async def woo_cassa(req: Request):
                         "woo_ordine=?", (int(c["id"]), woo_ordine)).fetchone()
         if not p:
             raise HTTPException(404, "Pagamento non trovato")
+        if azione == "continua":      # (#143) «Continua su Barattolo»
+            vai = ""
+            if woo_si_aggancia(p):
+                numero = re.sub(r"[^\w#./ -]", "", str(d.get("numero") or "")).strip()[:40]
+                con.execute("UPDATE woo_pagamenti SET woo_numero=? WHERE id=?",
+                            (numero, p["id"]))
+                vai = f"{URL_PUBBLICO}/#cassa=" + _woo_passaggio_nuovo(
+                    con, p["id"], adesso)
+                con.commit()
+            return {"ok": bool(vai), "vai": vai, "agganciato": bool(p["cliente_il"])}
         avvisi, impegno = [], 0
         if azione == "inviato":
             metodi = woo_cassa_metodo_scelto(p["metodi"], d.get("metodo")) or p["metodi"]

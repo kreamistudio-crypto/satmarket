@@ -2506,3 +2506,9 @@ frase: Le foto di vino, birra e liquori ora si vedono normalmente, senza sfocatu
 dove: Mercatino → la card di un annuncio di alcolici in vetrina e nella ricerca.
 leva: nessuna
 pubblico: sì
+
+## 2026-12-29 · cassa-continua-su-barattolo
+frase: Hai pagato con $₿aratto sul sito di un negozio? Ora, se vuoi, porti l'ordine nel tuo account Barattolo: lo ritrovi in «Ordini» con lo stesso numero del negozio. Se non hai un account ne nasce uno al momento, senza email.
+dove: Sul sito del negozio, nella pagina dell'ordine, dopo «Ho pagato con …»: «Continua su Barattolo». Poi in Barattolo, scheda «Ordini», «🛍️ Dai siti dei negozi». Serve il plugin 1.2.1.
+leva: nessuna
+pubblico: no

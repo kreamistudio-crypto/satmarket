@@ -16620,7 +16620,8 @@ def prove_card_ordini():
           "var(--line-soft);border-radius:16px;" in css)
     prova("...e la misura la porta solo chi la fabbrica: il "
           "quadratino delle offerte resta 56 (dal 13 dic 2026 anche quello "
-          "delle prenotazioni del B&B, che sta accanto)", (True, True, 2),
+          "delle prenotazioni del B&B, che sta accanto, e dal 29 dic quello degli "
+          "ordini dei siti)", (True, True, 3),
           (".order-ic{width:56px;height:56px;border-radius:12px;" in css,
            "const c = 'order-ic ord-foto' + (grande ? ' grande' : '');"
            in mini,
@@ -53712,8 +53713,9 @@ def prove_fogli_di_casa():
           "sats» di chi prende un ordine «Compra BTC»; e del prestito «Chiedi "
           "di tenerlo?» di chi ha il libro e «Glielo vendi?» di chi presta; "
           "dal 27 dic «🔗 Questo link è tuo?» del link personale e «Esci?» di "
-          "chi compra senza account)",
-          194, solo_codice(mini).count("chiediConferma({"))
+          "chi compra senza account; dal 29 dic le due di «Continua su Barattolo»: "
+          "l'ordine nel mio account, e chi non e' entrato)",
+          196, solo_codice(mini).count("chiediConferma({"))
     # ...e il foglio della fee dinamica non torna (14 nov 2026,
     # fee-mercatino-info): ne' la funzione ne' la ⓘ accanto a «Fee
     # Barattolo» nel conto del mercatino.
@@ -170905,6 +170907,7 @@ def prove_freni():
            # l'ora per connessione, 120 in tutto, 4 bonifici ogni 6 ore
            "ospite_nuovo": (5, 3600), "ospite_tutti": (120, 3600),
            "ospite_euro": (4, 21600),
+           "woo_passaggio": (60, 3600),    # «Continua su Barattolo» (#143)
            # ₿rum ₿rum (13 dic 2026): 60 gesti all'ora per persona fra
            # chiave, tratte, strada, passaggi e ritiri
            "brum": (60, 3600),
@@ -262892,6 +262895,72 @@ let copia = true;
         "collaudo_compra_ospite.py" in _compilati_dalla_ci()))
 
 
+def prove_cassa_continua():
+    """DALLA CASSA DI UN SITO A BARATTOLO (29 dic 2026, #143). Il giro vero sta
+    in collaudo_cassa_continua.py; qui la pagina: niente si aggancia prima di un
+    si', chi e' entrato non fa nascere un altro account, a leva spenta non ne
+    nasce nessuno, un gettone morto si dimentica."""
+    print("\n🛍️ Continua su Barattolo, dalla cassa di un sito")
+    mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
+    testa = mini[:mini.index('<script src="https://telegram.org')]
+    prova("il gettone si toglie dalla barra prima dello script di Telegram", True,
+          "\ncassaLeggiHash();\n" in testa)
+    blocco = pezzo_js(mini, "/* ══ DALLA CASSA DI UN SITO", "/* ══ fine: dalla cassa di un sito")
+    banco = """
+let VETRINA = false, DEMO = false, compraOspite = {attivo: true}, myNome = 'Carla', myUsername = '';
+let foglio, log, stato = 200; const casa = {}, nodi = {}, API_BASE = '', authHdr = () => 'io', teste = [];
+globalThis.window = {}; const esc = x => String(x).replace(/</g, '&lt;');
+globalThis.sessionStorage = {getItem: k => casa[k] || null, setItem: (k, v) => { casa[k] = v; }, removeItem: k => { delete casa[k]; }};
+const el = id => nodi[id] || (nodi[id] = {style: {}, innerHTML: ''});
+const toast = t => log.push('toast'), go = v => log.push(v), apriAccountSheet = () => log.push('entra');
+const ospiteNasce = async () => log.push('nasce'), ospiteRicarica = d => log.push('ricarica ' + d);
+const chiediConferma = c => { foglio = c; };
+globalThis.fetch = async (u, o) => { log.push(u); teste.push(o.headers['X-Tg-Init-Data']); return {ok: stato === 200, status: stato,
+  json: async () => ({numero: '7', negozio: 'n.example', euro: 5, detail: 'no'})}; };
+""" + blocco + """
+(async () => {
+  const f = [], apri = async () => { foglio = null; log = []; casa.barattolo_da_cassa = 'g'; await cassaDaLink(); };
+  const tieni = () => !!casa.barattolo_da_cassa;
+  await apri(); f.push([log.slice(), !!foglio.altra]); await foglio.poi(); f.push([log.slice(1), tieni()]);
+  await apri(); foglio.poiNo(); f.push([log.length, tieni()]);
+  VETRINA = true;
+  await apri(); await foglio.poi(); f.push([log.slice(1), tieni()]);
+  await apri(); await foglio.altra.poi(); f.push([log.slice(1), tieni()]);
+  f[4].push(teste[1], teste[teste.length - 1]);
+  compraOspite.attivo = false; await apri(); f.push(!!foglio.altra);
+  stato = 404; await apri(); f.push([!!foglio, log.slice(1), tieni()]);
+  stato = 502; await apri(); f.push([!!foglio, tieni()]);
+  acquistiSiti = []; renderAcquistiSiti(); const vuoto = nodi.sitiBlocco.style.display;
+  acquistiSiti = [{negozio: '<i>', numero: '<b>7', euro: 5, stato: 'garanzia'}]; renderAcquistiSiti();
+  const h = nodi.sitiList.innerHTML;
+  f.push([vuoto, nodi.sitiBlocco.style.display, h.includes('Ordine &lt;b>7 · 5,00 €'), h.includes('<i>'), h.includes('✅ Pagato')]);
+  console.log(JSON.stringify(f));
+})();
+"""
+    r = _node_banco(banco)
+    if r is None:
+        salta("la pagina di chi arriva dalla cassa di un sito", "node non c'e'")
+        return
+    r = r or [None] * 9
+    prova("chi e' entrato: prima la domanda, senza niente di agganciato e senza «creane uno»",
+          [["/woo/passaggio"], False], r[0])
+    prova("...al si' l'ordine entra, e non nasce nessun account",
+          [["/woo/passaggio/aggancia", "toast", "affari"], False], r[1])
+    prova("...«Non è mio» non manda niente e dimentica il gettone", [1, False], r[2])
+    prova("chi non e' entrato: il suo account prima, e il gettone lo aspetta", [["entra"], True], r[3])
+    prova("...o ne nasce uno, e l'ordine e' dentro (chi era gia' entrato si presenta con la "
+          "testata, l'account appena nato col solo cookie)",
+          [["nasce", "/woo/passaggio/aggancia", "ricarica cassa"], False, "io", ""], r[4])
+    prova("...a leva spenta non se ne crea", False, r[5])
+    prova("un gettone morto: il perche', nessuna domanda, e non se ne parla piu'",
+          [False, ["toast"], False], r[6])
+    prova("...un server che non risponde invece non lo brucia", [False, True], r[7])
+    prova("la lista: nascosta se vuota, i testi del negozio scappati", ["none", "", True, False, True], r[8])
+    prova("il collaudo gira in CI", (True, True), (
+        "collaudo_cassa_continua" in _collaudi_della_ci(),
+        "collaudo_cassa_continua.py" in _compilati_dalla_ci()))
+
+
 def prove_limiti_richieste():
     """I LIMITI DELLE RICHIESTE E DELLE FOTO DA UN LINK (24 dic 2026,
     cantiere limiti-richieste). Il giro vero, a server acceso, sta in
@@ -276947,7 +277016,7 @@ CATEGORIE = {
     meta_cauzione_auto intervallo_obbligatorio
     """.split(),
     "mercatino": """
-    compra_ospite invito_sull_annuncio vetrina_paesi bandiera_card bz_estero annunci_tradotti
+    compra_ospite cassa_continua invito_sull_annuncio vetrina_paesi bandiera_card bz_estero annunci_tradotti
     prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sconto_carrello sbaratto_articolo pagina_sbaratto cashback_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_responsive sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro ordine_carrello id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi avviso_commissione incentivi_salvadanaio ricarica_salvadanaio barra_ferma incasso_premio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain metodi_in_cassa chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile mappa_sezioni feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio ramo_aste premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_canone woo_cassa woo_aggiorna mappa_unica
     filtro_italiano import_spagna testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
@@ -284230,6 +284299,35 @@ def prove_woo_cassa():
     doppio = php.replace("strcasecmp(trim($m[1]), $nome) === 0 ? '' : ", "")
     prova("controprova PHP: senza il confronto il nome torna doppio", (True, True),
           (doppio != php, "Satispay: " in re.sub(r"<[^>]+>", "", recapiti_php(doppio, False))))
+    # (1.2.1, #143) «CONTINUA SU BARATTOLO»: il server vero, il riquadro vero;
+    # il giro intero coi conti sta in collaudo_cassa_continua.py
+    con, amb, detto = banco()
+    chiama(amb, {"azione": "crea", "woo_ordine": "1", "totale": "50"})
+    prima_ = chiama(amb, {"azione": "continua", "woo_ordine": "1"})
+    detto_ = chiama(amb, {"azione": "inviato", "woo_ordine": "1"})
+    dopo_ = chiama(amb, {"azione": "continua", "woo_ordine": "1", "numero": "BT-9<b>"})
+    prova("«Continua»: niente prima di «Ho pagato», poi un indirizzo di Barattolo col gettone; "
+          "il numero del sito entra pulito",
+          ("", True, True, "BT-9b"),
+          (prima_["vai"], detto_["continua"],
+           bool(re.fullmatch(r"https://barattolo\.test/#cassa=[A-Za-z0-9_-]{43}", dopo_["vai"])),
+           con.execute("SELECT woo_numero FROM woo_pagamenti").fetchone()[0]))
+    con.execute("UPDATE woo_pagamenti SET cliente_tg=987654, cliente_il=5")
+    preso = [chiama(amb, {"azione": a, "woo_ordine": "1"}) for a in ("stato", "continua")]
+    prova("...preso da un account: il sito lo sa, ma non sa quale", (False, True, "", False),
+          (preso[0]["continua"], preso[0]["agganciato"], preso[1]["vai"], "987654" in json.dumps(preso)))
+    riquadro = aperta("inviato", False)
+    prova("PHP (1.2.1): l'invito nasce nascosto, facoltativo, col numero dell'ordine", (True, True, True),
+          ("<div data-continua hidden>" in riquadro, "È facoltativo." in riquadro,
+           "Numero dell'ordine: <strong>1</strong>" in riquadro))
+    k = php.index("function barattolo_indirizzo_suo(")
+    prova("PHP (1.2.1): il browser va solo su Barattolo", "1,0,0,0",
+          subprocess.run(["php", "-r", "define('BARATTOLO_WOO_URL', 'https://barattolo.store');"
+                          + php[k:php.index("\n}\n", k) + 3]
+                          + "echo implode(',', array_map(function ($u) { return barattolo_indirizzo_suo($u) "
+                            "=== '' ? 0 : 1; }, array('https://barattolo.store/#cassa=a', "
+                            "'https://barattolo.store.altro.example/', 'javascript:1', null)));"],
+                         capture_output=True, text=True, timeout=30).stdout)
     prova("PHP (1.1.2): una risposta buona spegne l'errore di prima", True,
           "mostra(d.stato); errore.hidden = true;" in php)
     prova("PHP (1.1.1): la cassa aspetta Barattolo al piu' 4 secondi", True,
@@ -285106,7 +285204,7 @@ def main():
               prove_cure_sbaratto_gruppo4,
               prove_nodo_pubblico,
               prove_chat_dalle_parole,
-              prove_compra_ospite,
+              prove_compra_ospite, prove_cassa_continua,
               prove_categorie_delle_prove)
     k_pezzo, n_pezzi, argomenti = _togli_pezzo(sys.argv[1:])
     sezioni, titolo = _scelta_da_riga_di_comando(

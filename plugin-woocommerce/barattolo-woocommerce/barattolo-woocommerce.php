@@ -3,7 +3,7 @@
  * Plugin Name: Barattolo per WooCommerce
  * Plugin URI: https://barattolo.store
  * Description: I tuoi clienti pagano in euro con $₿aratto e tu ricevi sats. Se il tuo negozio vende anche su Barattolo, può copiare qui gli ordini.
- * Version: 1.2.0
+ * Version: 1.2.1
  * Author: Barattolo
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -23,7 +23,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('BARATTOLO_WOO_VERSIONE', '1.2.0');
+define('BARATTOLO_WOO_VERSIONE', '1.2.1');
 define('BARATTOLO_WOO_OPZIONE', 'barattolo_woo_chiave');
 // quanto può essere vecchio un messaggio (in secondi): uno copiato e
 // rimandato dopo non passa
@@ -582,6 +582,13 @@ function barattolo_cassa_prezzo() {
 }
 
 /**
+ * PURA (1.2.1): un indirizzo di Barattolo, o '' se porta altrove.
+ */
+function barattolo_indirizzo_suo($url) {
+    return is_string($url) && strpos($url, BARATTOLO_WOO_URL . '/') === 0 ? $url : '';
+}
+
+/**
  * PURA (1.1.6): che cosa mostra la pagina appena si apre, prima che
  * Barattolo risponda. L'ordine pagato non chiede mai di pagare.
  */
@@ -640,6 +647,11 @@ function barattolo_cassa_riquadro($ordine) {
       <div data-vista="annullato"<?php echo $cela('annullato'); ?>><p>Il pagamento con <?php echo esc_html(BARATTOLO_NOME); ?> è scaduto e l'ordine è annullato.</p>
         <p>Se avevi già mandato gli euro, scrivi a @ilbarattolobot su Telegram col numero dell'ordine (<?php echo esc_html($ordine->get_order_number()); ?>): ci pensano i moderatori.</p></div>
       <div data-vista="disputa"<?php echo $cela('disputa'); ?>><p>🛟 Chi vende non vede ancora gli euro: ci pensano i moderatori di Barattolo.</p></div>
+      <div data-continua hidden>
+        <p>Entra su Barattolo col tuo account: l'ordine si unisce al tuo Telegram o alla tua chiave Nostr, e ne segui gli aggiornamenti. Se non hai un account ne nasce uno lì. È facoltativo. Numero dell'ordine: <strong><?php echo esc_html($ordine->get_order_number()); ?></strong>.</p>
+        <button type="button" class="button" data-vai>Continua su Barattolo</button>
+      </div>
+      <p data-agganciato hidden>✅ L'ordine <?php echo esc_html($ordine->get_order_number()); ?> è in un account Barattolo: lo trovi nella scheda «Ordini».</p>
       <p data-errore hidden>Non riesco a parlare con Barattolo: riprova fra poco.</p>
     </section>
     <script>
@@ -659,9 +671,26 @@ function barattolo_cassa_riquadro($ordine) {
         return fetch(box.dataset.ajax, {method: 'POST', body: corpo, credentials: 'same-origin'})
           .then(function (r) { return r.json(); })
           // (1.1.2) una risposta buona spegne anche l'errore di prima
-          .then(function (d) { if (d && d.stato) { mostra(d.stato); errore.hidden = true; } return d; })
+          .then(function (d) { if (d && d.stato) { mostra(d.stato); errore.hidden = true; account(d); } return d; })
           .catch(function () {});
       }
+      // (1.2.1) «Continua su Barattolo»: l'invito, o l'ordine gia' portato di la'
+      var invito = box.querySelector('[data-continua]');
+      function account(d) {
+        invito.hidden = !d.continua;
+        box.querySelector('[data-agganciato]').hidden = !d.agganciato;
+      }
+      box.querySelector('[data-vai]').addEventListener('click', function () {
+        var b = this;
+        b.disabled = true;
+        errore.hidden = true;
+        chiedi('continua').then(function (d) {
+          b.disabled = false;
+          if (d && d.vai) { location.href = d.vai; return; }
+          if (d && d.agganciato) { account(d); return; }
+          errore.hidden = false;
+        });
+      });
       box.querySelectorAll('[data-azione]').forEach(function (b) {
         b.addEventListener('click', function () {
           b.disabled = true;
@@ -721,13 +750,16 @@ function barattolo_cassa_ajax() {
     $azione = isset($_POST['azione']) ? sanitize_key(wp_unslash($_POST['azione'])) : '';
     if (!barattolo_ordine_vero($ordine) || !hash_equals($ordine->get_order_key(), $chiave)
         || $ordine->get_payment_method() !== BARATTOLO_WOO_METODO
-        || !in_array($azione, array('stato', 'inviato', 'problema'), true)) {
+        || !in_array($azione, array('stato', 'inviato', 'problema', 'continua'), true)) {
         wp_send_json(array('ok' => false), 403);
     }
     // (1.1.6) con che metodo ha pagato: chi vende sa dove guardare
     $metodo = isset($_POST['metodo']) ? sanitize_text_field(wp_unslash($_POST['metodo'])) : '';
     list($stato, $d) = barattolo_chiama(array('azione' => $azione, 'woo_ordine' => (string) $ordine->get_id(),
-        'metodo' => substr($metodo, 0, 60)));
+        'metodo' => substr($metodo, 0, 60), 'numero' => (string) $ordine->get_order_number()));
+    if ($azione === 'continua' && $stato === 200) {
+        $d['vai'] = barattolo_indirizzo_suo(isset($d['vai']) ? $d['vai'] : '');
+    }
     // (1.1.6) lo stato resta sull'ordine: ricaricata, la pagina riparte da li'
     $salvato = json_decode((string) $ordine->get_meta('_barattolo_cassa'), true);
     if ($stato === 200 && is_array($salvato) && !empty($d['stato'])

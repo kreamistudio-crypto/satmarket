@@ -289,3 +289,4 @@ simplex_bot.py
 collaudo_compra_ospite.py
 collaudo_riparte_con_utenti.py
 collaudo_woo_acquisto.py
+collaudo_cassa_continua.py
