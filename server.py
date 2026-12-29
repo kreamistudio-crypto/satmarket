@@ -61699,10 +61699,6 @@ def _leve_stato():
                   bool(BITPOST_SOLO_ADMIN),
                   acceso="le gift card le vedono solo i moderatori",
                   spento="le vede chiunque, appena la leva madre è accesa"),
-            _leva("Commissione di Bitpost (centesimi di punto)", "BITPOST_QUOTA_TOTALE",
-                  BITPOST_QUOTA_TOTALE,
-                  acceso="lo slider di chi compra va da 0 a questa; se Bitpost "
-                         "la cambia, la richiesta risponde «fee_changed»"),
             _leva("Tetto per ordine (€)", "BITPOST_MAX_EURO",
                   BITPOST_MAX_EURO,
                   acceso="il più basso fra questo e quello di Bitpost",
@@ -194535,15 +194531,11 @@ except (ImportError, TypeError, ValueError):
 # LA QUOTA E LA DURATA, NEL P2P (21 nov 2026, Andrea: «le gift card forse
 # le metterei nel P2P, perchè devono avere uno slider con le commissioni,
 # una durata e deve esserci compra o vendi»). La commissione la fissa
-# Bitpost (5%, cioe' 500 in centesimi di punto) e chi compra sceglie
+# Bitpost (400 in centesimi di punto e' il 4%) e chi compra sceglie
 # quanta ne paga lui (`selected_fee`): il resto lo paga chi vende. Piu'
-# ne paghi tu, prima qualcuno prende. Se Bitpost la cambia, la creazione
-# risponde 409 `fee_changed` e la leva si aggiorna dal pannello.
-try:
-    from config import BITPOST_QUOTA_TOTALE
-    BITPOST_QUOTA_TOTALE = max(0, min(5000, int(BITPOST_QUOTA_TOTALE)))
-except (ImportError, TypeError, ValueError):
-    BITPOST_QUOTA_TOTALE = 500
+# ne paghi tu, prima qualcuno prende. DAL 29 DIC 2026 (#136) NON E' PIU'
+# UNA LEVA: si legge da Bitpost (`_bitpost_fee_leggi`), che la cambia al
+# piu' una volta al giorno, e senza lettura non nasce niente.
 # ...e la durata e' nostra: l'API non ne ha una. Allo scadere, se nessuno
 # l'ha presa, la richiesta si annulla da sola (`_bitpost_ronda_scadute`).
 BITPOST_DURATE_ORE = (1, 6, 24, 72)
@@ -194834,12 +194826,37 @@ def _bitpost_prepara(con):
             con.execute("ALTER TABLE bitpost_ordini ADD COLUMN " + colonna)
         except sqlite3.OperationalError:
             pass
+    # LA COMMISSIONE CHE CAMBIA (29 dic 2026, #136). `quota_su`: il totale
+    # su cui chi vende ha scelto la sua `quota`; gli annunci nati prima
+    # prendono quello della leva di allora, letto qui e in nessun altro
+    # posto (la leva non c'e' piu'). `fee_cambiata`: chi ha ordinato aveva
+    # visto un'altra commissione, e l'ordine glielo dice.
+    try:
+        con.execute("ALTER TABLE bitpost_offerte ADD COLUMN quota_su INTEGER "
+                    f"DEFAULT {_bitpost_totale_di_prima()}")
+    except sqlite3.OperationalError:
+        pass
+    try:
+        con.execute("ALTER TABLE bitpost_ordini ADD COLUMN fee_cambiata INTEGER DEFAULT 0")
+    except sqlite3.OperationalError:
+        pass
     # IL CATALOGO DI SHOPPY CODE (23 nov 2026): le carte coi tagli e la foto,
     # riletto ogni ora dai negozi Shopify; resta qui fra un riavvio e l'altro
     con.execute("""CREATE TABLE IF NOT EXISTS shoppy_carte(
         id TEXT PRIMARY KEY, negozio TEXT, titolo TEXT, tipo TEXT,
         tagli TEXT DEFAULT '[]', immagine BLOB, immagine_tipo TEXT DEFAULT '',
         aggiornato INTEGER DEFAULT 0)""")
+
+
+def _bitpost_totale_di_prima() -> int:
+    """La vecchia leva BITPOST_QUOTA_TOTALE (config o pannello), solo per
+    dire su che totale sono nati gli annunci di prima; 500 era di serie."""
+    try:
+        import config as _c
+        v = int(getattr(_c, "BITPOST_QUOTA_TOTALE", 500))
+    except (ImportError, TypeError, ValueError, OverflowError):
+        return 500
+    return v if 0 < v <= 5000 else 500
 
 
 def bitpost_quota_motivo(quota, totale: int) -> str:
@@ -194855,6 +194872,44 @@ def bitpost_quota_motivo(quota, totale: int) -> str:
     if q < 0 or q > totale:
         return "quota non valida"
     return ""
+
+
+def bitpost_totale_visto(visto, vivo: int) -> int:
+    """PURA: il totale su cui l'app di chi chiede ha fatto i conti (fra la
+    pagina aperta e il tocco puo' essere cambiato); `vivo` se non lo dice o
+    e' storto."""
+    if isinstance(visto, bool) or not isinstance(visto, int):
+        return vivo
+    return visto if 0 < visto <= 5000 else vivo
+
+
+def bitpost_quota_riporta(quota: int, su: int, totale: int) -> int:
+    """PURA: la stessa proporzione su un altro totale (meta' resta meta'),
+    all'intero piu' vicino. Senza un totale di partenza: meta'."""
+    if su <= 0:
+        return totale // 2
+    q = int(quota)
+    if 0 < q < su and abs(2 * q - su) <= 1:
+        # 213 su 425 e' meta' (come `gcMeta` nell'app), e meta' resta: con la
+        # proporzione nuda su 650 diventava 326, «piu' di meta'»
+        return (totale + 1) // 2 if 2 * q >= su else totale // 2
+    return max(0, min(totale, (2 * q * totale + su) // (2 * su)))
+
+
+def bitpost_fee_letta(d):
+    """PURA: la commissione della rete Bitcoin da `/utils/fees` (`total_fee`,
+    in centesimi di punto), o None se non si legge. La `private_fee` non
+    c'entra: con 400 l'ordine nasce (provato dal vivo, 29 dic 2026)."""
+    try:
+        for n in d["networks"]:
+            if n["network"] == "Bitcoin":
+                fee = n["total_fee"]
+                if isinstance(fee, bool) or int(fee) != fee or not 0 <= fee <= 5000:
+                    return None
+                return int(fee)
+    except (KeyError, TypeError, ValueError, OverflowError):
+        pass
+    return None
 
 
 def _bitpost_db():
@@ -194929,6 +194984,15 @@ def _bitpost_applica(con, ordine: dict, quando: str = "") -> tuple:
     return riga["stato"], nuovo
 
 
+class BitpostRifiuto(HTTPException):
+    """Un no di Bitpost (4xx), col suo `kind` a parte: il testo e' per chi
+    legge, il codice per chi decide (`fee_changed`, #136)."""
+
+    def __init__(self, status_code: int, detail: str, kind: str = ""):
+        super().__init__(status_code, detail)
+        self.kind = kind
+
+
 async def _bitpost_chiama(metodo: str, percorso: str, corpo=None,
                           dati=None, fuori_base: bool = False):
     """Una chiamata a Bitpost, dal server soltanto. Torna il JSON, o una
@@ -194960,9 +195024,93 @@ async def _bitpost_chiama(metodo: str, percorso: str, corpo=None,
     if r.status_code >= 400:
         msg = str((d or {}).get("message") or "richiesta rifiutata")[:300]
         kind = str((d or {}).get("kind") or "")[:60]
-        raise HTTPException(409 if r.status_code == 409 else 400,
-                            f"Bitpost: {msg}" + (f" ({kind})" if kind else ""))
+        raise BitpostRifiuto(409 if r.status_code == 409 else 400,
+                             f"Bitpost: {msg}" + (f" ({kind})" if kind else ""),
+                             kind)
     return d
+
+
+# la commissione letta (None se Bitpost tace), per la pagina: un minuto in
+# memoria come il catalogo. Chi crea qualcosa la rilegge sempre
+_BITPOST_FEE = {"t": 0.0, "letta": None}
+# gli ordini che stanno nascendo adesso
+_BITPOST_IN_CORSO = set()
+
+
+async def _bitpost_ordina(tg_id: int, indice: int, corpo: dict, letta: int,
+                          parte) -> tuple:
+    """LA CREAZIONE, UNA PER TUTTE E DUE LE PORTE (29 dic 2026, #136): torna
+    (ordine, totale). `letta` e' la commissione appena letta da chi chiama,
+    PRIMA di guardare se il numero di conto e' libero; `parte(totale)` e' la quota di chi compra su quel
+    totale. Se Bitpost risponde `fee_changed` non e' nato niente: si rilegge
+    la commissione e si riprova UNA volta sola.
+    QUALUNQUE ALTRO ERRORE FERMA TUTTO: a rete muta l'ordine potrebbe
+    essere nato, e riprovare ne farebbe due. Il `reference` resta lo stesso
+    nei due tentativi. Fra il ritorno e la riga nel database chi chiama non
+    deve cedere il passo (nessun await): da li' il doppio tocco lo ferma il
+    numero di conto gia' usato."""
+    chiave = (int(tg_id), int(indice))
+    if chiave in _BITPOST_IN_CORSO:
+        raise HTTPException(409, "Numero di conto già usato: riapri la pagina")
+    _BITPOST_IN_CORSO.add(chiave)
+    try:
+        return await _bitpost_ordina_riprovando(corpo, letta, parte)
+    finally:
+        _BITPOST_IN_CORSO.discard(chiave)
+
+
+async def _bitpost_ordina_riprovando(corpo: dict, primo: int, parte) -> tuple:
+    async def prova(totale):
+        """L'ordine, o None se Bitpost dice che la commissione e' un'altra."""
+        try:
+            return await _bitpost_chiama("POST", "/shoppycode/orders", {
+                **corpo, "selected_fee": parte(totale),
+                "expected_published_fee": totale})
+        except BitpostRifiuto as e:
+            if e.kind != "fee_changed":
+                raise
+            return None
+
+    o = await prova(primo)
+    if o is not None:
+        return o, primo
+    secondo = await _bitpost_fee_leggi(subito=True)
+    if secondo is not None and secondo != primo:
+        o = await prova(secondo)
+        if o is not None:
+            return o, secondo
+    print(f"[bitpost] fee_changed: rifiutata {primo}, riletta {secondo}, "
+          "nessun ordine creato", flush=True)
+    raise HTTPException(409, "La commissione di Bitpost è cambiata e non riesco "
+                        "ad aggiornarla: l'ordine non è nato e non devi pagare "
+                        "niente. Riprova fra qualche minuto")
+
+
+async def _bitpost_fee_leggi(subito: bool = False):
+    """La commissione di oggi da Bitpost (pubblica, senza chiave), o None se
+    tace. Un silenzio resta in memoria dieci secondi, per non aspettarlo a
+    ogni pagina."""
+    f = _BITPOST_FEE
+    if not subito and time.time() - f["t"] < (10 if f["letta"] is None else 60):
+        return f["letta"]
+    try:
+        letta = bitpost_fee_letta(await _bitpost_chiama(
+            "GET", "/utils/fees", fuori_base=True))
+    except HTTPException:
+        letta = None
+    f.update(t=time.time(), letta=letta)
+    return letta
+
+
+async def _bitpost_fee_o_niente() -> int:
+    """Per chi crea un ordine o un annuncio: letta adesso, o non nasce
+    niente (il titolare, 29 dic 2026: meglio di un numero vecchio)."""
+    letta = await _bitpost_fee_leggi(subito=True)
+    if letta is None:
+        raise HTTPException(502, "Bitpost non dice la sua commissione di oggi: "
+                            "non è nato niente e non devi pagare niente. "
+                            "Riprova fra poco")
+    return letta
 
 
 _BITPOST_CATALOGO = {"t": 0, "d": None}
@@ -195242,6 +195390,7 @@ async def bitpost_stato(x_tg_init_data: str = Header(""),
         catalogo = await _bitpost_catalogo()
     except HTTPException:
         catalogo = None
+    letta = await _bitpost_fee_leggi()
     con = _bitpost_db()
     try:
         miei = con.execute(
@@ -195256,7 +195405,8 @@ async def bitpost_stato(x_tg_init_data: str = Header(""),
         adesso_ = int(time.time())
         offerte = con.execute(
             "SELECT * FROM bitpost_offerte WHERE stato='aperta' AND scade>? "
-            "AND venditore_id<>? ORDER BY quota ASC, id DESC LIMIT 50",
+            "AND venditore_id<>? ORDER BY quota*1.0/MAX(quota_su,1) ASC, "
+            "id DESC LIMIT 50",
             (adesso_, user["id"])).fetchall()
         mie_offerte = con.execute(
             "SELECT * FROM bitpost_offerte WHERE venditore_id=? AND "
@@ -195275,10 +195425,12 @@ async def bitpost_stato(x_tg_init_data: str = Header(""),
     finally:
         con.close()
     return {"catalogo": catalogo, "max_euro": BITPOST_MAX_EURO,
-            "offerte": [bitpost_offerta_per_chi(r) for r in offerte],
-            "mie_offerte": [bitpost_offerta_per_chi(r) for r in mie_offerte],
+            "offerte": [bitpost_offerta_per_chi(r, letta) for r in offerte],
+            "mie_offerte": [bitpost_offerta_per_chi(r, letta) for r in mie_offerte],
             "strada_base": BITPOST_STRADA_BASE, "prossimo_indice": prossimo,
-            "quota_totale": BITPOST_QUOTA_TOTALE,
+            # la commissione di oggi; None = Bitpost non la dice, e l'app
+            # non fa creare niente
+            "quota_totale": letta,
             "durate_ore": list(BITPOST_DURATE_ORE),
             # il negozio delle carte (23 nov 2026)
             "carte": shoppy_carte_per_chi(shoppy_carte_lette(), catalogo)
@@ -195306,9 +195458,12 @@ async def bitpost_crea(req: Request, x_tg_init_data: str = Header(""),
     if motivo:
         raise HTTPException(400, motivo)
     # la quota (lo slider) e la durata (21 nov 2026); senza, come prima:
-    # meta' commissione a testa e 24 ore
-    quota = d.get("quota", BITPOST_QUOTA_TOTALE // 2)
-    motivo = bitpost_quota_motivo(quota, BITPOST_QUOTA_TOTALE)
+    # meta' commissione a testa e 24 ore. La quota vale sul totale che
+    # l'app ha mostrato (#136)
+    letta = await _bitpost_fee_o_niente()
+    visto = bitpost_totale_visto(d.get("quota_totale"), letta)
+    quota = d.get("quota", visto // 2)
+    motivo = bitpost_quota_motivo(quota, visto)
     if motivo:
         raise HTTPException(400, motivo)
     ore = d.get("durata_ore", 24)
@@ -195325,27 +195480,29 @@ async def bitpost_crea(req: Request, x_tg_init_data: str = Header(""),
     corpo = {"reference": rif, "buyer_xpub": xpub,
              "webhook_url": URL_PUBBLICO.rstrip("/") + "/api/bitpost/webhook",
              "denomination": int(d["taglio"]), "quantity": int(d["quanti"]),
-             "selected_fee": int(quota),
-             "expected_published_fee": BITPOST_QUOTA_TOTALE,
              # la rete va DETTA: senza, Bitpost sceglie Liquid (visto dal
              # vivo il 27 nov 2026), con un'altra commissione e niente 2-di-3
              "network": "Bitcoin"}
-    o = await _bitpost_chiama("POST", "/shoppycode/orders", corpo)
+    # selected_fee ed expected_published_fee li mette lei
+    o, totale = await _bitpost_ordina(
+        user["id"], d["indice"], corpo, letta,
+        lambda t: bitpost_quota_riporta(int(quota), visto, t))
     adesso = int(time.time())
     con = _bitpost_db()
     try:
         con.execute(
             "INSERT INTO bitpost_ordini(id, reference, compratore_id, "
-            "compratore_indice, stato, ordine, creato, aggiornato, scade, carta) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?)",
+            "compratore_indice, stato, ordine, creato, aggiornato, "
+            "fee_cambiata, scade, carta) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
             (int(o["id"]), rif, user["id"], int(d["indice"]),
              int((o.get("status") or {}).get("id") or 1),
              json.dumps(o, ensure_ascii=False), adesso, adesso,
-             adesso + int(ore) * 3600, json.dumps(carta, ensure_ascii=False) if carta else ""))
+             int(totale != visto), adesso + int(ore) * 3600, json.dumps(carta, ensure_ascii=False) if carta else ""))
         con.commit()
     finally:
         con.close()
-    return {"ok": True, "ordine": bitpost_per_chi(o, "compratore")}
+    return {"ok": True, "ordine": bitpost_per_chi(o, "compratore"),
+            "commissione_cambiata": totale != visto}
 
 
 @app.post("/api/bitpost/ordini/{oid}/prendi")
@@ -195431,6 +195588,9 @@ async def bitpost_ordine(oid: int, x_tg_init_data: str = Header(""),
         fuori["carta"] = json.loads(riga["carta"] or "{}") if "carta" in riga.keys() else {}
     except (TypeError, ValueError):
         fuori["carta"] = {}
+    # la commissione cambiata mentre ordinava: si dice finche' non ha pagato
+    if ruolo == "compratore" and st in (1, 2) and riga["fee_cambiata"]:
+        fuori["commissione_cambiata"] = True
     if ruolo == "compratore" and st == 2:
         fuori["pagamento"] = bitpost_pagamento_con_indirizzo(
             await _bitpost_chiama("GET", f"/orders/{oid}/payment"))
@@ -195862,11 +196022,15 @@ async def bitpost_webhook(req: Request):
     return {"ok": True}
 
 
-def bitpost_offerta_per_chi(riga) -> dict:
+def bitpost_offerta_per_chi(riga, letta=None) -> dict:
     """L'annuncio come lo vede l'app: MAI la xpub (direbbe gli indirizzi di
-    quell'ordine prima che nasca) e mai chi l'ha pubblicato."""
+    quell'ordine prima che nasca) e mai chi l'ha pubblicato. `quota` e' la
+    parte di chi vende su `quota_su`: la commissione di oggi (`letta`), o
+    quella su cui l'aveva scelta se Bitpost tace (#136)."""
+    su = riga["quota_su"] if letta is None else letta
+    quota = bitpost_quota_riporta(riga["quota"], riga["quota_su"], su)
     return {"id": riga["id"], "minimo": riga["minimo"],
-            "massimo": riga["massimo"], "quota": riga["quota"],
+            "massimo": riga["massimo"], "quota": quota, "quota_su": su,
             "scade": riga["scade"], "creato": riga["creato"]}
 
 
@@ -195883,7 +196047,9 @@ async def bitpost_offerta_nuova(req: Request, x_tg_init_data: str = Header(""),
     motivo = bitpost_xpub_motivo(xpub)
     if motivo:
         raise HTTPException(400, motivo)
-    motivo = bitpost_quota_motivo(d.get("quota"), BITPOST_QUOTA_TOTALE)
+    visto = bitpost_totale_visto(d.get("quota_totale"),
+                                 await _bitpost_fee_o_niente())
+    motivo = bitpost_quota_motivo(d.get("quota"), visto)
     if motivo:
         raise HTTPException(400, motivo)
     ore = d.get("durata_ore", 24)
@@ -195928,8 +196094,9 @@ async def bitpost_offerta_nuova(req: Request, x_tg_init_data: str = Header(""),
             raise HTTPException(409, "Hai già 3 annunci aperti: ritirane uno")
         cur = con.execute(
             "INSERT INTO bitpost_offerte(venditore_id, venditore_indice, xpub, "
-            "massimo, quota, scade, creato, minimo) VALUES (?,?,?,?,?,?,?,?)",
-            (user["id"], int(d["indice"]), xpub, massimo, int(d["quota"]),
+            "massimo, quota, quota_su, scade, creato, "
+            "minimo) VALUES (?,?,?,?,?,?,?,?,?)",
+            (user["id"], int(d["indice"]), xpub, massimo, int(d["quota"]), visto,
              adesso + int(ore) * 3600, adesso, minimo))
         con.commit()
         oid = cur.lastrowid
@@ -195978,6 +196145,7 @@ async def bitpost_offerta_compra(fid: int, req: Request,
         raise HTTPException(400, motivo)
     carta = carta_gb or bitpost_carta_scelta(d.get("carta"), int(d["taglio"]), catalogo)
     valore = int(d["taglio"]) * int(d["quanti"])
+    letta = await _bitpost_fee_o_niente()
     adesso = int(time.time())
     con = _bitpost_db()
     try:
@@ -196012,13 +196180,16 @@ async def bitpost_offerta_compra(fid: int, req: Request,
     corpo = {"reference": rif, "buyer_xpub": xpub,
              "webhook_url": URL_PUBBLICO.rstrip("/") + "/api/bitpost/webhook",
              "denomination": int(d["taglio"]), "quantity": int(d["quanti"]),
-             "selected_fee": BITPOST_QUOTA_TOTALE - int(f["quota"]),
-             "expected_published_fee": BITPOST_QUOTA_TOTALE,
              # la rete va DETTA: senza, Bitpost sceglie Liquid (visto dal
              # vivo il 27 nov 2026), con un'altra commissione e niente 2-di-3
              "network": "Bitcoin"}
+    visto = bitpost_totale_visto(d.get("quota_totale"), letta)
     try:
-        o = await _bitpost_chiama("POST", "/shoppycode/orders", corpo)
+        # selected_fee ed expected_published_fee li mette lei: chi compra
+        # paga quel che resta, nella proporzione scelta da chi ha pubblicato
+        o, totale = await _bitpost_ordina(
+            user["id"], d["indice"], corpo, letta,
+            lambda t: t - bitpost_quota_riporta(f["quota"], f["quota_su"], t))
     except HTTPException:
         riapri()
         raise
@@ -196026,11 +196197,12 @@ async def bitpost_offerta_compra(fid: int, req: Request,
     try:
         con.execute(
             "INSERT INTO bitpost_ordini(id, reference, compratore_id, "
-            "compratore_indice, stato, ordine, creato, aggiornato, scade, carta) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?)",
+            "compratore_indice, stato, ordine, creato, aggiornato, "
+            "fee_cambiata, scade, carta) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
             (int(o["id"]), rif, user["id"], int(d["indice"]),
              int((o.get("status") or {}).get("id") or 1),
-             json.dumps(o, ensure_ascii=False), adesso, adesso, adesso + 3600,
+             json.dumps(o, ensure_ascii=False), adesso, adesso,
+             int(totale != visto), adesso + 3600,
              json.dumps(carta, ensure_ascii=False) if carta else ""))
         con.execute("UPDATE bitpost_offerte SET ordine_id=? WHERE id=?",
                     (int(o["id"]), fid))
@@ -196044,7 +196216,7 @@ async def bitpost_offerta_compra(fid: int, req: Request,
         # l'ordine esiste ma chi vende non e' riuscito ad agganciarsi: resta
         # una richiesta normale in bacheca per un'ora (la ronda la chiude)
         return {"ok": True, "ordine": bitpost_per_chi(o, "compratore"),
-                "agganciato": False}
+                "agganciato": False, "commissione_cambiata": totale != visto}
     con = _bitpost_db()
     try:
         con.execute("UPDATE bitpost_ordini SET bitworker_id=?, bitworker_indice=?, "
@@ -196060,7 +196232,8 @@ async def bitpost_offerta_compra(fid: int, req: Request,
                        "hai 5 giorni per comprare le carte.")
     except Exception:
         pass
-    return {"ok": True, "ordine": bitpost_per_chi(o2, "compratore"), "agganciato": True}
+    return {"ok": True, "ordine": bitpost_per_chi(o2, "compratore"),
+            "agganciato": True, "commissione_cambiata": totale != visto}
 
 
 async def _bitpost_ronda_scadute(adesso: int = 0) -> int:

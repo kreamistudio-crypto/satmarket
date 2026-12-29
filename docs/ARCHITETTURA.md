@@ -40470,6 +40470,19 @@ mai il kind 0 di nessuno: regola ferrea 2).
   ordine dal seme on-chain, `m/48'/0'/<100+n>'/2'`, e la firma
   dell'incasso sul telefono (`gcFirma`, `gcTrovaChiave`) solo su una PSBT
   che paga l'indirizzo scritto lì.
+  LA COMMISSIONE (29 dic 2026, #136): non è una leva. `_bitpost_fee_leggi`
+  la legge da `GET /api/utils/fees` (pubblica; per la pagina un minuto in
+  memoria), chi crea un ordine o un annuncio la rilegge sempre
+  (`_bitpost_fee_o_niente`): se Bitpost tace, 502 e non nasce niente.
+  `expected_published_fee` è `total_fee`, senza `private_fee`. Tutte e due
+  le porte d'ordine creano da `_bitpost_ordina`: a un 409 col `kind`
+  `fee_changed` rilegge e riprova una volta sola; ogni altro errore ferma
+  tutto. Le quote sono proporzioni: l'app manda anche `quota_totale` (il
+  totale che mostrava), l'annuncio tiene `quota_su`, e l'app riceve la
+  quota già riportata sul totale di oggi; un ordine nato si legge sul SUO
+  totale (`gcTotDi`). `bitpost_ordini.fee_cambiata` accende l'avviso
+  nell'ordine finché non è pagato. Le cifre stanno nel conto del modulo e
+  nella conferma (`gcPerc`), altrove la parte si dice a parole.
   IN «I MIEI SCAMBI» (24 dic 2026, #94): gli ordini miei di
   `/api/bitpost/stato` entrano in `mieiRigheP2P` col segno `gc`
   (`righeGiftMieiP2P`, `gruppoGiftP2P`, `rigaScambioGiftP2P`), fuori dal
