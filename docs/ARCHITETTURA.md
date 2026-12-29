@@ -40475,14 +40475,18 @@ mai il kind 0 di nessuno: regola ferrea 2).
   memoria), chi crea un ordine o un annuncio la rilegge sempre
   (`_bitpost_fee_o_niente`): se Bitpost tace, 502 e non nasce niente.
   `expected_published_fee` è `total_fee`, senza `private_fee`. Tutte e due
-  le porte d'ordine creano da `_bitpost_ordina`: a un 409 col `kind`
-  `fee_changed` rilegge e riprova una volta sola; ogni altro errore ferma
-  tutto. Le quote sono proporzioni: l'app manda anche `quota_totale` (il
-  totale che mostrava), l'annuncio tiene `quota_su`, e l'app riceve la
+  le porte d'ordine creano da `_bitpost_ordina`: un tentativo solo, mai
+  una riprova. LA SECONDA CONFERMA: se il `quota_totale` mandato dall'app
+  non è la commissione letta (`bitpost_confermata`, anche per l'annuncio), o
+  Bitpost risponde 409 `fee_changed` e la rilettura dà un altro numero, non
+  nasce niente e la risposta è 409 con `motivo: commissione_cambiata`,
+  `quota_totale` e `quota` nuovi (`BitpostDaRiconfermare`); l'app riapre la
+  conferma con quelli (`gcRiconferma`), ogni volta che cambia. Le
+  quote sono proporzioni: l'app manda anche `quota_totale` (il totale che
+  mostrava), l'annuncio tiene `quota_su`, e l'app riceve la
   quota già riportata sul totale di oggi; un ordine nato si legge sul SUO
-  totale (`gcTotDi`). `bitpost_ordini.fee_cambiata` accende l'avviso
-  nell'ordine finché non è pagato. Le cifre stanno nel conto del modulo e
-  nella conferma (`gcPerc`), altrove la parte si dice a parole.
+  totale (`gcTotDi`). Le cifre stanno nel conto del modulo e nella conferma (`gcPerc`),
+  altrove la parte si dice a parole.
   IN «I MIEI SCAMBI» (24 dic 2026, #94): gli ordini miei di
   `/api/bitpost/stato` entrano in `mieiRigheP2P` col segno `gc`
   (`righeGiftMieiP2P`, `gruppoGiftP2P`, `rigaScambioGiftP2P`), fuori dal

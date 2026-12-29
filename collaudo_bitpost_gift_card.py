@@ -174,7 +174,8 @@ def busta(tipo, dati, eid, quando, segreto=SEGRETO, t=None):
 
 def commissione_che_cambia(c, SRV, finto, db):
     """#136: la commissione si legge da Bitpost ogni volta che nasce qualcosa,
-    e un `fee_changed` la rilegge una volta sola. La leva non c'e' piu'."""
+    e se non e' quella mostrata non nasce niente: si chiede una seconda
+    conferma, con le cifre nuove. La leva non c'e' piu'."""
     print("\n[la commissione di Bitpost si legge (29 dic 2026, #136)]")
     porta = lambda: [x[2] for x in finto.chiamate if x[1] == "/shoppycode/orders"]
     attese = lambda: [x["expected_published_fee"] for x in porta()]
@@ -204,7 +205,7 @@ def commissione_che_cambia(c, SRV, finto, db):
     def ordina(**k):
         banco.come(111, admin=True)
         return c.post("/api/bitpost/ordini", json=dict(
-            {"taglio": 5000, "quanti": 1, "xpub": XPUB_A, "indice": prossimo()}, **k))
+            {"quota_totale": 500, "taglio": 5000, "quanti": 1, "xpub": XPUB_A, "indice": prossimo()}, **k))
 
     def conta(tabella="bitpost_ordini"):
         con = sqlite3.connect(db)
@@ -212,29 +213,48 @@ def commissione_che_cambia(c, SRV, finto, db):
         con.close()
         return n
 
+    def nuove(r):
+        """Il no che riapre la conferma: totale nuovo e parte di chi chiede."""
+        d = r.json()
+        return r.status_code, d.get("motivo"), d.get("quota_totale"), d.get("quota")
+    CAMBIATA = "commissione_cambiata"
+
     # AC-1: si legge, e basta
     riparti(400)
     prova("la pagina dice la commissione di oggi", 400, stato()["quota_totale"])
     r = ordina(quota=200, quota_totale=400)
-    prova("...l'ordine la rilegge e nasce con quella, senza avviso: total_fee, mai la private_fee",
-          (200, [400], 2, False),
-          (r.status_code, attese(), letture(), r.json().get("commissione_cambiata")))
+    prova("...l'ordine la rilegge e nasce con quella: total_fee, mai la private_fee",
+          (200, [400], 2), (r.status_code, attese(), letture()))
     riparti(400)
     stato(), stato()
     prova("...due pagine nello stesso minuto: una lettura sola", 1, letture())
-    r = ordina()
+    r = ordina(quota_totale=400)
     prova("...senza quota: meta' a testa di quella di oggi", (200, 200, [400]),
           (r.status_code, porta()[-1]["selected_fee"], attese()))
 
-    # AC-2: cambiata dopo che la pagina l'ha mostrata
+    # AC-2: cambiata dopo che la pagina l'ha mostrata: SENZA LA SECONDA
+    # CONFERMA NON NASCE NIENTE, e con la conferma nasce con quella mostrata
     for vera, quota, parte in ((650, 250, 325), (400, 100, 80), (800, 500, 800), (425, 250, 213)):
         riparti(vera)
+        prima, ind = conta(), prossimo()
         r = ordina(quota=quota, quota_totale=500)
+        prova(f"la pagina diceva 500, oggi e' {vera}: l'ordine NON nasce, e Bitpost non lo sente",
+              (409, prima, [], ind), (r.status_code, conta(), attese(), prossimo()))
+        prova(f"...{quota} su 500 resta la stessa parte: {parte} su {vera}, da confermare",
+              (409, CAMBIATA, vera, parte), nuove(r))
+        prova("...e il no e' un testo, anche per un'app aperta da prima", True,
+              "non è nato niente" in str(r.json().get("detail")))
+        r = ordina(quota=parte, quota_totale=vera)
         o = r.json().get("ordine") or {}
-        prova(f"la pagina diceva 500, oggi e' {vera}: nasce al primo colpo, con l'avviso",
-              (200, [vera], True), (r.status_code, attese(), r.json().get("commissione_cambiata")))
-        prova(f"...{quota} su 500 resta la stessa parte: {parte} su {vera}",
-              (parte, vera - parte), (o.get("buyer_fee"), o.get("bitworker_fee")))
+        prova("...confermate le cifre nuove l'ordine nasce, con quelle",
+              (200, [vera], parte, vera - parte),
+              (r.status_code, attese(), o.get("buyer_fee"), o.get("bitworker_fee")))
+    riparti(500)
+    prima = conta()
+    for nome, visto in (("non lo dice", None), ("lo dice storto", "500"), ("dice un si'/no", True),
+                        ("dice zero", 0)):
+        prova(f"un'app che {nome} non l'ha mostrata: si chiede", (409, CAMBIATA, 500, prima),
+              (*nuove(ordina(quota=250, quota_totale=visto))[:3], conta()))
     R = getattr(SRV, "bitpost_quota_riporta", lambda *x: -1)
     prova("meta' di un totale dispari resta meta', dalle due parti, e i capi restano capi",
           [325, 325, 213, 212, 213, 0, 650],
@@ -243,11 +263,17 @@ def commissione_che_cambia(c, SRV, finto, db):
 
     # cambia fra la lettura e la creazione: `fee_changed`
     riparti(500, poi=650)
+    prima = conta()
     r = ordina(quota=250, quota_totale=500)
-    prova("cambia fra la lettura e l'ordine: una rilettura, una riprova sola, e nasce",
-          (200, [500, 650], 2, 325, True),
-          (r.status_code, attese(), letture(), porta()[-1]["selected_fee"], r.json().get("commissione_cambiata")))
-    prova("...lo stesso `reference` nei due tentativi", 1, len({x["reference"] for x in porta()}))
+    prova("cambia fra la lettura e l'ordine: una rilettura, NESSUNA riprova, e si chiede",
+          ((409, CAMBIATA, 650, 325), [500], 2, prima), (nuove(r), attese(), letture(), conta()))
+    riparti(650, poi=700)
+    r = ordina(quota=325, quota_totale=650)
+    prova("...cambia ancora mentre conferma: si chiede ancora",
+          ((409, CAMBIATA, 700, 350), [650], prima), (nuove(r), attese(), conta()))
+    r = ordina(quota=350, quota_totale=700)
+    prova("...e alla conferma giusta nasce, una volta sola", (200, [650, 700], 350, prima + 1),
+          (r.status_code, attese(), porta()[-1]["selected_fee"], conta()))
 
     # AC-4: Bitpost tace, o la dice storta: non nasce niente
     for nome, vera in (("tace", None), ("dice una cosa storta", "400")):
@@ -277,22 +303,18 @@ def commissione_che_cambia(c, SRV, finto, db):
                           btc(total_fee="400"), btc(total_fee=-1), btc(total_fee=412.5),
                           btc(total_fee=True), btc(total_fee=5001), btc(), btc(total_fee=0))])
 
-    # AC-3: chi ordina lo vede nel suo ordine, finche' non ha pagato
+    # AC-3: anche chi pubblica un annuncio
     riparti(650)
-    r = ordina(quota=250, quota_totale=500)
-    oid = (r.json().get("ordine") or {}).get("id", 0)
-    vede = lambda: c.get(f"/api/bitpost/ordini/{oid}").json()
-    prova("chi ordina ritrova l'avviso riaprendo l'ordine", True, vede().get("commissione_cambiata"))
-    ind = stato(222)["prossimo_indice"]
-    c.post(f"/api/bitpost/ordini/{oid}/prendi", json={"xpub": XPUB_B, "indice": ind})
-    prova("...chi vende no: lui ha visto quella giusta", None, vede().get("commissione_cambiata"))
-    banco.come(111, admin=True)
-    d = vede()
-    prova("...col deposito da pagare, i sats veri accanto all'avviso", (True, 11532),
-          (d.get("commissione_cambiata"), (d.get("pagamento") or {}).get("amount_sats")))
-    if oid:
-        finto.stato(finto.ordini[oid], 1000, "GiftCardPurchasing")
-    prova("...pagato, l'avviso se ne va", None, vede().get("commissione_cambiata"))
+    banco.come(222, admin=True)
+    corpo = {"massimo": 10000, "quota": 250, "quota_totale": 500, "durata_ore": 6,
+             "xpub": XPUB_B, "indice": prossimo(222)}
+    prima = conta("bitpost_offerte")
+    r = c.post("/api/bitpost/offerte", json=corpo)
+    prova("la pagina diceva 500, oggi e' 650: nemmeno l'annuncio nasce, e si chiede",
+          ((409, CAMBIATA, 650, 325), prima), (nuove(r), conta("bitpost_offerte")))
+    r = c.post("/api/bitpost/offerte", json=dict(corpo, quota=325, quota_totale=650))
+    prova("...confermato, nasce con le cifre nuove", (200, prima + 1), (r.status_code, conta("bitpost_offerte")))
+    c.post(f"/api/bitpost/offerte/{r.json().get('id')}/ritira")
 
     # AC-5: LA LEVA NON C'E' PIU'
     import config
@@ -304,7 +326,7 @@ def commissione_che_cambia(c, SRV, finto, db):
     con.commit()
     con.close()
     SRV._leve_pannello_sopra_il_config()
-    r = ordina()
+    r = ordina(quota_totale=400)
     prova("un valore rimasto nel pannello e nel config non conta e non rompe niente",
           (777, 200, [400]), (getattr(config, "BITPOST_QUOTA_TOTALE", None), r.status_code, attese()))
     banco.come(999, admin=True)
@@ -346,7 +368,7 @@ def commissione_che_cambia(c, SRV, finto, db):
     def compra(fid, **k):
         banco.come(111, admin=True)
         return c.post(f"/api/bitpost/offerte/{fid}/compra", json=dict(
-            {"taglio": 5000, "quanti": 1, "xpub": XPUB_A, "indice": prossimo()}, **k))
+            {"quota_totale": 500, "taglio": 5000, "quanti": 1, "xpub": XPUB_A, "indice": prossimo()}, **k))
 
     def stato_annuncio(fid):
         con = sqlite3.connect(db)
@@ -364,18 +386,22 @@ def commissione_che_cambia(c, SRV, finto, db):
     finto.chiamate.clear()
     r = compra(fid, quota_totale=650)
     o = r.json().get("ordine") or {}
-    prova("...e comprando resta il quinto scelto da chi ha pubblicato, senza avviso",
-          (200, [650], 520, 130, False),
-          (r.status_code, attese(), o.get("buyer_fee"), o.get("bitworker_fee"),
-           r.json().get("commissione_cambiata")))
+    prova("...e comprando resta il quinto scelto da chi ha pubblicato",
+          (200, [650], 520, 130),
+          (r.status_code, attese(), o.get("buyer_fee"), o.get("bitworker_fee")))
     riparti(None)
     viste = {f["id"]: (f["quota"], f["quota_su"]) for f in stato()["offerte"]}
     prova("Bitpost tace: l'annuncio resta in elenco con la sua proporzione", (250, 500), viste.get(fid2))
     r = compra(fid2, quota_totale=650)
     prova("...ma non si compra: nessun ordine, e resta aperto", (502, [], ("aperta", 0)),
           (r.status_code, attese(), stato_annuncio(fid2)))
-    for nome, poi, atteso in (("rifiutata anche la riprova", 700, [650, 700]),
-                              ("la rilettura dice la stessa", 0, [650]),
+    riparti(650)
+    prima = conta()
+    r = compra(fid2, quota_totale=500)
+    prova("chi compra aveva visto 500, oggi e' 650: non nasce, si chiede, e l'annuncio resta aperto",
+          ((409, CAMBIATA, 650, 325), [], prima, ("aperta", 0)),
+          (nuove(r), attese(), conta(), stato_annuncio(fid2)))
+    for nome, poi, atteso in (("la rilettura dice la stessa", 0, [650]),
                               ("la rilettura tace", (None,), [650])):
         riparti(650, poi=poi, pretesa=999)
         prima = conta()
@@ -385,8 +411,13 @@ def commissione_che_cambia(c, SRV, finto, db):
               (r.status_code, "l'ordine non è nato" in r.json()["detail"], attese(),
                conta(), stato_annuncio(fid2)))
     riparti(650, poi=700)
+    prima = conta()
     r = compra(fid2, quota_totale=650)
-    prova("...e quando la riprova va, l'annuncio si compra a meta'", (200, "presa", [650, 700], 350),
+    prova("cambia mentre compra: nessuna riprova, si chiede, e l'annuncio torna aperto",
+          ((409, CAMBIATA, 700, 350), [650], prima, ("aperta", 0)),
+          (nuove(r), attese(), conta(), stato_annuncio(fid2)))
+    r = compra(fid2, quota_totale=700)
+    prova("...e alla seconda conferma si compra a meta', con quella mostrata", (200, "presa", [650, 700], 350),
           (r.status_code, stato_annuncio(fid2)[0], attese(), porta()[-1]["selected_fee"]))
 
     # un errore diverso ferma tutto: a rete muta l'ordine puo' essere nato
@@ -394,21 +425,20 @@ def commissione_che_cambia(c, SRV, finto, db):
     for nome, guaio, atteso in (
             ("Bitpost muto", HTTPException(502, "Bitpost non risponde, riprova fra poco"), 502),
             ("un altro 409", rifiuto(409, "Duplicated reference", "duplicated"), 409)):
-        for dopo in (0, 1):
-            riparti(500, poi=650)
-            vero = SRV._bitpost_chiama
+        riparti(500, poi=650)
+        vero = SRV._bitpost_chiama
 
-            async def guasto(metodo, percorso, corpo=None, dati=None, fuori_base=False):
-                if percorso == "/shoppycode/orders" and len(porta()) == dopo:
-                    finto.chiamate.append((metodo, percorso, corpo, dati))
-                    raise guaio
-                return await vero(metodo, percorso, corpo, dati, fuori_base)
-            SRV._bitpost_chiama = guasto
-            prima = conta()
-            r = ordina()
-            prova(f"{nome} al tentativo {dopo + 1}: ci si ferma li'",
-                  (atteso, dopo + 1, prima), (r.status_code, len(porta()), conta()))
-            SRV._bitpost_chiama = vero
+        async def guasto(metodo, percorso, corpo=None, dati=None, fuori_base=False):
+            if percorso == "/shoppycode/orders":
+                finto.chiamate.append((metodo, percorso, corpo, dati))
+                raise guaio
+            return await vero(metodo, percorso, corpo, dati, fuori_base)
+        SRV._bitpost_chiama = guasto
+        prima = conta()
+        r = ordina(quota_totale=500)
+        prova(f"{nome} alla creazione: ci si ferma li', senza riprovare",
+              (atteso, 1, prima), (r.status_code, len(porta()), conta()))
+        SRV._bitpost_chiama = vero
 
     # AC-4: due dita insieme, lo stesso tocco due volte
     import httpx
@@ -421,7 +451,7 @@ def commissione_che_cambia(c, SRV, finto, db):
     fid = annuncio(250, 500)
     banco.come(111, admin=True)
     ind = prossimo()
-    corpo = {"taglio": 5000, "quanti": 1, "xpub": XPUB_A, "indice": ind}
+    corpo = {"quota_totale": 500, "taglio": 5000, "quanti": 1, "xpub": XPUB_A, "indice": ind}
     # anche con una lettura lenta: la seconda puo' arrivare a ordine gia' nato
     veloce = SRV._bitpost_chiama
     giro = [0]
@@ -435,7 +465,7 @@ def commissione_che_cambia(c, SRV, finto, db):
         SRV._bitpost_chiama = chiama
         for u, dove in (("/api/bitpost/ordini", "sulla richiesta"),
                         (f"/api/bitpost/offerte/{fid}/compra", "sull'annuncio")):
-            riparti(500, poi=650)
+            riparti(500)
             finto.attesa, prima = 0.02, conta()
             rr = asyncio.run(insieme((u, corpo), (u, corpo)))
             prova(f"doppio tocco {dove}{nome}: un ordine solo, anche su Bitpost",
@@ -493,21 +523,21 @@ def main():
           (True, d["max_euro"], d["prossimo_indice"], d["miei"]))
 
     print("\n[chi compra chiede le carte]")
-    r = c.post("/api/bitpost/ordini", json={"taglio": 50000, "quanti": 1,
+    r = c.post("/api/bitpost/ordini", json={"quota_totale": 500, "taglio": 50000, "quanti": 1,
                                             "xpub": XPUB_A, "indice": 0})
     prova("500 € oltre il nostro tetto di 250: no", (400, True),
           (r.status_code, "250" in r.json()["detail"]))
-    r = c.post("/api/bitpost/ordini", json={"taglio": 500, "quanti": 1,
+    r = c.post("/api/bitpost/ordini", json={"quota_totale": 500, "taglio": 500, "quanti": 1,
                                             "xpub": XPUB_A, "indice": 0})
     prova("5 € sotto il minimo di Bitcoin: no", 400, r.status_code)
-    r = c.post("/api/bitpost/ordini", json={"taglio": 5000, "quanti": 2,
+    r = c.post("/api/bitpost/ordini", json={"quota_totale": 500, "taglio": 5000, "quanti": 2,
                                             "xpub": "tpubNONVA", "indice": 0})
     prova("una tpub non e' mainnet: no", 400, r.status_code)
-    r = c.post("/api/bitpost/ordini", json={"taglio": 5000, "quanti": 2,
+    r = c.post("/api/bitpost/ordini", json={"quota_totale": 500, "taglio": 5000, "quanti": 2,
                                             "xpub": "xprv9s21ZrQH143K", "indice": 0})
     prova("una privata non entra", (400, True),
           (r.status_code, "PRIVATA" in r.json()["detail"]))
-    r = c.post("/api/bitpost/ordini", json={"taglio": 5000, "quanti": 2,
+    r = c.post("/api/bitpost/ordini", json={"quota_totale": 500, "taglio": 5000, "quanti": 2,
                                             "xpub": XPUB_A, "indice": 0})
     prova("due carte da 50 €: l'ordine nasce", 200, r.status_code)
     oid = r.json()["ordine"]["id"]
@@ -519,7 +549,7 @@ def main():
            inviato.get("network")))
     prova("la risposta non ripete la xpub", False,
           "buyer_xpub" in r.json()["ordine"])
-    r = c.post("/api/bitpost/ordini", json={"taglio": 5000, "quanti": 2,
+    r = c.post("/api/bitpost/ordini", json={"quota_totale": 500, "taglio": 5000, "quanti": 2,
                                             "xpub": XPUB_A, "indice": 0})
     prova("lo stesso numero di conto due volte: no", 409, r.status_code)
     prova("...e il prossimo e' l'1", 1,
@@ -777,7 +807,7 @@ def main():
     ind = c.get("/api/bitpost/stato").json()
     prova("lo stato dice la commissione intera e le durate",
           (500, [1, 6, 24, 72]), (ind["quota_totale"], ind["durate_ore"]))
-    base = {"taglio": 5000, "quanti": 1, "xpub": XPUB_A, "indice": ind["prossimo_indice"]}
+    base = {"quota_totale": 500, "taglio": 5000, "quanti": 1, "xpub": XPUB_A, "indice": ind["prossimo_indice"]}
     prova("una quota oltre il totale: no", 400,
           c.post("/api/bitpost/ordini", json=dict(base, quota=600)).status_code)
     prova("...una durata fuori elenco: no", 400,
@@ -814,7 +844,7 @@ def main():
     finto.tagli = [100, 500, 1000, 2500, 5000, 50000]
     SRV._BITPOST_CATALOGO.update(t=0, d=None)
     banco.come(111, admin=True)
-    dieci = {"taglio": 1000, "quanti": 1, "xpub": XPUB_A,
+    dieci = {"quota_totale": 500, "taglio": 1000, "quanti": 1, "xpub": XPUB_A,
              "indice": c.get("/api/bitpost/stato").json()["prossimo_indice"]}
     r = c.post("/api/bitpost/ordini", json=dieci)
     prova("sotto il minimo on-chain di Bitpost l'ordine non nasce, e lo dice", (400, True),
@@ -838,7 +868,7 @@ def main():
     banco.come(222, admin=True)
     s2 = c.get("/api/bitpost/stato").json()
     iv = s2["prossimo_indice"]
-    av = {"massimo": 10000, "quota": 100, "durata_ore": 6, "xpub": XPUB_B, "indice": iv}
+    av = {"massimo": 10000, "quota": 100, "quota_totale": 500, "durata_ore": 6, "xpub": XPUB_B, "indice": iv}
     prova("una quota fuori misura: no", 400,
           c.post("/api/bitpost/offerte", json=dict(av, quota=900)).status_code)
     prova("...oltre il nostro tetto di 250 €: no", 400,
@@ -859,10 +889,10 @@ def main():
     ib = s1["prossimo_indice"]
     prova("oltre il massimo dell'annuncio: no", 400,
           c.post(f"/api/bitpost/offerte/{fid}/compra",
-                 json={"taglio": 5000, "quanti": 3, "xpub": XPUB_A, "indice": ib}).status_code)
+                 json={"quota_totale": 500, "taglio": 5000, "quanti": 3, "xpub": XPUB_A, "indice": ib}).status_code)
     banco.DETTO.clear()
     r = c.post(f"/api/bitpost/offerte/{fid}/compra",
-               json={"taglio": 5000, "quanti": 1, "xpub": XPUB_A, "indice": ib})
+               json={"quota_totale": 500, "taglio": 5000, "quanti": 1, "xpub": XPUB_A, "indice": ib})
     nuovo_id = r.json()["ordine"]["id"]
     corpo_f = [x[2] for x in finto.chiamate if x[1] == "/shoppycode/orders"][-1]
     sel = [x[2] for x in finto.chiamate if x[1] == f"/orders/{nuovo_id}/select"]
@@ -880,7 +910,7 @@ def main():
     prova("...e chi vende lo sa", [222], [x[0] for x in banco.DETTO])
     prova("un secondo dito sullo stesso annuncio: non c'e' piu'", 409,
           c.post(f"/api/bitpost/offerte/{fid}/compra",
-                 json={"taglio": 5000, "quanti": 1, "xpub": XPUB_A, "indice": ib + 1}).status_code)
+                 json={"quota_totale": 500, "taglio": 5000, "quanti": 1, "xpub": XPUB_A, "indice": ib + 1}).status_code)
     banco.come(222, admin=True)
     r = c.post("/api/bitpost/offerte", json=dict(av, indice=c.get("/api/bitpost/stato").json()["prossimo_indice"]))
     f2 = r.json()["id"]
@@ -894,7 +924,7 @@ def main():
     print("\n[il «da» dell'annuncio (#135)]")
     banco.come(222, admin=True)
     iv = c.get("/api/bitpost/stato").json()["prossimo_indice"]
-    av = {"massimo": 10000, "quota": 100, "durata_ore": 6, "xpub": XPUB_B, "indice": iv}
+    av = {"massimo": 10000, "quota": 100, "quota_totale": 500, "durata_ore": 6, "xpub": XPUB_B, "indice": iv}
     nuovo = lambda m: c.post("/api/bitpost/offerte", json=dict(av, minimo=m))
     for che, m, parola in (("sotto il minimo di Bitcoin", 4199, "almeno"),
                            ("sopra il massimo", 10100, "superare"),
@@ -921,7 +951,7 @@ def main():
           next(((f.get("minimo"), f["massimo"]) for f in st["offerte"] if f["id"] == fm), None))
     ib = st["prossimo_indice"]
     compra = lambda f, t, q, i: c.post(f"/api/bitpost/offerte/{f}/compra",
-                                       json={"taglio": t, "quanti": q, "xpub": XPUB_A, "indice": i})
+                                       json={"quota_totale": 500, "taglio": t, "quanti": q, "xpub": XPUB_A, "indice": i})
     r = compra(fm, 5000, 1, ib)
     prova("...comprare sotto il «da»: no, e lo dice", (400, "Chi vende parte da 60,00 €"),
           (r.status_code, r.json().get("detail")))
@@ -1069,7 +1099,7 @@ def main():
            c.get("/api/bitpost/carta/..%2Fconfig.py").status_code,
            c.get("/api/bitpost/carta/999").status_code))
     ind = st["prossimo_indice"]
-    base = {"taglio": 5000, "quanti": 1, "xpub": XPUB_A, "indice": ind}
+    base = {"quota_totale": 500, "taglio": 5000, "quanti": 1, "xpub": XPUB_A, "indice": ind}
     prova("un marchio non ancora ordinabile: no", (400, True),
           (lambda r: (r.status_code, "ancora" in r.json()["detail"]))(
               c.post("/api/bitpost/ordini", json=dict(base, carta="77"))))
@@ -1096,11 +1126,11 @@ def main():
           (list(gb), gb.get("gb-tgc", {}).get("immagine"), len(gb.get("gb-tgc", {}).get("tagli") or []) > 0))
     ind = st["prossimo_indice"]
     t0 = next((t for t in gb["gb-tgc"]["tagli"] if t >= 5000), gb["gb-tgc"]["tagli"][-1])
-    r = c.post("/api/bitpost/ordini", json={"taglio": t0, "quanti": 1, "xpub": XPUB_A,
+    r = c.post("/api/bitpost/ordini", json={"quota_totale": 500, "taglio": t0, "quanti": 1, "xpub": XPUB_A,
                                             "indice": ind, "carta": "gb-tgc"})
     prova("THE GIFT CARD: l'ordine nasce", (200, ""), (r.status_code, "" if r.status_code == 200 else r.text))
     prova("...un marchio spento: no", 400,
-          c.post("/api/bitpost/ordini", json={"taglio": 1500, "quanti": 4, "xpub": XPUB_A,
+          c.post("/api/bitpost/ordini", json={"quota_totale": 500, "taglio": 1500, "quanti": 4, "xpub": XPUB_A,
                                               "indice": ind + 1, "carta": "gb-apple"}).status_code)
 
     print("\n[la GiftBox: le carte dei marchi, a leva accesa (13 dic 2026)]")
@@ -1115,7 +1145,7 @@ def main():
            c.get("/assets/giftbox/img/..%2Fcatalogo.json").status_code,
            c.get("/assets/giftbox/img/nonce.webp").status_code))
     ind = st["prossimo_indice"]
-    r = c.post("/api/bitpost/ordini", json={"taglio": 1500, "quanti": 4, "xpub": XPUB_A,
+    r = c.post("/api/bitpost/ordini", json={"quota_totale": 500, "taglio": 1500, "quanti": 4, "xpub": XPUB_A,
                                             "indice": ind, "carta": "gb-apple"})
     prova("Apple da 15 € x 4: l'ordine nasce", (200, ""), (r.status_code, "" if r.status_code == 200 else r.text))
     inviato = [x for x in finto.chiamate if x[1] == "/shoppycode/orders"][-1][2]
@@ -1125,10 +1155,10 @@ def main():
     prova("...la lista dice la carta, il valore e le quante del marchio",
           ("Apple", 1500, 4), (o["carta"]["titolo"].split()[0], o["carta"]["valore"], o["carta"]["quante"]))
     prova("un valore che la carta non ha: no", 400,
-          c.post("/api/bitpost/ordini", json={"taglio": 2000, "quanti": 1, "xpub": XPUB_A,
+          c.post("/api/bitpost/ordini", json={"quota_totale": 500, "taglio": 2000, "quanti": 1, "xpub": XPUB_A,
                                               "indice": ind + 1, "carta": "gb-apple"}).status_code)
     prova("...un id storto: no", 400,
-          c.post("/api/bitpost/ordini", json={"taglio": 2500, "quanti": 1, "xpub": XPUB_A,
+          c.post("/api/bitpost/ordini", json={"quota_totale": 500, "taglio": 2500, "quanti": 1, "xpub": XPUB_A,
                                               "indice": ind + 1, "carta": "gb-nonce"}).status_code)
     SRV.GIFTBOX_MARCHI = False
 
