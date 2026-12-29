@@ -2025,3 +2025,18 @@ controllo. La fanno ANDREA e ALAN, ognuno sul suo PC, dopo la promozione:
 1. Scaricare il file `firma-riserva.html` nuovo dal repository (ramo `main`).
 2. Cancellare la copia vecchia sul PC e tenere solo la nuova.
 3. Alla prossima firma si usa quella. Le 12 parole non cambiano.
+
+## 57. Digitale senza vendite: controllare che non resti un 1 salvato (29 dic 2026, #133)
+
+**Perché.** La richiesta di vendite concluse per vendere digitale ora è
+spenta di serie. Un valore scritto nel config del VPS o salvato dal
+pannello vince sul predefinito: in quel caso il blocco resta.
+Va fatto DOPO la promozione su main e il deploy.
+
+**Sola lettura:** pannello «⚙️ Le leve» → «💾 Consegna digitale» →
+«Vendite minime per vendere digitale». Deve dire 0. Oppure:
+```
+grep -n "^DIGITALE_MIN_VENDITE" /srv/barattolo/config.py
+```
+**Se non dice 0:** dal pannello si mette 0 (vale subito). Se la riga è nel
+config, si può anche toglierla e riavviare.

@@ -1289,7 +1289,7 @@ def main():
     prova("senza vendite ne' sblocco il «virtuale» del negozio non nasce",
           None, uno(wid, 20))
     prova("...e il report dice perche'", True,
-          any(x["perche"] == "consegna digitale: servono vendite concluse"
+          any(x["perche"] == "consegna digitale: non disponibile per il tuo account"
               for x in esito["saltati"]))
     prova("...mentre il PDF gia' digitale resta in vetrina",
           ("digitale", "attivo"),

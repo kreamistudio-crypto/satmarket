@@ -1679,7 +1679,7 @@ except ImportError:
 try:
     from config import DIGITALE_MIN_VENDITE
 except ImportError:
-    DIGITALE_MIN_VENDITE = 1       # vendite concluse minime; 0 = spenta
+    DIGITALE_MIN_VENDITE = 0       # vendite concluse minime; 0 = spenta
 
 # IL DISARMO DELL'AUTO-SBLOCCO (ago 2026, decisione di Andrea): in
 # questa fase i sats non si muovono MAI senza un gesto umano. La regola
@@ -6335,9 +6335,8 @@ async def comando_digitale(mittente: dict, testo: str):
         await notifica_admin(f"🔒 Digitale: {nome} richiuso (da tg {chat})",
                              argomento="riepiloghi")
         return await bot_api("sendMessage", {"chat_id": chat,
-            "text": f"✅ {nome} non è più sbloccato: per pubblicare nuovi "
-                    "annunci digitali serve di nuovo una vendita conclusa. "
-                    "Quelli già pubblicati restano.",
+            "text": f"✅ {nome} non è più sbloccato. Gli annunci digitali "
+                    "già pubblicati restano.",
             "parse_mode": "HTML", "reply_markup": tastiera_bot()})
     await notifica_admin(f"🔓 Digitale: {nome} sbloccato (da tg {chat})",
                          argomento="riepiloghi")
@@ -34016,16 +34015,15 @@ def venditore_puo_digitale(tg_id: int) -> bool:
 
 def guardia_venditore_digitale(tg_id: int, consegna: str,
                                anche_digitale: int = 0):
-    """La leva anti-frode lato venditore (ACCESA di serie dal 10 dic
-    2026, a 1): per pubblicare beni in consegna digitale servono
-    vendite concluse. Il venditore appena nato che vende «codici» e'
-    il profilo tipico della truffa a consegna immediata; con la leva
-    a 0 non blocca nessuno. Vale per il digitale in QUALUNQUE forma:
+    """La leva anti-frode lato venditore (SPENTA di serie dal 29 dic
+    2026, #133; era accesa a 1 dal 10 dic): se e' sopra zero, per
+    pubblicare beni in consegna digitale servono vendite concluse. Con
+    la leva a 0 non blocca nessuno. Vale per il digitale in QUALUNQUE forma:
     esclusivo o combo. In modifica la chiama solo chi DIVENTA digitale
     (vedi modifica_annuncio): chi lo vendeva gia' non resta chiuso
     fuori dal suo annuncio il giorno che la leva si accende.
-    LO SBLOCCO A MANO (11 dic 2026, cantiere digitale-sblocco; la
-    richiesta dei rivenditori di Bitcoin Labs): chi un moderatore ha
+    LO SBLOCCO A MANO (11 dic 2026, cantiere digitale-sblocco; serve
+    solo a leva accesa; la richiesta dei rivenditori di Bitcoin Labs): chi un moderatore ha
     aperto con `/digitale` passa anche senza vendite. Toglie SOLO
     questa regola: il tetto del primo acquisto di chi compra, i codici
     uno alla volta e le ore della disputa restano uguali per lui."""
@@ -34033,9 +34031,8 @@ def guardia_venditore_digitale(tg_id: int, consegna: str,
         return
     if not venditore_puo_digitale(tg_id):
         raise HTTPException(400,
-            f"Per vendere con consegna digitale servono almeno "
-            f"{DIGITALE_MIN_VENDITE} vendite concluse su Barattolo: "
-            f"inizia con una spedizione o un ritiro in zona")
+            "La consegna digitale non è disponibile per il tuo account: "
+            "inizia con una spedizione o un ritiro in zona")
 
 
 SERVIZIO_DOVE = ("online", "presenza")
@@ -53874,7 +53871,7 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
     diventa_prestito = bool(prestito_mod) and not e_prestito(a)
     torna_vendita = e_prestito(a) and not prestito_mod
     # LA GUARDIA DEL DIGITALE GUARDA CHI LO DIVENTA (10 dic 2026,
-    # cantiere codici-tetti, con DIGITALE_MIN_VENDITE accesa di serie):
+    # cantiere codici-tetti; conta a DIGITALE_MIN_VENDITE accesa):
     # un annuncio che era gia' digitale prima della leva si ritocca
     # come sempre — il prezzo, una foto — invece di diventare
     # intoccabile. A chi lo diventa adesso, la guardia di pubblica().
@@ -145939,8 +145936,8 @@ async def import_prepara(req: Request, x_tg_init_data: str = Header(""),
                 guardia_venditore_digitale(user["id"], consegna, anche_dig)
             except HTTPException:
                 scarti.append({"riga": numero,
-                               "motivo": "consegna digitale: servono "
-                                         "vendite concluse"})
+                               "motivo": "consegna digitale: non disponibile "
+                                         "per il tuo account"})
                 continue
 
         # Moderazione strato 1, su TUTTE le righe, prima della conferma

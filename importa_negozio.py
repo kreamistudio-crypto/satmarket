@@ -2269,7 +2269,8 @@ def _scrivi_famiglia(con, annuncio_id: int, connettore_id: int, r: dict):
                                 _valore_scelte(r), annuncio_id))
 
 
-# LA REGOLA DELLA PRIMA VENDITA (11 dic 2026, audit giro 10). Il
+# LA REGOLA DELLA PRIMA VENDITA (11 dic 2026, audit giro 10; spenta di
+# serie dal 29 dic 2026, #133: conta a DIGITALE_MIN_VENDITE accesa). Il
 # negozio dichiara «virtuale» o «scaricabile», ma a vendere digitale su
 # Barattolo serve quel che serve in pubblica: vendite concluse, o lo
 # sblocco a mano di `/digitale`. Il giudice e' del server
@@ -2277,7 +2278,7 @@ def _scrivi_famiglia(con, annuncio_id: int, connettore_id: int, r: dict):
 # collegamento; SENZA LA CHIAVE il digitale non passa (chiuso di
 # serie: una strada nuova che si dimentica di chiedere non apre).
 # Il motivo e' lo stesso dell'import CSV, parola per parola.
-MSG_DIGITALE_CHIUSO = "consegna digitale: servono vendite concluse"
+MSG_DIGITALE_CHIUSO = "consegna digitale: non disponibile per il tuo account"
 
 
 def digitale_ammesso(connettore: dict) -> bool:

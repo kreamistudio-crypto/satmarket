@@ -14046,7 +14046,7 @@
   "Valuta non riconosciuta": "Currency not recognised",
   "Se non spedisci nel tuo paese, scrivi il costo per almeno una zona estera: così com'è l'annuncio non si potrebbe spedire da nessuna parte.": "If you do not ship within your country, write the cost for at least one foreign zone: as it is, the listing could not be shipped anywhere.",
   "Scrivi prima il costo di spedizione standard: è quello che finisce sugli articoli": "First write the standard shipping cost: that is the one that ends up on the items",
-  "Per vendere con consegna digitale servono almeno {} vendite concluse su Barattolo: inizia con una spedizione o un ritiro in zona": "To sell with digital delivery you need at least {} completed sales on Barattolo: start with a shipment or a local pickup",
+  "La consegna digitale non è disponibile per il tuo account: inizia con una spedizione o un ritiro in zona": "Digital delivery isn't available for your account: start with a shipment or a local pickup",
   "senza una npub provata": "without a proven npub",
   "con la npub": "with the npub",
   "NESSUN CANALE (canale «{}», {})": "NO CHANNEL (channel “{}”, {})",
