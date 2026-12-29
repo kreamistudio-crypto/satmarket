@@ -2008,7 +2008,13 @@ def main():
                     return self._rispondi(500, {"code": 2, "message": "invoice already settled"})
                 if f["state"] != "ACCEPTED":
                     return self._rispondi(500, {"code": 2, "message": "invoice still open"})
-                f["state"] = "SETTLED"
+                # (29 dic 2026, #142) la risposta che si perde: il telefono
+                # cade a saldo fatto («fatto») o prima («niente»)
+                if LND.get("cade") != "niente":
+                    f["state"] = "SETTLED"
+                if LND.get("cade"):
+                    self.close_connection = True
+                    return
                 return self._rispondi(200, {})
             return self._rispondi(404, {"code": 5, "message": "Not Found"})
 
@@ -2309,11 +2315,21 @@ def main():
            brucia(888, c5).status_code, len(saldate())))
     LND["muto"] = True
     r = brucia(777, c5)
-    prova("LND muto: 503 con la frase, e la cauzione resta TENUTA (si puo' riprovare)",
-          (503, True, "tenuta", 0),
+    # (29 dic 2026, #142) non si sa se ha saldato: la riga aspetta «saldando»
+    prova("LND muto: 503 con la frase, e la cauzione resta «saldando», al telefono TENUTA",
+          (503, True, "saldando", "tenuta"),
           (r.status_code, "ancora bloccata" in r.text, riga_cauz(c5)["stato"],
-           riga_cauz(c5)["persa_da"]))
+           uno(999, c5)["cauzione"]["stato"]))
+    dopo_due = int(time.time()) + SRV.P2P_ONCHAIN_CAUZIONE_SALDANDO_S + 5
+    asyncio.run(SRV.p2p_onchain_cauzioni_passata(dopo_due))
+    prova("...finche' LND tace il giro non decide", "saldando", riga_cauz(c5)["stato"])
     LND["muto"] = False
+    banco.AVVISI.clear()
+    asyncio.run(SRV.p2p_onchain_cauzioni_passata(dopo_due))
+    prova("...LND risponde ACCEPTED: di nuovo tenuta, e i moderatori sanno di ripetere",
+          ("tenuta", 0, True),
+          (riga_cauz(c5)["stato"], riga_cauz(c5)["persa_da"],
+           any("NON è stata bruciata" in str(a) for a in banco.AVVISI)))
     n_b = len(BOTTONI)       # (mai svuotarla: la sezione 12 la legge intera)
     banco.AVVISI.clear()
     r = brucia(777, c5)
@@ -2394,6 +2410,81 @@ def main():
     prova("appesa e LND dice SETTLED: e' PERSA, con la meta' scritta",
           ("persa", 1500, 888),
           (riga_cauz(c6)["stato"], riga_cauz(c6)["meta_sats"], riga_cauz(c6)["meta_a"]))
+    # -- LA RISPOSTA DEL SALDO SI PERDE (29 dic 2026, #142): LND ha saldato,
+    #    la connessione cade. Prima la riga tornava «tenuta», e a scambio
+    #    chiuso restava li' per sempre
+    print("\n[la cauzione, quando la risposta del saldo si perde]")
+    c7 = presa_con_cauzione()
+    in_disputa(c7)
+    LND["cade"] = "fatto"
+    n_b = len(BOTTONI)
+    r = brucia(777, c7)
+    LND["cade"] = ""
+    prova("risposta persa ma LND ha saldato: glielo si chiede, ed e' bruciata subito",
+          (200, 1500, "persa", 777, True),
+          (r.status_code, r.json().get("meta"), riga_cauz(c7)["stato"], riga_cauz(c7)["persa_da"],
+           any(chi == 999 and "Cauzione persa" in t for chi, t, _ in BOTTONI[n_b:])))
+    # ...e se anche la domanda cade, decide il giro, con avvisi e meta'
+    c8 = presa_con_cauzione()
+    in_disputa(c8)
+    legge = SRV._p2p_onchain_cauzione_lnd
+    async def non_dice(_h):
+        return ""
+    SRV._p2p_onchain_cauzione_lnd = non_dice
+    LND["cade"] = "fatto"
+    r = brucia(777, c8)
+    LND["cade"] = ""
+    SRV._p2p_onchain_cauzione_lnd = legge
+    prova("...LND muto anche dopo: 503 e «saldando», mai «tenuta» alla cieca",
+          (503, "saldando", 777), (r.status_code, riga_cauz(c8)["stato"], riga_cauz(c8)["persa_da"]))
+    metti_stato = SRV.db()
+    metti_stato.execute("UPDATE p2p_onchain_ordini SET stato='rimborsato' WHERE id=?", (c8,))
+    metti_stato.commit()
+    metti_stato.close()
+    n_b = len(BOTTONI)
+    banco.AVVISI.clear()
+    dopo_due = int(time.time()) + SRV.P2P_ONCHAIN_CAUZIONE_SALDANDO_S + 5
+    asyncio.run(SRV.p2p_onchain_cauzioni_passata(dopo_due))
+    asyncio.run(SRV.p2p_onchain_cauzioni_passata(dopo_due + 60))
+    prova("...il giro la chiude «persa», anche a scambio chiuso, e fa quel che il gesto non ha "
+          "fatto: chi l'ha persa, la meta' all'altra persona e i moderatori, una volta sola",
+          ("persa", 1500, 888, 1, 1, 1),
+          (riga_cauz(c8)["stato"], riga_cauz(c8)["meta_sats"], riga_cauz(c8)["meta_a"],
+           sum(chi == 999 and "Cauzione persa" in t for chi, t, _ in BOTTONI[n_b:]),
+           sum(chi == 888 and "Metà della cauzione" in t for chi, t, _ in BOTTONI[n_b:]),
+           sum("Cauzione bruciata" in str(a) for a in banco.AVVISI)))
+    # ...la connessione cade PRIMA del saldo: niente e' stato preso, torna
+    c9 = presa_con_cauzione()
+    in_disputa(c9)
+    LND["cade"] = "niente"
+    r = brucia(777, c9)
+    LND["cade"] = ""
+    prova("connessione caduta e LND dice ACCEPTED: potrebbe saldare fra un attimo, si aspetta",
+          (503, "saldando"), (r.status_code, riga_cauz(c9)["stato"]))
+    asyncio.run(SRV.p2p_onchain_cauzioni_passata(dopo_due))
+    prova("...dopo due minuti e' ancora ferma: di nuovo tenuta", "tenuta", riga_cauz(c9)["stato"])
+    # ...e una riga di ieri: tenuta per noi, saldata per LND, da restituire
+    LND["fatture"][riga_cauz(c9)["hash"]]["state"] = "SETTLED"
+    con = SRV.db()
+    con.execute("UPDATE p2p_onchain_ordini SET stato='rimborsato' WHERE id=?", (c9,))
+    con.commit()
+    n_rim = con.execute("SELECT COUNT(*) FROM rimborsi_asta").fetchone()[0]
+    con.close()
+    banco.AVVISI.clear()
+    banco.DETTO.clear()
+    n_cancel = len([v for v in LND["visti"] if v[1] == "/v2/invoices/cancel"])
+    asyncio.run(SRV.p2p_onchain_cauzioni_passata())
+    asyncio.run(SRV.p2p_onchain_cauzioni_passata())
+    con = SRV.db()
+    n_rim2 = con.execute("SELECT COUNT(*) FROM rimborsi_asta").fetchone()[0]
+    con.close()
+    prova("tenuta per noi ma gia' saldata per LND, e da restituire: non si dice tornata, non "
+          "si rimborsa da soli, e i moderatori lo sanno UNA volta (un cancel solo)",
+          ("tenuta", False, 1, 1, 0),
+          (riga_cauz(c9)["stato"], detto_a(999, "La cauzione è tornata"),
+           sum("Cauzione da decidere" in str(a) for a in banco.AVVISI),
+           len([v for v in LND["visti"] if v[1] == "/v2/invoices/cancel"]) - n_cancel,
+           n_rim2 - n_rim))
     # -- un ordine con piu' metodi, a leva accesa
     m5, m6 = misto(), misto()
     n_hodl = len(hodl_visti())
@@ -2528,6 +2619,26 @@ def main():
           "seconda firma) si perde: saldata, meta' a chi vende",
           ("SETTLED", "persa", 1500), (LND["fatture"][r5["hash"]]["state"], r5["stato"],
                                        r5["meta_sats"]))
+    # (29 dic 2026, #142) persa da sola con la risposta del saldo caduta e
+    # LND muto subito dopo: la finisce il giro, col suo perche'
+    k6 = presa_chiesta()
+    metti(k6, stato="rimborsato", mancato_perche="onchain-rinuncia", chiuso_il=ora,
+          depositato_il=ora)
+    legge = SRV._p2p_onchain_cauzione_lnd
+    SRV._p2p_onchain_cauzione_lnd = non_dice
+    LND["cade"] = "fatto"
+    n_b = len(BOTTONI)
+    asyncio.run(SRV.p2p_onchain_cauzioni_passata(ora + 36))
+    LND["cade"] = ""
+    SRV._p2p_onchain_cauzione_lnd = legge
+    a_meta = (riga_cauz(k6)["stato"], len(BOTTONI) - n_b)
+    asyncio.run(SRV.p2p_onchain_cauzioni_passata(ora + 36 + SRV.P2P_ONCHAIN_CAUZIONE_SALDANDO_S + 1))
+    prova("persa da sola con la risposta persa: «saldando» e zitti, poi il giro la chiude "
+          "col perche' giusto e la meta' a chi vende",
+          (("saldando", 0), "persa", 0, 1500, True, True),
+          (a_meta, riga_cauz(k6)["stato"], riga_cauz(k6)["persa_da"], riga_cauz(k6)["meta_sats"],
+           any(chi == 999 and "Cauzione persa" in t and "rinunciato" in t for chi, t, _ in BOTTONI[n_b:]),
+           any(chi == 888 and "Metà della cauzione" in t for chi, t, _ in BOTTONI[n_b:])))
     # -- LA META' MANDATA DA SOLA (19 nov 2026, Andrea: «Sì, in automatico con
     #    un tetto»): una riga nel registro «da riscuotere», la strada d'uscita
     #    di sempre; qui la si guarda da fuori (la strada ha i suoi collaudi)
@@ -2632,8 +2743,9 @@ def main():
     prova("al nodo passano solo hodl, cancel, la lettura di una fattura e le DUE saldature "
           "chieste dal moderatore (una a LND muto), le TRE della cauzione chiesta persa da "
           "sola (20 nov 2026: anche a scambio chiuso dalla ronda per il tempo) e le TRE "
-          "della meta' mandata da sola: nient'altro salda una cauzione",
-          (set(), 8),
+          "della meta' mandata da sola, piu' le QUATTRO con la risposta persa (29 dic 2026): "
+          "nient'altro salda una cauzione",
+          (set(), 12),
           ({v[1] for v in LND["visti"] if not v[1].startswith("/v1/invoice/")}
            - {"/v2/invoices/hodl", "/v2/invoices/cancel", "/v2/invoices/settle"},
            len(saldate())))

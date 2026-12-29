@@ -243244,6 +243244,7 @@ def prove_onchain_cauzione():
     # solo se annulla lo scambio o se lascia passare troppo tempo»), che
     # passa SOLO dal giro delle cauzioni e SOLO col suo giudice
     da_sola = pezzo("_p2p_onchain_cauzione_persa_da_sola")
+    dopo = pezzo("_p2p_onchain_cauzione_dopo_salda")
     passata0 = pezzo("p2p_onchain_cauzioni_passata")
     # (3 dic 2026, il minimo di biglietti) ...e una TERZA: il biglietto di
     # un'estrazione col minimo e' una hold delle stesse strade (decisione
@@ -243276,8 +243277,15 @@ def prove_onchain_cauzione():
            '            raise HTTPException(403, "Un moderatore non decide il proprio scambio")' in brucia,
            brucia.index("SET stato='saldando', saldando_il=?, persa_da=?")
            < brucia.index("await _p2p_onchain_cauzione_salda(preimage)"),
-           'await _p2p_onchain_cauzione_chiudi_saldando(cid, "ACCEPTED", adesso)\n        raise HTTPException(503'
-           in brucia))
+           # (29 dic 2026, #142) ...ma il «no» si verifica: tenuta solo se
+           # LND ha rifiutato E dice ancora ACCEPTED, se no resta «saldando»
+           'rifiutata = lnd == "ACCEPTED" and perche.startswith("LND ha risposto")' in dopo
+           and dopo.index("lnd = await _p2p_onchain_cauzione_lnd(h)")
+           < dopo.index('return "saldando"')
+           < dopo.index("await _p2p_onchain_cauzione_chiudi_saldando(cid, lnd, adesso)")
+           and "await _p2p_onchain_cauzione_dopo_salda(" in brucia
+           and "await _p2p_onchain_cauzione_dopo_salda(" in da_sola
+           and src.count("await _p2p_onchain_cauzione_chiudi_saldando(") == 2))
     prova("...e NON PAGA NESSUNO: la meta' la manda a mano un moderatore, nessuna uscita dalla "
           "cassaforte ne' dal binario dei rimborsi; «Metà mandata» e' un timbro",
           (False, False, False, False, False),

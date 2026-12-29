@@ -156925,6 +156925,87 @@ def _hold_cambia(pid: int, da: tuple, a: str, iscrivi: bool = False) -> bool:
         con.close()
 
 
+async def _biglietto_saldato(pid: int, certa: bool = False) -> bool:
+    """La hold di un biglietto risulta SALDATA: la riga passa a 'pagata',
+    una volta sola, e i sats prendono la loro strada (29 dic 2026, #142).
+    A estrazione aperta o in attesa del blocco non si fa altro: li
+    muovono la chiusura e il sorteggio (`_rimborsi_estrazione`,
+    `_incasso_estrazione`), che contano le 'pagata' di quel momento. A
+    estrazione GIA' finita quel conto e' passato, e i sats restavano sul
+    nodo senza una riga: tornano a chi ha pagato se non si e' sorteggiato,
+    vanno a chi regala se si e' sorteggiato (il numero era in gioco).
+    MAI DUE VOLTE: il passaggio a 'pagata' e la riga «da riscuotere» sono
+    la stessa transazione, e lo stato dell'estrazione si legge DENTRO, a
+    scrittura presa. O il biglietto era 'pagata' prima della fine (e l'ha
+    contato la chiusura) o lo diventa dopo (e lo conta questa): mai tutte e
+    due. `certa` = LND dice SETTLED davvero, non un saldo appena partito
+    (`lnd_stato_hold`): a estrazione finita senza certezza non si scrive
+    niente e si riguarda al giro dopo. Vero se la riga e' passata."""
+    adesso = int(time.time())
+    riga = 0
+    con = db()
+    try:
+        cur = con.execute("UPDATE estrazioni_pagamenti SET stato='pagata', "
+                          "pagata_il=? WHERE id=? AND stato IN "
+                          "('chiesta','tenuta')", (adesso, pid))
+        if not cur.rowcount:
+            con.rollback()
+            return False
+        p = con.execute("SELECT p.tg_id, p.sats, p.estrazione_id, "
+                        "e.stato AS fine, e.annuncio_id, e.venditore_id "
+                        "FROM estrazioni_pagamenti p JOIN estrazioni e ON "
+                        "e.id = p.estrazione_id WHERE p.id=?",
+                        (pid,)).fetchone()
+        if p["fine"] == "aperta":
+            _iscrivi_estrazione(con, p["estrazione_id"], p["tg_id"])
+        elif p["fine"] != "attesa_blocco":
+            if not certa:
+                con.rollback()
+                return False
+            fatta = p["fine"] == "estratta"
+            cur = con.execute(
+                "INSERT INTO rimborsi_asta(annuncio_id, tg_id, puntata_id, "
+                "importo_sats, motivo, stato, ordine_id, cassaforte, "
+                "payout_stato, payout_verso, creato, aggiornato) VALUES(?, ?, "
+                "0, ?, ?, 'da_riscuotere', 0, ?, 'da_riprovare', 'puntatore', "
+                "?, ?)",
+                (p["annuncio_id"], p["venditore_id"] if fatta else p["tg_id"],
+                 int(p["sats"]), MOTIVO_ESTRAZIONE_INCASSO if fatta
+                 else MOTIVO_ESTRAZIONE_RIMBORSO, cassaforte_nuova(),
+                 adesso, adesso))
+            riga = int(cur.lastrowid)
+        con.commit()
+    finally:
+        con.close()
+    if not riga:
+        return True
+    print(f"🎟 Estrazione #{p['estrazione_id']}: biglietto {pid} saldato a "
+          f"estrazione finita, {_fmt_sats(p['sats'])} sats in uscita (riga "
+          f"{riga})", flush=True)
+    try:
+        await _paga_rimborso(riga)
+    except Exception as ex:
+        # la riga resta «da riscuotere»: la riprende il giro
+        print(f"⚠️ Estrazione #{p['estrazione_id']}: riga {riga} non partita "
+              f"({ex})", flush=True)
+    await notifica_admin(
+        f"🎟 Estrazione #{p['estrazione_id']}: un biglietto da "
+        f"{_fmt_sats(p['sats'])} sats risulta pagato a estrazione finita "
+        f"(utente {p['tg_id']}). I sats "
+        + ("vanno da soli a chi regala" if p["fine"] == "estratta"
+           else "tornano da soli a chi l'ha pagato")
+        + ": NON mandateli a mano.", argomento="moderazione")
+    return True
+
+
+async def _hold_incassata(h: str) -> bool:
+    """LND dice proprio SETTLED? `_p2p_onchain_cauzione_lnd` risponde cosi'
+    gia' a saldo partito, che per NON annullare basta; per far uscire dei
+    sats no: con la 0.22 un saldo partito puo' ancora cadere (#142)."""
+    d, _perche = await _lnd_cauzione("GET", f"/v1/invoice/{h}")
+    return lnd_stato_hold(d) == "SETTLED"
+
+
 async def _guarda_hold(pid: int) -> str:
     """A che punto e' UNA hold, chiesto a LND, e il passo che ne segue.
     ACCEPTED: il biglietto e' tenuto (numero dato) e, col minimo gia'
@@ -156946,8 +157027,10 @@ async def _guarda_hold(pid: int) -> str:
     aperta = p["stato_estrazione"] == "aperta"
     viva = p["stato_estrazione"] in ("aperta", "attesa_blocco", "estratta")
     if lnd == "SETTLED":
-        _hold_cambia(pid, ("chiesta", "tenuta"), "pagata", iscrivi=aperta)
-        return "pagata"
+        # a estrazione finita i sats escono adesso: solo con la certezza
+        certa = (p["stato_estrazione"] not in ("aperta", "attesa_blocco")
+                 and await _hold_incassata(p["payment_hash"]))
+        return "pagata" if await _biglietto_saldato(pid, certa) else p["stato"]
     if lnd == "CANCELED":
         _hold_cambia(pid, ("chiesta", "tenuta"), "annullata")
         return "annullata"
@@ -156984,8 +157067,8 @@ async def _guarda_hold(pid: int) -> str:
             _hold_cambia(pid, ("tenuta",), "annullata")
             return "annullata"
         ok, _perche = await _p2p_onchain_cauzione_salda(p["preimage"])
-        if ok:
-            _hold_cambia(pid, ("tenuta",), "pagata")
+        # finita proprio mentre si saldava: la guarda il giro dopo
+        if ok and await _biglietto_saldato(pid):
             return "pagata"
     elif not aperta:
         # SOTTO IL MINIMO E A ESTRAZIONE CHIUSA (3 dic 2026, revisione della
@@ -172841,13 +172924,31 @@ def p2p_onchain_meta_detta_admin(esito: str, meta: int, nome: str, altro: int, l
             + ". Poi nella scheda dello scambio: «✅ Metà mandata».")
 
 
+async def _p2p_onchain_cauzione_dopo_salda(cid: int, h: str, ok: bool, perche: str,
+                                           adesso: int) -> str:
+    """Il settle ha risposto: dove va la riga «saldando» (29 dic 2026,
+    #142). Un «no» puo' essere una risposta PERSA (tempo scaduto a saldo
+    fatto): prima si riscriveva «tenuta» alla cieca, e una cauzione gia'
+    incassata restava li' per sempre, perche' il cancel non passa piu'.
+    Adesso si chiede a LND. Torna «tenuta» solo se LND ha rifiutato E dice
+    ancora ACCEPTED; nel dubbio resta «saldando», e dopo due minuti decide
+    il giro. Torna lo stato scritto ('' = l'ha chiusa un altro)."""
+    lnd = "SETTLED"
+    if not ok:
+        lnd = await _p2p_onchain_cauzione_lnd(h)
+        rifiutata = lnd == "ACCEPTED" and perche.startswith("LND ha risposto")
+        if lnd not in ("SETTLED", "CANCELED") and not rifiutata:
+            return "saldando"
+    return await _p2p_onchain_cauzione_chiudi_saldando(cid, lnd, adesso)
+
+
 async def _p2p_onchain_cauzione_persa_da_sola(o, r, motivo: str, adesso: int) -> bool:
     """La cauzione chiesta da chi vende, persa DA SOLA (il giudice e'
     `p2p_onchain_cauzione_persa_da_sola`): gli stessi gesti del moderatore
     — «saldando», SettleInvoice, «persa» con la meta' scritta a chi vende,
     e la meta' la manda A MANO un moderatore —, senza nessuno che decide.
     `persa_da` resta 0. Se LND dice di no la riga torna «tenuta» e il giro
-    dopo riprova."""
+    dopo riprova; se non si sa, resta «saldando» e decide il giro."""
     con = _p2p_onchain_db()
     try:
         cur = con.execute(
@@ -172858,14 +172959,23 @@ async def _p2p_onchain_cauzione_persa_da_sola(o, r, motivo: str, adesso: int) ->
         con.close()
     if not cur.rowcount:
         return False
-    cid, sats, messa_da = int(r["id"]), int(r["sats"]), int(r["tg_id"])
+    cid = int(r["id"])
     ok, perche = await _p2p_onchain_cauzione_salda(str(r["preimage"]))
-    if not ok:
-        await _p2p_onchain_cauzione_chiudi_saldando(cid, "ACCEPTED", adesso)
-        print(f"⚠️ cauzione on-chain #{cid}: non saldata da sola ({perche}), riprovo",
-              flush=True)
+    esito = await _p2p_onchain_cauzione_dopo_salda(cid, str(r["hash"]), ok, perche, adesso)
+    if esito != "persa":
+        print(f"⚠️ cauzione on-chain #{cid}: non saldata da sola ({perche}): "
+              f"{esito or 'chiusa da un altro giro'}", flush=True)
         return False
-    await _p2p_onchain_cauzione_chiudi_saldando(cid, "SETTLED", adesso)
+    await _p2p_onchain_cauzione_persa_racconta(o, r, motivo)
+    return True
+
+
+async def _p2p_onchain_cauzione_persa_racconta(o, r, motivo: str) -> None:
+    """Dopo la scrittura «persa» di una cauzione che si perde DA SOLA:
+    gli avvisi e la meta' a chi vende. La chiama chi ha appena scritto
+    «persa» (una volta sola: il cancello e' quell'UPDATE), subito o dal
+    giro quando la risposta del settle si era persa."""
+    cid, sats, messa_da = int(r["id"]), int(r["sats"]), int(r["tg_id"])
     meta = p2p_onchain_cauzione_meta(sats)
     altro = int(o["maker_id"] or 0)
     con = _p2p_onchain_db()
@@ -172906,7 +173016,6 @@ async def _p2p_onchain_cauzione_persa_da_sola(o, r, motivo: str, adesso: int) ->
                                        str(u["nome"] or "") if u else "", altro, ln))
     print(f"🔐 cauzione on-chain: scambio #{int(o['id'])}, {_fmt_sats(sats)} sats PERSI "
           f"da soli ({motivo}); metà {_fmt_sats(meta)}: {esito_meta or 'a mano'}", flush=True)
-    return True
 
 
 def _p2p_onchain_cauzione_base_sats(o, scelta: int = 0, scelta_m: int = 0) -> int:
@@ -173172,16 +173281,31 @@ async def p2p_onchain_cauzione_brucia(oid: int, x_tg_init_data: str = Header("")
         con.commit()
         if not cur.rowcount:
             raise HTTPException(409, "La cauzione è cambiata un attimo fa: riapri")
-        cid, preimage, sats, messa_da = int(r["id"]), str(r["preimage"]), int(r["sats"]), int(r["tg_id"])
-        altro = int(o["maker_id"] or 0)
+        cid, preimage = int(r["id"]), str(r["preimage"])
     finally:
         con.close()
     ok, perche = await _p2p_onchain_cauzione_salda(preimage)
-    if not ok:
-        await _p2p_onchain_cauzione_chiudi_saldando(cid, "ACCEPTED", adesso)
+    esito = await _p2p_onchain_cauzione_dopo_salda(cid, str(r["hash"]), ok, perche, adesso)
+    if esito == "tornata":
+        raise HTTPException(409, "La cauzione non è più bloccata: è già tornata a "
+                                 "chi l'aveva messa")
+    if esito in ("tenuta", "saldando") or not (esito or ok):
         raise HTTPException(503, "Il nodo non ha saldato la cauzione (" + perche
                                  + "): è ancora bloccata, riprova fra poco")
-    await _p2p_onchain_cauzione_chiudi_saldando(cid, "SETTLED", adesso)
+    sats = int(r["sats"])
+    # esito '' = l'ha chiusa il giro, e l'ha gia' raccontato lui
+    meta, esito_meta = ((p2p_onchain_cauzione_meta(sats), "") if not esito else
+                        await _p2p_onchain_cauzione_bruciata_racconta(o, r, int(user["id"])))
+    return {"ok": True, "sats": sats, "meta": meta, "meta_esito": esito_meta}
+
+
+async def _p2p_onchain_cauzione_bruciata_racconta(o, r, moderatore: int) -> tuple:
+    """Dopo la scrittura «persa» di una cauzione bruciata da un moderatore:
+    gli avvisi e la meta' all'altra persona. Come il gemello
+    `_p2p_onchain_cauzione_persa_racconta`: una volta sola, dal gesto o dal
+    giro. Torna (meta', com'e' partita)."""
+    cid, sats, messa_da = int(r["id"]), int(r["sats"]), int(r["tg_id"])
+    oid, altro = int(o["id"]), int(o["maker_id"] or 0)
     meta = p2p_onchain_cauzione_meta(sats)
     con = _p2p_onchain_db()
     try:
@@ -173212,13 +173336,13 @@ async def p2p_onchain_cauzione_brucia(oid: int, x_tg_init_data: str = Header("")
             _p2p_onchain_bottone(o))
     await notifica_admin(argomento="dispute", testo=
         f"🔐 <b>Cauzione bruciata</b> sullo scambio P2P on-chain #{int(oid)} dal "
-        f"moderatore {int(user['id'])}: {_fmt_sats(sats)} sats incassati sul nodo.\n\n"
+        f"moderatore {int(moderatore)}: {_fmt_sats(sats)} sats incassati sul nodo.\n\n"
         + p2p_onchain_meta_detta_admin(esito_meta, meta,
                                        str(u["nome"] or "") if u else "", altro, ln))
     print(f"🔐 cauzione on-chain: scambio #{int(oid)}, {_fmt_sats(sats)} sats BRUCIATI dal "
-          f"moderatore {int(user['id'])}; metà {_fmt_sats(meta)}: {esito_meta or 'a mano'}",
+          f"moderatore {int(moderatore)}; metà {_fmt_sats(meta)}: {esito_meta or 'a mano'}",
           flush=True)
-    return {"ok": True, "sats": sats, "meta": meta, "meta_esito": esito_meta}
+    return meta, esito_meta
 
 
 @app.post("/api/p2p/onchain/{oid}/cauzione/meta-mandata")
@@ -173266,6 +173390,65 @@ async def p2p_onchain_cauzione_meta_mandata(oid: int, x_tg_init_data: str = Head
     return {"ok": True}
 
 
+# il segno in `perche` di una cauzione TENUTA per noi e saldata per LND
+CAUZIONE_GIA_INCASSATA = "incassata dal nodo: la rende un moderatore"
+
+
+async def _p2p_onchain_cauzione_saldando_chiusa(r, esito: str) -> None:
+    """Il giro ha appena chiuso una «saldando» (la risposta del settle si
+    era persa, o il processo e' morto a meta'): quel che il gesto avrebbe
+    fatto dopo. Persa → avvisi e meta', come se LND avesse risposto subito;
+    di nuovo tenuta dopo il gesto di un moderatore → glielo si dice, o
+    crederebbe di averla bruciata (29 dic 2026, #142)."""
+    da = int(_p2p_onchain_campo(r, "persa_da", 0) or 0)
+    if esito not in ("persa", "tenuta") or (esito == "tenuta" and not da):
+        return
+    con = _p2p_onchain_db()
+    try:
+        o = con.execute("SELECT * FROM p2p_onchain_ordini WHERE id=?",
+                        (int(r["ordine_id"]),)).fetchone()
+    finally:
+        con.close()
+    if not o:
+        return
+    if esito == "tenuta":
+        await notifica_admin(argomento="dispute", testo=
+            f"🔐 Scambio P2P on-chain #{int(o['id'])}: la cauzione NON è stata "
+            f"bruciata, il nodo non l'ha saldata. È ancora bloccata: se va "
+            "bruciata, ripetete il gesto.")
+    elif da:
+        await _p2p_onchain_cauzione_bruciata_racconta(o, r, da)
+    else:
+        # il giudice vuole la riga com'era prima del gesto
+        motivo = p2p_onchain_cauzione_persa_da_sola(o, {**r, "stato": "tenuta"})
+        await _p2p_onchain_cauzione_persa_racconta(o, r, motivo or "tempo")
+
+
+async def _p2p_onchain_cauzione_gia_incassata(r) -> None:
+    """Una cauzione che deve TORNARE ma che LND ha gia' saldato (29 dic
+    2026, #142; una riga di prima della cura, o un settle passato dopo il
+    suo «no»). Non si rimborsa da soli: chi l'ha saldata voleva bruciarla,
+    e qualcuno potrebbe averla gia' resa a mano. Decide un moderatore, e lo
+    si dice UNA volta (l'UPDATE e' il cancello)."""
+    con = _p2p_onchain_db()
+    try:
+        cur = con.execute("UPDATE p2p_onchain_cauzioni SET perche=? WHERE id=?"
+                          " AND stato='tenuta' AND perche<>?",
+                          (CAUZIONE_GIA_INCASSATA, int(r["id"]), CAUZIONE_GIA_INCASSATA))
+        con.commit()
+    finally:
+        con.close()
+    if not cur.rowcount:
+        return
+    await notifica_admin(argomento="dispute", testo=
+        f"⚠️ <b>Cauzione da decidere</b> sullo scambio P2P on-chain "
+        f"#{int(r['ordine_id'])}: lo scambio si è chiuso e i "
+        f"{_fmt_sats(int(r['sats']))} sats dovrebbero tornare a chi li aveva "
+        f"bloccati (utente {int(r['tg_id'])}), ma il nodo li ha già "
+        "incassati e da soli non tornano.\n\nControllate che nessuno li abbia "
+        "già resi, poi mandateli a mano. Questo avviso arriva una volta sola.")
+
+
 async def p2p_onchain_cauzioni_passata(adesso: int | None = None) -> dict:
     """IL GIRO DELLE CAUZIONI: ogni cauzione viva passa dal giudice
     (`p2p_onchain_cauzione_sorte`) e si guarda o si annulla. Una cancel
@@ -173302,13 +173485,16 @@ async def p2p_onchain_cauzioni_passata(adesso: int | None = None) -> dict:
         sorte = p2p_onchain_cauzione_sorte(r, r["stato_ordine"] or "", t)
         if sorte == "aspetta":
             continue
+        if sorte == "annulla" and str(r["perche"] or "") == CAUZIONE_GIA_INCASSATA:
+            continue          # non torna piu' da sola: i moderatori lo sanno
         nuovo, perche = "", ""
         if sorte == "guarda":
             lnd = await _p2p_onchain_cauzione_lnd(r["hash"])
             if r["stato"] == "saldando":
                 # il gesto del moderatore morto a meta': decide LND
                 if lnd in ("SETTLED", "ACCEPTED", "CANCELED"):
-                    await _p2p_onchain_cauzione_chiudi_saldando(r["id"], lnd, t)
+                    esito = await _p2p_onchain_cauzione_chiudi_saldando(r["id"], lnd, t)
+                    await _p2p_onchain_cauzione_saldando_chiusa(r, esito)
                 continue
             if r["stato"] == "attesa":
                 if lnd == "ACCEPTED":
@@ -173348,6 +173534,12 @@ async def p2p_onchain_cauzioni_passata(adesso: int | None = None) -> dict:
                     continue
                 nuovo = "tornata"
                 perche = ("scambio chiuso" if int(r["in_gioco"] or 0) else "non usata")
+            elif int(r["in_gioco"] or 0):
+                # (29 dic 2026, #142) non passa: LND muto (si riprova), o
+                # i sats sono gia' sul nodo e nessun cancel li rimanda
+                if await _p2p_onchain_cauzione_lnd(r["hash"]) == "SETTLED":
+                    await _p2p_onchain_cauzione_gia_incassata(r)
+                continue
             elif prenotata:
                 con = _p2p_onchain_db()
                 try:
