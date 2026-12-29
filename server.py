@@ -17678,10 +17678,10 @@ def nome_dispositivo(ua) -> str:
 # va, e «perche' quel telefono e' uscito?» non aveva risposta. Ora ogni
 # porta che cancella dice nel journal QUANTE e PERCHE', e basta: niente
 # token, niente hash, niente tg_id, niente nomi (il journal non e' un
-# posto per chi e' entrato dove). I motivi sono cinque, e sono gli unici
+# posto per chi e' entrato dove). I motivi sono sei, e sono gli unici
 # DELETE sulla tabella; una porta nuova che cancella sessioni sceglie
 # uno di questi o ne aggiunge uno qui.
-MOTIVI_CHIUSURA = ("logout", "logout tutti", "rientro", "tetto", "scaduta")
+MOTIVI_CHIUSURA = ("logout", "logout tutti", "rientro", "tetto", "scaduta", "unione")
 
 
 def traccia_chiusura(motivo: str, n: int):
@@ -36842,7 +36842,7 @@ async def bot_api(metodo: str, dati: dict):
 # come SFIDE_LOGIN: uvicorn e' mono-processo). Due passi, due dizionari:
 # il CODICE viaggia nel deep-link t.me/...?start=..., il TOKEN vive
 # solo nella tastiera di conferma dentro la chat col bot.
-CODICI_FUSIONE: dict[str, tuple[int, int]] = {}       # codice -> (tg_id_nostr, scade)
+CODICI_FUSIONE: dict[str, tuple[int, str, int]] = {}  # codice -> (tg_id_nostr, sessione che lo chiede, scade)
 CONFERME_FUSIONE: dict[str, tuple[int, int, int]] = {}  # token -> (tg_telegram, tg_nostr, scade)
 # ...e LA TERZA PORTA, quella dal lato Telegram (20 ott 2026, cantiere
 # fusione-da-telegram): la proposta nata da «Entra anche con Nostr»
@@ -36882,7 +36882,10 @@ async def collega_telegram(x_tg_init_data: str = Header(""),
     for c in [c for c, v in CODICI_FUSIONE.items() if v[0] == user["id"]]:
         CODICI_FUSIONE.pop(c, None)
     codice = secrets.token_hex(16)
-    CODICI_FUSIONE[codice] = (user["id"],
+    # chi chiede resta dentro anche dopo l'unione (`esegui_fusione`)
+    mia = (hashlib.sha256(barattolo_sessione.encode()).hexdigest()
+           if barattolo_sessione else "")
+    CODICI_FUSIONE[codice] = (user["id"], mia,
                               int(time.time()) + SECONDI_CODICE_FUSIONE)
     return {"codice": codice, "valida_secondi": SECONDI_CODICE_FUSIONE}
 
@@ -37156,10 +37159,12 @@ def _unione_conflitti(con, n, p) -> list:
     return out
 
 
-def esegui_fusione(id_telegram: int, id_nostr: int):
+def esegui_fusione(id_telegram: int, id_nostr: int, sessione: str = ""):
     """L'atto della fusione: tutto cio' che era dell'account Nostr
     passa all'account Telegram, in UNA transazione — o tutto o niente.
-    Ritorna il riepilogo, oppure la frase gentile del rifiuto."""
+    Ritorna il riepilogo, oppure la frase gentile del rifiuto.
+    `sessione`: l'hash di quella da cui si e' chiesto, che resta aperta
+    anche se l'account Nostr era di un ospite."""
     con = db()
     try:
         # Lock di scrittura subito: niente corse con l'orologio o con
@@ -37296,6 +37301,17 @@ def esegui_fusione(id_telegram: int, id_nostr: int):
                     (id_nostr,))
         con.execute("UPDATE feedback_ritirati SET per_tg_id=? "
                     "WHERE per_tg_id=?", (id_telegram, id_nostr))
+        # DI UN OSPITE PASSA SOLO CHI HA CHIESTO L'UNIONE (29 dic 2026): il
+        # suo link si apre da qualunque telefono, e gli altri browser entrati
+        # da li' rifanno l'accesso con Telegram, come il link. Le notifiche
+        # di chi resta tornano da sole (`push_voluto`)
+        chiuse = 0
+        if _campo(n, "ospite", 0):
+            chiuse = con.execute("DELETE FROM sessioni WHERE tg_id=? AND token_hash<>?",
+                                 (id_nostr, str(sessione or ""))).rowcount
+            con.execute("DELETE FROM biglietti_collegamento WHERE tg_id=?",
+                        (id_nostr,))
+            con.execute("DELETE FROM push_iscrizioni WHERE tg_id=?", (id_nostr,))
         # Il browser dell'utente Nostr resta loggato: le sue sessioni
         # migrano vive e al prossimo /api/me si risveglia qui.
         con.execute("UPDATE sessioni SET tg_id=? WHERE tg_id=?",
@@ -38070,6 +38086,7 @@ def esegui_fusione(id_telegram: int, id_nostr: int):
                      json.dumps(conflitti, ensure_ascii=False),
                      adesso_unione))
         con.commit()
+        traccia_chiusura("unione", chiuse)
         return {"annunci": annunci, "ordini": acquisti + vendite,
                 "npub": "" if ospite else n["npub"], "negozio": p["negozio"],
                 "conflitti": len(conflitti)}
@@ -38089,7 +38106,7 @@ async def avvia_fusione(id_telegram: int, codice: str):
     qualcosa va storto), le guardie danno il feedback immediato, e la
     parola finale spetta alla conferma sulla tastiera."""
     dati = CODICI_FUSIONE.pop(codice, None)
-    if not dati or dati[1] < int(time.time()):
+    if not dati or dati[-1] < int(time.time()):
         return await bot_api("sendMessage", {"chat_id": id_telegram,
             "text": "⏳ Questo invito e' scaduto o gia' usato: rifai "
                     "«Collega Telegram» dal sito e riprova col link fresco."})
@@ -38106,7 +38123,7 @@ async def avvia_fusione(id_telegram: int, codice: str):
                              {"chat_id": id_telegram, "text": errore})
     _pulisci_fusioni()
     token = secrets.token_hex(16)   # 32 char: nei 64 di callback_data ci sta
-    CONFERME_FUSIONE[token] = (id_telegram, id_nostr,
+    CONFERME_FUSIONE[token] = (id_telegram, id_nostr, dati[1],
                                int(time.time()) + SECONDI_CODICE_FUSIONE)
     await bot_api("sendMessage", {
         "chat_id": id_telegram, "parse_mode": "HTML",
@@ -40603,13 +40620,13 @@ async def gestisci_callback(cb: dict):
         "chat_id": chat, "message_id": msg.get("message_id"),
         "text": testo, "parse_mode": "HTML"})
     dati = CONFERME_FUSIONE.pop(token, None)
-    if (not dati or dati[2] < int(time.time())
+    if (not dati or dati[-1] < int(time.time())
             or dati[0] != (cb.get("from") or {}).get("id")):
         return await modifica("⏳ Conferma scaduta: rifai «Collega "
                               "Telegram» dal sito e riprova.")
     if azione == "annulla":
         return await modifica("👌 Annullato: non e' cambiato nulla.")
-    esito = esegui_fusione(dati[0], dati[1])
+    esito = esegui_fusione(dati[0], dati[1], dati[2])
     if isinstance(esito, str):
         return await modifica(esito)
     # Con i due account fusi possiamo finalmente CONTARE i doppioni
@@ -203168,8 +203185,9 @@ def woo_cassa_firma_buona(segreto: str, tempo, firma, corpo: bytes,
         return False
     if abs(int(adesso) - t) > WOO_CASSA_FINESTRA_S:
         return False
-    return hmac.compare_digest(woo_firma(segreto, t, corpo),
-                               str(firma or "").lower())
+    # a byte: su un testo con lettere accentate `compare_digest` alza
+    return hmac.compare_digest(woo_firma(segreto, t, corpo).encode(),
+                               str(firma or "").lower().encode("utf-8", "replace"))
 
 
 def woo_cassa_dovuti(con) -> int:

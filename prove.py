@@ -26138,7 +26138,7 @@ def prove_parole_che_avvisano():
 
         def close(self):
             pass
-    amb = {"CODICI_FUSIONE": {"abc": (-5, int(time.time()) + 60)},
+    amb = {"CODICI_FUSIONE": {"abc": (-5, "sess", int(time.time()) + 60)},
            "CONFERME_FUSIONE": {}, "SECONDI_CODICE_FUSIONE": 300,
            "time": time, "secrets": secrets, "db": lambda: Finta(),
            "bot_api": bot_finto, "_guardie_fusione": lambda c, n, p: "",
@@ -127877,8 +127877,8 @@ def prove_logout_apk():
     spie = tok + [t41] + [_h for (_h,) in con.execute("SELECT token_hash FROM sessioni")]
     prova("...e nel journal niente token, niente hash, niente id, niente nomi", [],
           [x for x in spie + ["41", "42", "43", "44", "Nome4", "utente4"] if x and x in tutto])
-    prova("i motivi sono i cinque del cantiere", ("logout", "logout tutti", "rientro",
-                                                  "tetto", "scaduta"),
+    prova("i motivi sono i sei scritti", ("logout", "logout tutti", "rientro",
+                                          "tetto", "scaduta", "unione"),
           ast.literal_eval(re.search(r"MOTIVI_CHIUSURA = (\(.*?\))", _SORGENTE).group(1)))
     tr = codice(pezzo("traccia_chiusura"))
     prova("la traccia va nel journal subito (flush) e solo con n > 0", True,

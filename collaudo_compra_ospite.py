@@ -91,6 +91,7 @@ def main():
     oid = d.get("ordine_id") or d.get("id")
     c2 = browser()
     r = entra(c2, sk, solo_aperto=True)
+    SRV.push_iscrivi(me["tg_id"], "https://push.example/altro", "p", "a")
     prova("DA UN ALTRO BROWSER, COL LINK, ritrova il suo ordine", (200, True),
           (r.status_code, oid in [o["id"] for o in c2.get("/api/orders").json()]))
     prima, r = quanti(), entra(browser(), nuova_chiave(), solo_aperto=True)
@@ -204,7 +205,8 @@ def main():
     con.execute("INSERT INTO utenti(tg_id,nome,negozio,registrato,npub,npub_verificata,npub_accesso) "
                 "VALUES(777,'Tizio','neg77777',1,'npub1sua',1,'npub1sua')")
     con.commit()
-    esito = SRV.esegui_fusione(777, me["tg_id"])
+    codice = c.post("/api/me/collega-telegram", json={}).json()["codice"]
+    esito = SRV.esegui_fusione(777, me["tg_id"], SRV.CODICI_FUSIONE.pop(codice)[1])
     prova("un Telegram con la sua chiave Nostr puo' ricevere l'ospite", (True, ""),
           (isinstance(esito, dict), esito["npub"] if isinstance(esito, dict) else esito))
     prova("l'ordine e' suo, e la sua chiave resta la sua", (777, "npub1sua"), (
@@ -212,6 +214,10 @@ def main():
         con.execute("SELECT npub_accesso FROM utenti WHERE tg_id=777").fetchone()[0]))
     prova("IL VECCHIO LINK NON APRE L'ACCOUNT TELEGRAM", 404,
           entra(browser(), sk, solo_aperto=True).status_code)
+    prova("chi ha chiesto l'unione resta dentro", 777, c.get("/api/me").json().get("tg_id"))
+    prova("...un altro browser entrato prima dal link no", (401, 0), (
+        c2.get("/api/me").status_code,
+        con.execute("SELECT COUNT(*) FROM push_iscrizioni WHERE tg_id=777").fetchone()[0]))
 
     print("\n[niente punti da un acquisto senza account (#131)]")
 
