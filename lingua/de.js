@@ -210,6 +210,7 @@
   "Tocca per vedere": "Zum Ansehen tippen",
   "Vietato ai minori di 18 anni": "Kein Zugang unter 18 Jahren",
   "Questo articolo è per adulti. Per vedere foto e dettagli conferma di essere maggiorenne. Lo chiediamo una volta sola su questo dispositivo.": "Dieser Artikel ist für Erwachsene. Um Fotos und Details zu sehen, bestätige, dass du volljährig bist. Wir fragen auf diesem Gerät nur ein einziges Mal.",
+  "Questo articolo è per adulti. Per vedere i dettagli conferma di essere maggiorenne. Lo chiediamo una volta sola su questo dispositivo.": "Dieser Artikel ist für Erwachsene. Um die Details zu sehen, bestätige, dass du volljährig bist. Wir fragen auf diesem Gerät nur ein einziges Mal.",
   "Ho almeno 18 anni": "Ich bin mindestens 18 Jahre alt",
 
   /* ---- la scheda dell'annuncio ---- */
