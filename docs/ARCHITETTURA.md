@@ -361,7 +361,8 @@
   fermo e si ripassa di lì, dove l'eco della fattura bruciata prende la
   strada del fallimento; ancora in corso → si lascia, fino a
   `IN_VOLO_LIMITE_S` (1800s), poi `_arrenditi_in_volo` timbra 'incerto'
-  e consegna l'HASH ai moderatori. «Nessuna traccia» vale come un
+  e consegna l'HASH ai moderatori (dal 29 dic 2026 un avviso per
+  pagamento: `avvisi_incerti`, `_avvisi_incerti_giro`). «Nessuna traccia» vale come un
   fallimento, e il ritardo del battito è ciò che lo rende vero: una
   richiesta scaduta nel nulla poteva essere registrata un istante dopo,
   e chiederlo dieci minuti più tardi è l'unico modo di saperlo. Il

@@ -106037,3 +106037,19 @@ COSA. Chi vendeva i sats del primo ordine vero cercava i 13 € in banca, ed era
 DECISO. Nessuna colonna nuova: a «Ho pagato con …» il pagamento tiene solo quel metodo in `metodi`, e l'impegno on-chain in `metodo`. Un plugin vecchio non manda il metodo: l'avviso li dice tutti («con bonifico istantaneo o Satispay»). Un metodo che non è del pagamento si ignora.
 ANCHE. La pagina ricaricata mostrava per un attimo i dati per pagare, pure a ordine pagato (visto da Andrea): lo stato ora resta sull'ordine e la pagina riparte da lì; dall'ordine pagato i recapiti di chi vende si tolgono, come già da quello annullato. Un recapito vecchio senza etichette («Nome» e sotto l'IBAN) tiene il nome.
 PROVATO. `prove_woo_cassa` e la cassa on-chain di `prove_salvadanaio_onchain`, col server e il plugin veri su un banco di cartone. MAI PROVATO: dal vivo col plugin nuovo.
+
+## Gli avvisi 🧊: uno per pagamento, un promemoria, la chiusura; il pannello (29 dic 2026, #132)
+
+COSA. Le due cose rimaste ieri, col «fai tu quello che ritieni opportuno» di Andrea. **Ripetizioni**: il 🧊 arrivava a ogni tentativo rimasto senza risposta, e fra l'uno e l'altro «si è chiarito da solo, riparte». Ora per un pagamento sono al più tre: il primo quando si congela, «🧊⏰ Ancora fermo dopo 3 ore» se è ancora congelato (è quello che dice cosa toccare), e la chiusura («🧊→✅» pagato, «🧊→↩︎» i sats non erano usciti e adesso tocca a chi li aspetta). **Pannello**: la frase «finché non lo fai, nessun pagamento riparte da solo» ora dice che Barattolo ricontrolla da solo, e che senza payment_hash invece decidi tu (cinque lingue).
+
+COME. La tabella `avvisi_incerti` (una riga per pagamento congelato) nasce insieme al congelamento, nella stessa scrittura, e muore con l'avviso di chiusura. `_avvisi_incerti_giro` gira nell'orologio dei dieci minuti dopo i due giri dei pagamenti, sotto il loro lucchetto. Legge `payout_stato` e non lo tocca: la logica dei pagamenti è quella di prima.
+
+DECISIONI. Il primo avviso si ridice solo se cambia la notizia: adesso serve un gesto e prima no, o i sats vanno all'altra parte. Il promemoria parte solo mentre è congelato: se in quel momento c'è un tentativo in corso aspetta il giro dopo. Uno stato vuoto da meno di due minuti non è una chiusura. Se la memoria non si scrive, l'avviso parte lo stesso. I congelati nati prima di oggi si adottano in silenzio: niente primo avviso, promemoria e chiusura sì.
+
+SCARTATE. Contare i tentativi nell'avviso, modificando il messaggio già mandato: l'avviso va nel gruppo o in privato a ognuno, e l'id del messaggio non si tiene. Una leva: non è una funzione da spegnere.
+
+DA SAPERE. La chiusura arriva al battito dei dieci minuti, non subito. Vale anche quando chiude un moderatore dal pannello: gli altri lo vedono.
+
+PROVATO. `prove_in_pagamento`, 10-ter: quattro ritentativi veri senza risposta e un avviso solo, il promemoria una volta, la chiusura nei due modi, gli stati in mezzo, l'adozione; rossa facendo dire sempre «nuovo» alla memoria.
+
+MAI PROVATO: dal vivo, su Telegram; il pannello su un telefono.

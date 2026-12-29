@@ -5260,6 +5260,27 @@ def prove_saas_senza_doveri():
                                       encoding="utf-8").read())
 
 
+def monta_avvisi_incerti(amb):
+    """I pezzi VERI degli avvisi 🧊 (29 dic 2026) dentro un banco: il
+    testo, la memoria di chi e' gia' stato avvisato, la costante."""
+    exec(next(r for r in _SORGENTE.splitlines()
+              if r.startswith("PROMEMORIA_INCERTO_S = ")), amb)
+    for nome in ("_nome_incerto", "_segna_avviso_incerto",
+                 "_coda_avviso_incerto"):
+        exec(pezzo(nome), amb)
+    exec("async " + pezzo("_avvisi_incerti_giro"), amb)
+
+
+def tabelle_sorelle(vero):
+    """`rimborsi_asta` e `pagamenti` vuote: il giro degli avvisi 🧊 guarda
+    tutte e tre le tabelle delle uscite."""
+    for t in ("rimborsi_asta", "pagamenti"):
+        vero.execute(f"CREATE TABLE IF NOT EXISTS {t}(id INTEGER PRIMARY "
+                     "KEY, payout_stato TEXT, payout_hash TEXT, "
+                     "payout_verso TEXT, aggiornato INT)")
+    vero.commit()
+
+
 def prove_esito_pagamento():
     """IL GIUDICE VERO DEI PAGAMENTI IN USCITA (set 2026).
 
@@ -5714,7 +5735,7 @@ def prove_esito_pagamento():
                "print": lambda *a, **k: None}
         exec(pezzo("_verdetto_pagamento"), amb)
         exec(pezzo_async("_verita_pagamento"), amb)
-        exec(pezzo("_coda_avviso_incerto"), amb)
+        monta_avvisi_incerti(amb)
         exec(pezzo_async("_arrenditi_in_volo"), amb)
         exec(pezzo_async("risolvi_pagamenti_in_volo"), amb)
         gira(amb["risolvi_pagamenti_in_volo"]())
@@ -6181,6 +6202,11 @@ def prove_pagamenti_in_volo(attrezzi=False):
             i = _SORGENTE.index('"CREATE TABLE IF NOT EXISTS avvisi_falliti("')
             j = _SORGENTE.index('visto INTEGER NOT NULL DEFAULT 0)"', i)
             vero.execute(eval("(" + _SORGENTE[i:_SORGENTE.index('")', j) + 2]))
+            # ...e la memoria degli avvisi 🧊 (29 dic 2026)
+            i = _SORGENTE.index('"CREATE TABLE IF NOT EXISTS avvisi_incerti("')
+            j = _SORGENTE.index('"PRIMARY KEY(tabella, riga_id))"', i)
+            vero.execute(eval("(" + _SORGENTE[i:j]
+                              + '"PRIMARY KEY(tabella, riga_id))")'))
             vero.commit()
             nodo = type("Nodo", (), {})()
             nodo.lnbits, nodo.lnd, nodo.partiti = {}, {}, []
@@ -6353,7 +6379,7 @@ def prove_pagamenti_in_volo(attrezzi=False):
                 ("_verita_riga", 1), ("_prendi_la_mano", 0),
                 ("paga_venditore", 1), ("_timbra_pagamento", 0),
                 ("_in_volo", 0), ("_sospendi_pagamento", 0),
-                ("_payment_hash", 1), ("_coda_avviso_incerto", 0),
+                ("_payment_hash", 1),
                 ("_congela_pagamento", 1),
                 ("_msg_ritentiamo", 0), ("_sblocca_sats", 1),
                 ("_verso_della_verita", 1),
@@ -6368,6 +6394,7 @@ def prove_pagamenti_in_volo(attrezzi=False):
                 # dell'audit deve poter girare anche la', ed essere rossa
                 # per il motivo giusto (2000 usciti), non per un NameError
                 pass
+        monta_avvisi_incerti(amb)
         m.amb = amb
         m.sblocca = lambda: amb["_sblocca_sats"](1)
         m.ronda = lambda: amb["risolvi_pagamenti_in_volo"]()
@@ -6439,8 +6466,10 @@ def prove_pagamenti_in_volo(attrezzi=False):
     gira(m.ronda())
     prova("audit: saldata la prima, la ronda chiude da sola come pagato",
           ("released", "uscito"), riga(m)[:2])
-    prova("...avvisando che il congelato si e' chiarito da solo", True,
-          any("chiarito da solo" in a for a in m.avvisi))
+    tabelle_sorelle(m.vero)
+    gira(m.amb["_avvisi_incerti_giro"]())
+    prova("...avvisando che il congelato si e' chiuso", True,
+          any("Pagamento chiuso come pagato" in a for a in m.avvisi))
 
     # --- 2. IL GIUDICE, riga per riga -------------------------------
     giudice = reale("_verdetto_pagamento", dict(K))
@@ -7710,7 +7739,7 @@ def prove_in_pagamento():
         i = src.index('"CREATE TABLE IF NOT EXISTS payout_passi("')
         j = src.index('DEFAULT 1)")', i) + len('DEFAULT 1)"')
         m.vero.execute(eval("(" + src[i:j] + ")"))
-        m.vero.commit()
+        tabelle_sorelle(m.vero)
         m.sentite = []
 
         async def _n(a_chi, testo):
@@ -8314,6 +8343,103 @@ def prove_in_pagamento():
         prova(f"la resa della ronda, {'con' if h else 'senza'} hash: la "
               "stessa coda", [atteso], [dice(x) for x in m.avvisi])
 
+    # --- 10-ter. UN AVVISO PER PAGAMENTO (29 dic 2026, #132) ------------
+    # Sul #398 ne arrivava uno a ogni tentativo. Al piu' tre: il primo, un
+    # promemoria dopo 3 ore, la chiusura.
+    def giro_avvisi(m):
+        prima = len(m.avvisi)
+        gira(m.amb["_avvisi_incerti_giro"]())
+        return m.avvisi[prima:]
+
+    def piu_vecchio(m, secondi):
+        m.vero.execute("UPDATE avvisi_incerti SET creato=creato-?", (secondi,))
+        m.vero.execute("UPDATE ordini SET aggiornato=aggiornato-?", (secondi,))
+        m.vero.commit()
+
+    def aperti(m):
+        return m.vero.execute("SELECT COUNT(*) FROM avvisi_incerti").fetchone()[0]
+    m = congelato()
+    for n in range(1, 5):          # quattro giri: fallito, ripaga, sospeso
+        h = f"hash-di-lnbc-fattura-{n}"
+        m.nodo.modi[f"lnbc-fattura-{n + 1}"] = "hold"
+        m.nodo.lnbits[h], m.nodo.lnd[h] = "failed", "FAILED"
+        gira(m.ronda())
+        giro_avvisi(m)
+    prova("quattro ritentativi senza risposta: cinque pagamenti partiti, "
+          "UN avviso", (5, "incerto", 1),
+          (len(m.nodo.partiti), riga(m)[1], len(m.avvisi)))
+    piu_vecchio(m, 3 * 3600 - 60)
+    prova("...prima di 3 ore nessun promemoria", [], giro_avvisi(m))
+    piu_vecchio(m, 120)
+    ric = giro_avvisi(m)
+    prova("...dopo 3 ore UNO, con i sats, cosa toccare e l'ultimo hash",
+          (1, True, True, True, True),
+          (len(ric), "Ancora fermo dopo 3 ore" in ric[0],
+           "Incasso del venditore sull'ordine #1: <b>1.000 sats</b>" in ric[0],
+           "«🔎 Verifica e riprova»" in ric[0],
+           "<code>hash-di-lnbc-fattura-5</code>" in ric[0]))
+    piu_vecchio(m, 9 * 3600)
+    prova("...e mai un secondo", [], giro_avvisi(m))
+    h = "hash-di-lnbc-fattura-5"
+    m.nodo.lnbits[h], m.nodo.lnd[h] = "success", "SUCCEEDED"
+    gira(m.ronda())
+    fine = giro_avvisi(m)
+    prova("...quando si chiude, UNO, e la memoria si svuota", (1, True, 0),
+          (len(fine), "Pagamento chiuso come pagato" in fine[0], aperti(m)))
+    prova("...poi silenzio: tre avvisi in tutto", ([], 3),
+          (giro_avvisi(m), len(m.avvisi)))
+    # non era uscito e adesso tocca a chi aspetta: si chiude lo stesso
+    m = congelato()
+    m.vero.execute("UPDATE ordini SET payout_stato='', aggiornato=?", (adesso,))
+    m.vero.commit()
+    prova("fermo tolto da un attimo: puo' essere un ritentativo, si tace",
+          ([], 1), (giro_avvisi(m), aperti(m)))
+    piu_vecchio(m, 600)
+    fine = giro_avvisi(m)
+    prova("...rimasto cosi': «i sats non erano usciti», e si chiude",
+          (1, True, 0), (len(fine), "i sats non erano usciti" in fine[0],
+                         aperti(m)))
+    # finche' Barattolo ci lavora non e' ne' fermo ne' chiuso
+    for st in ("in_volo", "da_riprovare"):
+        m = congelato()
+        m.vero.execute("UPDATE ordini SET payout_stato=?", (st,))
+        piu_vecchio(m, 5 * 3600)
+        prova(f"«{st}»: ne' promemoria ne' chiusura", ([], 1),
+              (giro_avvisi(m), aperti(m)))
+    # le due notizie diverse passano: un gesto che prima non serviva, e i
+    # sats che vanno all'altra parte
+    m = mondo(stato="delivered")
+    segna = m.amb["_segna_avviso_incerto"]
+    prova("si ridice solo se cambia la notizia: gesto, o altra parte",
+          [True, False, True, False, True],
+          [segna(m.vero, "ordini", 1, v, "x", "", g) for v, g in (
+              ("venditore", False), ("venditore", False), ("venditore", True),
+              ("venditore", False), ("compratore", False))])
+    m.vero.execute("DROP TABLE avvisi_incerti")
+    prova("senza la memoria l'avviso parte lo stesso", True,
+          segna(m.vero, "ordini", 1, "venditore", "x", "", False))
+    # un congelato di prima di questa tabella: niente primo avviso, il resto si'
+    m = mondo(stato="delivered")
+    m.vero.execute("UPDATE ordini SET payout_stato='incerto', payout_hash='h', "
+                   "payout_verso='venditore'")
+    m.vero.commit()
+    prova("un congelato di ieri si adotta in silenzio", ([], 1),
+          (giro_avvisi(m), aperti(m)))
+    piu_vecchio(m, 4 * 3600)
+    prova("...e il promemoria lo chiama per nome", True,
+          "Ancora fermo dopo 4 ore.</b> Ordine #1." in "".join(giro_avvisi(m)))
+    prova("il giro degli avvisi non scrive mai sulle righe dei soldi", [],
+          re.findall(r"UPDATE (?!avvisi_incerti)\S+ SET",
+                     pezzo("_avvisi_incerti_giro")))
+    prova("...e sta nell'orologio grande dopo i due giri dei pagamenti", True,
+          "async with _giro_pagamenti:\n                await "
+          "_avvisi_incerti_giro()" in pezzo("orologio")
+          and pezzo("orologio").index("riprova_pagamenti_sospesi()")
+          < pezzo("orologio").index("_avvisi_incerti_giro()"))
+    prova("il pannello dice la stessa cosa, e non piu' il contrario",
+          (True, False), ("Barattolo li ricontrolla da solo ogni 10 minuti"
+                          in mini, "nessun pagamento riparte da solo" in mini))
+
     # --- 11. LE SENTINELLE DEL SERVER -----------------------------------
     corto = pezzo("orologio_pagamenti")
     prova("il battito corto fa i due giri dei pagamenti, e solo quelli",
@@ -8323,7 +8449,9 @@ def prove_in_pagamento():
           < corto.index("riprova_pagamenti_sospesi"))
     # (29 nov 2026) il terzo giro e' quello delle 72 ore del link di
     # pagamento (`paga_attese_link`): paga anche lui, quindi sotto lo stesso
-    prova("...sotto lo stesso lucchetto dell'orologio grande", (True, 3),
+    # (29 dic 2026) il quarto non paga: sono gli avvisi 🧊, che a meta' di
+    # un ritentativo leggerebbero uno stato vuoto
+    prova("...sotto lo stesso lucchetto dell'orologio grande", (True, 4),
           ("async with _giro_pagamenti:" in corto,
            codice(pezzo("orologio")).count("async with _giro_pagamenti:")))
     prova("...ogni minuto", True, "\nBATTITO_PAGAMENTI_S = 60\n" in src)
@@ -9740,7 +9868,7 @@ def prove_pagamento_incerto():
                # di fallire — la trappola delle funzioni estratte
                "MAX_TENTATIVI_PAYOUT": 3, "IN_VOLO_LIMITE_S": 1800,
                "print": lambda *a, **k: None, **ESITI}
-        exec(pezzo("_coda_avviso_incerto"), amb)
+        monta_avvisi_incerti(amb)
         exec(pezzo_async("_congela_pagamento"), amb)
         # il diario VERO, come i due timbri qui sotto: quel che si
         # guarda e' proprio quali colonne muove — e quali no

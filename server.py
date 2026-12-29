@@ -17035,6 +17035,17 @@ def init_db():
         "sats INTEGER NOT NULL DEFAULT 0, taccuino TEXT NOT NULL DEFAULT '{}', "
         "tentato_il INTEGER NOT NULL DEFAULT 0, creato INTEGER NOT NULL DEFAULT 0, "
         "visto INTEGER NOT NULL DEFAULT 0)")
+    # GLI AVVISI 🧊 APERTI (29 dic 2026, #132): una riga per pagamento
+    # congelato di cui i moderatori sanno gia'. Nasce col primo avviso,
+    # `ricordato` e' l'ora del promemoria, e muore con quello di chiusura.
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS avvisi_incerti("
+        "tabella TEXT NOT NULL, riga_id INTEGER NOT NULL, "
+        "verso TEXT NOT NULL DEFAULT '', cosa TEXT NOT NULL DEFAULT '', "
+        "dove TEXT NOT NULL DEFAULT '', gesto INTEGER NOT NULL DEFAULT 0, "
+        "creato INTEGER NOT NULL DEFAULT 0, "
+        "ricordato INTEGER NOT NULL DEFAULT 0, "
+        "PRIMARY KEY(tabella, riga_id))")
     # PAGA DA UN'ALTRA CASSAFORTE (21 set 2026, ordine #152). Un hash
     # vive nella LNbits che l'ha tentato, e da oggi una riga puo' averne
     # su DUE cassaforti: la memoria dice quale (vuoto = quella della
@@ -23222,26 +23233,73 @@ async def _payment_hash(bolt11: str) -> str:
         return ""
 
 
-def _coda_avviso_incerto(phash: str, dove: str = "") -> str:
-    """COSA SUCCEDE ADESSO, in fondo ai due avvisi 🧊 (28 dic 2026,
-    ordine #398). Fino a ieri dicevano tutti e due «Nessun ritentativo
-    partirà da solo», ed era vero solo a meta': i congelati che hanno un
-    hash li riguarda `risolvi_pagamenti_in_volo` ogni dieci minuti, e
-    quando la risposta arriva chiude o ripaga. Senza hash invece non c'e'
-    niente da chiedere e la ronda li salta: li' decide una persona. Il
-    testo segue la STESSA condizione della ronda, cioe' l'hash.
-    `dove` e' gia' composto da chi chiama."""
-    if phash:
+# UN AVVISO SOLO PER PAGAMENTO (29 dic 2026, #132, «fai tu» di Andrea). Il
+# 🧊 arrivava a ogni tentativo rimasto senza risposta: sull'ordine #398 una
+# fila di messaggi per un incasso che si stava curando da solo. Adesso sono
+# al piu' tre, e li tiene la tabella `avvisi_incerti`: il primo quando si
+# congela, un promemoria se dopo `PROMEMORIA_INCERTO_S` e' ancora fermo,
+# l'ultimo quando si chiude (`_avvisi_incerti_giro`). NON DECIDE NIENTE SUI
+# SATS: guarda `payout_stato` e parla.
+PROMEMORIA_INCERTO_S = 3 * 3600
+
+
+def _nome_incerto(tabella: str, riga_id: int) -> str:
+    """Che riga e', detta a una persona, dove una descrizione non c'e'."""
+    return {"ordini": "Ordine", "pagamenti": "Rimborso di uno sblocco"}.get(
+        tabella, "Riga da riscuotere") + f" #{riga_id}"
+
+
+def _segna_avviso_incerto(con, tabella: str, riga_id: int, verso: str,
+                          cosa: str, dove: str, gesto: bool) -> bool:
+    """Questo 🧊 va mandato? True la prima volta, False se per lo stesso
+    pagamento e' gia' partito. Due eccezioni, perche' la notizia e' un'altra:
+    i sats vanno all'altra parte (`verso`), o adesso serve un `gesto` e prima
+    no. NON COMMITTA: si scrive insieme al congelamento, o il giro lo
+    adotterebbe fra i due e l'avviso non partirebbe. Nel dubbio dice True:
+    un avviso in piu' e' meglio di uno in meno."""
+    try:
+        r = con.execute("SELECT verso, gesto FROM avvisi_incerti WHERE "
+                        "tabella=? AND riga_id=?", (tabella, riga_id)).fetchone()
+        if r and (r[0] or "") == (verso or "") and (r[1] or not gesto):
+            print(f"🧊 {tabella}#{riga_id}: ancora senza risposta, i moderatori "
+                  f"lo sanno gia'")
+            return False
+        con.execute(
+            "INSERT OR REPLACE INTO avvisi_incerti(tabella, riga_id, verso, "
+            "cosa, dove, gesto, creato, ricordato) VALUES(?,?,?,?,?,?,?,0)",
+            (tabella, riga_id, verso or "", cosa, dove, int(bool(gesto)),
+             int(time.time())))
+    except Exception as e:
+        print(f"⚠️ Memoria degli avvisi 🧊 non scritta ({tabella}#{riga_id}): {e}")
+    return True
+
+
+def _coda_avviso_incerto(phash: str, dove: str = "",
+                         promemoria: bool = False) -> str:
+    """COSA SUCCEDE ADESSO, in fondo agli avvisi 🧊 (28 dic 2026, ordine
+    #398). Fino a quel giorno dicevano «Nessun ritentativo partirà da
+    solo», ed era vero solo a meta': i congelati che hanno un hash li
+    riguarda `risolvi_pagamenti_in_volo` ogni dieci minuti, e quando la
+    risposta arriva chiude o ripaga. Senza hash invece non c'e' niente da
+    chiedere e la ronda li salta: li' decide una persona. Il testo segue la
+    STESSA condizione della ronda, cioe' l'hash. `promemoria` e' il
+    secondo avviso, quello che dice cosa toccare. `dove` e' gia' composto
+    da chi chiama."""
+    if phash and not promemoria:
         return (
             f"<b>Per ora non devi fare niente:</b> Barattolo lo ricontrolla "
             f"da solo ogni 10 minuti circa. Se i sats sono usciti lo chiude "
             f"come pagato; se non sono usciti li rimanda, o chiede a chi li "
             f"aspetta come riceverli.\n\n"
-            f"<b>Serve un gesto solo se fra un'ora è ancora lì</b>, nel "
-            f"Profilo, in «🧊 Pagamenti da verificare»: tocca «🔎 Verifica e "
-            f"riprova», che paga solo se i sats non sono già usciti. Tocca "
-            f"«✅ L'ho visto io: è uscito» solo se l'hai trovato pagato su "
-            f"LNbits{dove}.\n"
+            f"Ti scriviamo quando si chiude, o fra "
+            f"{PROMEMORIA_INCERTO_S // 3600} ore se è ancora fermo.\n"
+            f"<code>{phash}</code>")
+    if phash:
+        return (
+            f"Vai nel Profilo, in «🧊 Pagamenti da verificare», e tocca "
+            f"«🔎 Verifica e riprova»: ti dice com'è messo, e paga solo se i "
+            f"sats non sono già usciti. Tocca «✅ L'ho visto io: è uscito» "
+            f"solo se l'hai trovato pagato su LNbits{dove}.\n"
             f"<code>{phash}</code>")
     return (
         f"<b>Qui serve un gesto:</b> manca il numero del pagamento "
@@ -23250,6 +23308,71 @@ def _coda_avviso_incerto(phash: str, dove: str = "") -> str:
         f"orario, poi vai nel Profilo, in «🧊 Pagamenti da verificare»: se "
         f"è uscito tocca «✅ L'ho visto io: è uscito», se non c'è tocca "
         f"«🔎 Verifica e riprova».")
+
+
+async def _avvisi_incerti_giro() -> None:
+    """Il promemoria e la chiusura dei 🧊 (29 dic 2026). Gira
+    nell'orologio grande DOPO i giri dei pagamenti e sotto il loro
+    lucchetto: a meta' di un ritentativo lo stato e' vuoto per un attimo, e
+    sembrerebbe una chiusura.
+
+    ADOTTA i congelati che non hanno una riga (quelli di prima di questa
+    tabella): non rimanda il primo avviso, ma promemoria e chiusura si'.
+    SI TIMBRA PRIMA DI MANDARE, il patto di `timbro_scrivi`. Legge
+    `payout_stato` e non lo tocca mai."""
+    adesso = int(time.time())
+    con = db()
+    try:
+        for tab in ("ordini", "rimborsi_asta", "pagamenti"):
+            con.execute(
+                "INSERT OR IGNORE INTO avvisi_incerti(tabella, riga_id, verso, "
+                f"gesto, creato) SELECT '{tab}', id, COALESCE(payout_verso,''), "
+                f"COALESCE(payout_hash,'')='', ? FROM {tab} "
+                "WHERE payout_stato='incerto'", (adesso,))
+        con.commit()
+        da_dire = []
+        for a in con.execute("SELECT * FROM avvisi_incerti ORDER BY creato, "
+                             "tabella, riga_id").fetchall():
+            tab, riga_id = a["tabella"], a["riga_id"]
+            r = con.execute(f"SELECT payout_stato, payout_hash, aggiornato FROM "
+                            f"{tab} WHERE id=?", (riga_id,)).fetchone()
+            stato = (r["payout_stato"] or "") if r else ""
+            cosa = a["cosa"] or _nome_incerto(tab, riga_id) + "."
+            if stato == "incerto":
+                if a["ricordato"] or adesso - a["creato"] < PROMEMORIA_INCERTO_S:
+                    continue
+                cur = con.execute(
+                    "UPDATE avvisi_incerti SET ricordato=? WHERE tabella=? AND "
+                    "riga_id=? AND ricordato=0", (adesso, tab, riga_id))
+                testo = (f"🧊⏰ <b>Ancora fermo dopo "
+                         f"{(adesso - a['creato']) // 3600} ore.</b> {cosa}\n\n"
+                         + _coda_avviso_incerto(r["payout_hash"] or "",
+                                                a["dove"], promemoria=True))
+            else:
+                # vuoto da poco: qualcuno ci sta mettendo mano adesso
+                if r and (stato in ("in_volo", "da_riprovare") or (
+                        not stato and adesso - (r["aggiornato"] or 0) < 120)):
+                    continue
+                cur = con.execute(
+                    "DELETE FROM avvisi_incerti WHERE tabella=? AND riga_id=? "
+                    "AND creato=?", (tab, riga_id, a["creato"]))
+                testo = "" if not r else (
+                    f"🧊→✅ <b>Pagamento chiuso come pagato.</b> {cosa} Non "
+                    f"devi fare niente." if stato == "uscito" else
+                    f"🧊→↩︎ <b>Non è più in sospeso: i sats non erano "
+                    f"usciti.</b> {cosa} Se serve un modo nuovo per riceverli, "
+                    f"l'abbiamo già chiesto a chi li aspetta. Non devi fare "
+                    f"niente.")
+            if cur.rowcount and testo:
+                da_dire.append(testo)
+        con.commit()
+    finally:
+        con.close()
+    for testo in da_dire:
+        try:
+            await notifica_admin(testo, argomento="errori")
+        except Exception as e:
+            print(f"⚠️ Avviso ai moderatori non partito: {e}")
 
 
 async def _congela_pagamento(con, tabella: str, riga_id: int, bolt11: str,
@@ -23279,9 +23402,13 @@ async def _congela_pagamento(con, tabella: str, riga_id: int, bolt11: str,
     con.execute(f"UPDATE {tabella} SET payout_stato='incerto', "
                 "payout_hash=?, payout_verso=?, aggiornato=? WHERE id=?",
                 (phash, verso, int(time.time()), riga_id))
+    dove = f" (cassaforte <b>{cassaforte}</b>)" if cassaforte else ""
+    nuovo = _segna_avviso_incerto(con, tabella, riga_id, verso, avviso, dove,
+                                  not phash)
     con.commit()
     con.close()
-    dove = f" (cassaforte <b>{cassaforte}</b>)" if cassaforte else ""
+    if not nuovo:
+        return
     try:
         await notifica_admin(
             f"🧊 <b>Pagamento {'in verifica' if phash else 'da verificare a mano'}"
@@ -148826,19 +148953,8 @@ async def risolvi_pagamenti_in_volo(solo_in_volo: bool = False):
               f"«{v['verdetto']}» (LNbits {v['lnbits']}, LND {v['lnd']}) → "
               f"{'si chiude come pagato' if v['verdetto'] == USCITO else 'si ritenta'}",
               flush=True)
-        if stato == "incerto":
-            try:
-                await notifica_admin(
-                    f"🧊→{'✅' if v['verdetto'] == USCITO else '↩︎'} <b>Un "
-                    f"pagamento congelato si è chiarito da solo.</b> "
-                    f"{tab} #{riga_id}: LNbits dice «{v['lnbits']}», LND "
-                    f"dice «{v['lnd']}» → "
-                    + ("era <b>uscito</b>, l'affare si chiude come pagato."
-                       if v["verdetto"] == USCITO else
-                       "<b>non era uscito</b>, il pagamento riparte.")
-                    + " Non devi fare niente.", argomento="errori")
-            except Exception as e:
-                print(f"⚠️ Avviso ai moderatori non partito: {e}")
+        # (29 dic 2026) l'avviso «si è chiarito da solo» non parte piu' di
+        # qui: a dire com'e' finita, una volta, e' `_avvisi_incerti_giro`
         try:
             await _riprendi_uscita(tab, riga_id, verso)
         except Exception as e:
@@ -148851,29 +148967,34 @@ async def risolvi_pagamenti_in_volo(solo_in_volo: bool = False):
 async def _arrenditi_in_volo(tabella: str, riga_id: int, phash: str,
                              quando: int, voci: str = ""):
     """Mezz'ora in volo senza un verdetto: da qui in poi lo sa anche una
-    persona (e senza hash decide lei). Si timbra 'incerto' — cioe' le quattro uscite restano
-    chiuse, che e' la parte che conta — e ai moderatori si consegna
+    persona (e senza hash decide lei). Si timbra 'incerto' — cioe' le
+    quattro uscite restano chiuse, che e' la parte che conta — e ai moderatori si consegna
     l'HASH, che e' la domanda da fare a LNbits. L'UPDATE e'
     condizionato a 'in_volo' come tutti i suoi fratelli: se nel
     frattempo qualcuno ha deciso, qui non si riscrive niente."""
     con = db()
     cur = con.execute(f"UPDATE {tabella} SET payout_stato='incerto' "
                       "WHERE id=? AND payout_stato='in_volo'", (riga_id,))
+    nuovo = False
     if cur.rowcount:
         # la linea del tempo: da qui le due parti leggono «in verifica:
         # ci stiamo lavorando noi», ed e' lo stesso istante in cui parte
         # il 🧊 qui sotto — un numero solo, `IN_VOLO_LIMITE_S`
         _segna_passo(con, tabella, riga_id, PASSO_IN_VERIFICA)
+        v = con.execute(f"SELECT payout_verso FROM {tabella} WHERE id=?",
+                        (riga_id,)).fetchone()
+        nuovo = _segna_avviso_incerto(
+            con, tabella, riga_id, (v[0] if v else "") or "",
+            _nome_incerto(tabella, riga_id) + ".", "", not phash)
     con.commit()
     con.close()
-    if not cur.rowcount:
+    if not nuovo:
         return
     minuti = max(1, (int(time.time()) - (quando or 0)) // 60)
     try:
         await notifica_admin(
             f"🧊 <b>Pagamento {'in verifica' if phash else 'da verificare a mano'}"
-            f".</b> {tabella} "
-            f"#{riga_id} è in volo da <b>{minuti} minuti</b> e nessuna "
+            f".</b> {_nome_incerto(tabella, riga_id)} è in volo da <b>{minuti} minuti</b> e nessuna "
             f"fonte dice ancora com'è finito"
             + (f" ({voci})" if voci else "")
             + ".\n\n" + _coda_avviso_incerto(phash)
@@ -158068,6 +158189,12 @@ async def orologio():
                 await riprova_pagamenti_sospesi()
         except Exception as e:
             print(f"⚠️ Ripresa dei pagamenti saltata: {e}")
+        try:
+            # i 🧊 gia' detti ai moderatori: promemoria e chiusura
+            async with _giro_pagamenti:
+                await _avvisi_incerti_giro()
+        except Exception as e:
+            print(f"⚠️ Avvisi dei pagamenti incerti saltati: {e}")
         try:
             # le 72 ore del link di pagamento (29 nov 2026): gli ordini
             # la cui attesa e' finita pagano chi vende

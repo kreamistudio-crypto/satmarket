@@ -20719,20 +20719,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '88d29f10ba';
+const LINGUA_VER = '7a80d119d3';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'dd5a09692f';
+const LINGUA_VER_ES = '9bbe143d83';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = 'e5a45964b8';
-const LINGUA_VER_FR = '220c218b6b';
+const LINGUA_VER_DE = 'f261337ede';
+const LINGUA_VER_FR = 'db21dd6336';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -84880,7 +84880,7 @@ async function loadAdminStats(){
     box.innerHTML = `
       <button class="btn ghost" style="margin-top:14px" onclick="location.href='/admin'">📊 Apri il cruscotto (iscritti, vendite, fee)</button>
       ${incerti.length ? cassettoAdm('accAdmIncerti', '🧊', 'Pagamenti da verificare', incerti.length, `
-      <div class="sub">Il nodo non ha risposto: <b>non sappiamo</b> se questi sats sono usciti. Cerca il payment_hash su LNbits e dì com'è andata — finché non lo fai, nessun pagamento riparte da solo.</div>
+      <div class="sub">Il nodo non ha risposto: <b>non sappiamo</b> se questi sats sono usciti. Barattolo li ricontrolla da solo ogni 10 minuti circa: se sono usciti chiude il pagamento, se non sono usciti riprova. Se uno resta qui per ore tocca «🔎 Verifica e riprova». Se manca il payment_hash non riparte niente da solo: cercalo su LNbits per importo e orario, poi decidi tu.</div>
       <div style="margin-top:10px">${incerti.map(rigaPagamento).join('')}</div>`, {aperto: true, urgente: true}) : ''}
       ${boxCrediti(crediti)}
       ${boxCassaforteSaas(saas)}

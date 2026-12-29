@@ -269,6 +269,17 @@ def main():
           ("incerto", 1),
           (banco.riga(oid4)["payout_stato"],
            sum(1 for x in banco.AVVISI if "Pagamento in verifica" in x)))
+    # il giro degli avvisi sullo schema VERO (29 dic 2026, #132)
+    def giro_avvisi():
+        banco.AVVISI.clear()
+        asyncio.run(SRV._avvisi_incerti_giro())
+        return [x for x in banco.AVVISI if "🧊" in x]
+    prova("...il giro degli avvisi subito dopo tace", [], giro_avvisi())
+    esegui("UPDATE avvisi_incerti SET creato=creato-?",
+           SRV.PROMEMORIA_INCERTO_S)
+    prova("...dopo 3 ore UN promemoria, e poi basta", (1, 0),
+          (sum("Ancora fermo dopo 3 ore" in x for x in giro_avvisi()),
+           len(giro_avvisi())))
     banco.come(999, admin=True)
     coda = [r for r in SRV.coda_pagamenti("", "") if r["id"] == oid4]
     s = (coda[0].get("pagamento") if coda else None) or {}

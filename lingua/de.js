@@ -5142,7 +5142,7 @@
   "🧊 Pagamenti da verificare ({})": "🧊 Zu prüfende Zahlungen ({})",
   "Il nodo non ha risposto:": "Der Node hat nicht geantwortet:",
   "non sappiamo": "Wir wissen nicht,",
-  "se questi sats sono usciti. Cerca il payment_hash su LNbits e dì com'è andata — finché non lo fai, nessun pagamento riparte da solo.": "ob diese sats rausgegangen sind. Such den payment_hash auf LNbits und sag, wie es ausgegangen ist — bis dahin startet keine Zahlung von selbst neu.",
+  "se questi sats sono usciti. Barattolo li ricontrolla da solo ogni 10 minuti circa: se sono usciti chiude il pagamento, se non sono usciti riprova. Se uno resta qui per ore tocca «🔎 Verifica e riprova». Se manca il payment_hash non riparte niente da solo: cercalo su LNbits per importo e orario, poi decidi tu.": "ob diese sats rausgegangen sind. Barattolo prüft sie etwa alle 10 Minuten von selbst: Sind sie rausgegangen, wird die Zahlung abgeschlossen, sonst wird es erneut versucht. Bleibt eine stundenlang hier, tippe auf „🔎 Prüfen und erneut versuchen“. Fehlt der payment_hash, startet nichts von selbst neu: Such sie auf LNbits nach Betrag und Uhrzeit, dann entscheidest du.",
   "⏳ In revisione ({})": "⏳ In Prüfung ({})",
   "🖼 Banner da approvare ({})": "🖼 Freizugebende Banner ({})",
   "Guarda l'immagine": "Prüfe das Bild",
