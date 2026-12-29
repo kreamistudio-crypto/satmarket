@@ -211,6 +211,7 @@
   "Tocca per vedere": "Toca para ver",
   "Vietato ai minori di 18 anni": "Prohibido para menores de 18 años",
   "Questo articolo è per adulti. Per vedere foto e dettagli conferma di essere maggiorenne. Lo chiediamo una volta sola su questo dispositivo.": "Este artículo es para adultos. Para ver fotos y detalles confirma que eres mayor de edad. Lo preguntamos una sola vez en este dispositivo.",
+  "Questo articolo è per adulti. Per vedere i dettagli conferma di essere maggiorenne. Lo chiediamo una volta sola su questo dispositivo.": "Este artículo es para adultos. Para ver los detalles confirma que eres mayor de edad. Lo preguntamos una sola vez en este dispositivo.",
   "Ho almeno 18 anni": "Tengo al menos 18 años",
 
   /* ---- la scheda dell'annuncio ---- */

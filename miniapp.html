@@ -28729,13 +28729,18 @@ function segnaMaggiorenne18(alServer){
       headers:{'X-Tg-Init-Data': authHdr()}}).catch(()=>{});
 }
 const BOLLO_18 = '<span class="bollo18 grande" aria-hidden="true">18+</span>';
-function chiediMaggiorenne18(poi){
+function chiediMaggiorenne18(poi, alcolico){
   chiediConferma({
     titolo: 'Vietato ai minori di 18 anni',
     testata: BOLLO_18,
-    corpo: 'Questo articolo è per adulti. Per vedere foto e dettagli '
-      + 'conferma di essere maggiorenne.\n\nLo chiediamo una volta sola su '
-      + 'questo dispositivo.',
+    /* un alcolico la foto ce l'ha gia' davanti (#148): non la si promette */
+    corpo: alcolico
+      ? 'Questo articolo è per adulti. Per vedere i dettagli '
+        + 'conferma di essere maggiorenne.\n\nLo chiediamo una volta sola su '
+        + 'questo dispositivo.'
+      : 'Questo articolo è per adulti. Per vedere foto e dettagli '
+        + 'conferma di essere maggiorenne.\n\nLo chiediamo una volta sola su '
+        + 'questo dispositivo.',
     etichetta: 'Ho almeno 18 anni',
     indietro: 'Torna indietro',
     poi: () => { segnaMaggiorenne18(true); svelaCard18(); if (poi) poi(); }});
@@ -52759,7 +52764,7 @@ function openDetail(id){
   const mio = !DEMO && myTgId && l.sellerId===myTgId;
   /* IL VELO 18+ (7 dic 2026): prima la domanda, poi la scheda. Il
      proprio annuncio si apre sempre (chi lo vende sa cos'e') */
-  if (!mio && velato18(l)) { chiediMaggiorenne18(() => openDetail(id)); return; }
+  if (!mio && velato18(l)) { chiediMaggiorenne18(() => openDetail(id), l.alcolico); return; }
   /* Il conteggio delle visualizzazioni (set 2026): aprire la scheda è
      la vista più forte che c'è. Sul proprio annuncio non si manda
      nemmeno — il server la scarterebbe comunque, ma perché chiedere. */
