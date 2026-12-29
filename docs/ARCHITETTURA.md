@@ -27821,6 +27821,12 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   di urllib che vale per ogni operazione del socket. Una lettura riuscita
   scrive nel journal «📖 Connettore #N: letto in X s (in fila Y s)»; una
   scaduta dice nel motivo se era partita.
+  DAL 29 DIC 2026 (#110) un sito che tace alza `NegozioMuto` («il negozio
+  ha impiegato piu' di N secondi a rispondere») e mai un `TimeoutError`
+  nudo, che è la stessa classe di `asyncio.TimeoutError` e passava per la
+  scadenza dei 600 s. Il silenzio ammesso è di 10 s a leggere e 25 a
+  scrivere (`CHIAMATA_NEGOZIO_SILENZIO_S`, `…_SCRIVE_S`), e il giro
+  ritenta UNA volta la chiamata andata male prima di contare l'errore.
   4) GLI SCRIPT A MANO che aprono il database vivo aspettano il
   lucchetto quindici secondi come `db()`; un censimento di `prove.py`
   guarda la cartella.

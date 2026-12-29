@@ -43368,15 +43368,16 @@ class _LimiteScarico:
     di urllib riparte a ogni lettura. Si appende alla richiesta
     (`req.limite`) e lo guardano la connessione e ogni lettura."""
 
-    def __init__(self, tempo_s: float, byte_max: int):
+    def __init__(self, tempo_s: float, byte_max: int, silenzio_s: float = 10):
         self.entro = time.monotonic() + tempo_s
+        self.silenzio = silenzio_s          # quanto si aspetta UNA risposta
         self.byte = byte_max + 262_144      # il corpo, piu' le intestazioni
 
-    def resta(self, tetto: float = 10) -> float:
+    def resta(self) -> float:
         t = self.entro - time.monotonic()
         if t <= 0:
             raise TimeoutError("tempo totale dello scaricamento finito")
-        return min(t, tetto)
+        return min(t, self.silenzio)
 
     def collega(self, indirizzo, _timeout=None, _da=None, **_k):
         """Il `socket.create_connection` di questa connessione: prova gli
@@ -150997,6 +150998,12 @@ CONNETTORI_LETTURA_MAX_S = 600
 # sono per l'ultima chiamata (15 s di timeout) e per quel che il
 # lettore fa dopo.
 CONNETTORI_VARIANTI_MAX_S = 480
+# UN SECONDO TENTATIVO NELLO STESSO GIRO (29 dic 2026, #110): un sito che
+# tace una volta su quindici (quello di Luca, dal journal) si contava un
+# errore a singhiozzo. UNA volta per giro, sulla sola chiamata andata male,
+# dopo questa pausa: un sito fermo davvero resta un errore, e il conto dei
+# dieci minuti regge (480 + 30 + 3 + 30).
+CONNETTORI_RITENTA_S = 3
 # GLI OPERAI SUOI (19 nov 2026, cantiere lettore-negozi-in-tempo; dal
 # campo: SWAG.btc.pub in 'errore' dal 6 ottobre con «la lettura del
 # catalogo ha superato 600 secondi», mentre il sito dal VPS rispondeva
@@ -151190,6 +151197,13 @@ _CONNETTORI_IN_CORSO = set()
 # giro dopo ricomincia da capo; la riconciliazione invece scrive riga
 # per riga, e si lascia finire.
 _SI_CHIUDE = threading.Event()
+
+
+class NegozioMuto(RuntimeError):
+    """Il sito del negozio non ha risposto in tempo (29 dic 2026). Una
+    classe NOSTRA e non il `TimeoutError` del socket: da Python 3.11 quello
+    e' la stessa classe di `asyncio.TimeoutError`, e il giro lo prendeva per
+    la sua scadenza («ha superato 600 secondi» dopo dieci secondi veri)."""
 
 
 class SpegnimentoInCorso(RuntimeError):
@@ -151438,6 +151452,12 @@ TETTO_RISPOSTA_API = 5_000_000
 # a tempo e la scadenza. Trenta secondi sono quattro volte la pagina
 # piu' pesante misurata dal VPS (cento prodotti di SWAG, 4,8 MB, 8 s).
 CHIAMATA_NEGOZIO_MAX_S = 30
+# QUANTO PUO' TACERE IL SITO (29 dic 2026, #110). Quando si LEGGE, dieci
+# secondi: il giro ritenta. Quando si SCRIVE (l'ordine, il «pagato» della
+# cassa) venticinque: il sito prima di rispondere registra l'ordine e manda
+# le email, e il primo ordine vero ha avuto bisogno di tre invii.
+CHIAMATA_NEGOZIO_SILENZIO_S = 10
+CHIAMATA_NEGOZIO_SILENZIO_SCRIVE_S = 25
 FETTA_RISPOSTA_API = 65_536
 
 
@@ -151473,9 +151493,13 @@ def chiama_api_negozio(metodo: str, url: str, intestazioni: dict,
         "User-Agent": "Barattolo/1.0", "Accept": "application/json",
         **(intestazioni or {})})
     massimo = min(entro_s or CHIAMATA_NEGOZIO_MAX_S, CHIAMATA_NEGOZIO_MAX_S)
-    entro = time.monotonic() + massimo
+    partita = time.monotonic()
+    entro = partita + massimo
     # (24 dic 2026) lo stesso tetto vale anche per collegamento e intestazioni
-    req.limite = _LimiteScarico(massimo, TETTO_RISPOSTA_API)
+    req.limite = _LimiteScarico(
+        massimo, TETTO_RISPOSTA_API,
+        CHIAMATA_NEGOZIO_SILENZIO_S if corpo is None
+        else CHIAMATA_NEGOZIO_SILENZIO_SCRIVE_S)
     try:
         with _APRITORE_API.open(req, timeout=min(15, massimo)) as r:
             # a fette, guardando l'orologio fra l'una e l'altra: il
@@ -151483,7 +151507,7 @@ def chiama_api_negozio(metodo: str, url: str, intestazioni: dict,
             fette, letti = [], 0
             while letti <= TETTO_RISPOSTA_API:
                 if time.monotonic() > entro:
-                    raise RuntimeError(
+                    raise NegozioMuto(
                         "il negozio ha impiegato piu' di "
                         f"{CHIAMATA_NEGOZIO_MAX_S} secondi a rispondere")
                 fetta = r.read(min(FETTA_RISPOSTA_API,
@@ -151505,6 +151529,14 @@ def chiama_api_negozio(metodo: str, url: str, intestazioni: dict,
         except Exception:
             pass
         return e.code, _json_o_niente(corpo), dict(e.headers.items() or {})
+    except OSError as e:
+        # il silenzio, da solo o incartato da urllib (il collegamento), esce
+        # col nome suo; ogni altro guasto di rete resta com'e'
+        if not isinstance(getattr(e, "reason", e), TimeoutError):
+            raise
+        raise NegozioMuto(
+            "il negozio ha impiegato piu' di "
+            f"{int(time.monotonic() - partita)} secondi a rispondere") from e
     if len(raw) > TETTO_RISPOSTA_API:
         raise RuntimeError("risposta troppo grande")
     return stato, _json_o_niente(raw, severo=True), testa
@@ -152061,12 +152093,24 @@ async def _un_connettore(c: dict, cambio: dict, importa_negozio):
         ritmo = {"segno": {"dopo": _segno_varianti(c)}}
         tempi = {"chiesta": time.monotonic()}
 
+        def _chiama(*a, **k):
+            try:
+                return chiama_api_negozio(*a, **k)
+            except (NegozioMuto, OSError) as e:
+                if "ritentata" in tempi:
+                    raise
+                tempi["ritentata"] = True
+                print(f"🔁 Connettore #{c['id']} ({c['fonte']}): {e}, "
+                      "riprovo subito", flush=True)
+                _SI_CHIUDE.wait(CONNETTORI_RITENTA_S)
+                return chiama_api_negozio(*a, **k)
+
         def _leggi():
             tempi["partita"] = time.monotonic()
             ritmo["entro"] = tempi["partita"] + CONNETTORI_VARIANTI_MAX_S
             try:
                 return lettore(c["url_negozio"], credenziali,
-                               chiama_api_negozio, MAX_PRODOTTI_CONNETTORE,
+                               _chiama, MAX_PRODOTTI_CONNETTORE,
                                ritmo)
             finally:
                 tempi["finita"] = time.monotonic()

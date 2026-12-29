@@ -123756,13 +123756,16 @@ def prove_connettore_interrompibile():
         g["_fotografa_catalogo"] = _foto_finta
         mod.riconcilia_connettore = riconcilia
         g.update({"_APRITORE_API": Apritore(),
-                  "_LimiteScarico": lambda t, b: None,
+                  "_LimiteScarico": lambda t, b, s: None,
                   "_GiroFoto": lambda: None,
                   "url_api_ammesso": lambda u: True,
                   "TETTO_RISPOSTA_API": 10**6,
                   # il tetto della chiamata intera e il pool dei lettori
                   # (19 nov 2026): qui il pool comune basta
                   "CHIAMATA_NEGOZIO_MAX_S": 30, "FETTA_RISPOSTA_API": 65_536,
+                  "CHIAMATA_NEGOZIO_SILENZIO_S": 10,
+                  "CHIAMATA_NEGOZIO_SILENZIO_SCRIVE_S": 25,
+                  "CONNETTORI_RITENTA_S": 0,
                   "_pool_lettura_negozi": lambda: None,
                   # la scadenza della lettura (cura 8, ott 2026)
                   "CONNETTORI_LETTURA_MAX_S": 600,
@@ -123940,6 +123943,7 @@ def prove_lettore_negozi_in_tempo():
              "_SI_CHIUDE": _th.Event(), "_CONNETTORI_IN_CORSO": set(),
              "_decifra_contenuto": lambda x: "{}",
              "chiama_api_negozio": None, "MAX_PRODOTTI_CONNETTORE": 1000,
+             "NegozioMuto": type("NegozioMuto", (RuntimeError,), {}), "CONNETTORI_RITENTA_S": 0,
              "CONNETTORI_LETTURA_MAX_S": lettura_max,
              "CONNETTORI_VARIANTI_MAX_S": varianti_max,
              "_segno_varianti": lambda c: 0,
@@ -124048,9 +124052,11 @@ def prove_lettore_negozi_in_tempo():
     def tubo(apritore, tetto_s):
         g = {"time": _t, "urllib": _ul, "json": _json, "_SI_CHIUDE": _th.Event(),
              "url_api_ammesso": lambda u: True, "_APRITORE_API": apritore,
-             "_LimiteScarico": lambda t, b: None,
+             "_LimiteScarico": lambda t, b, s: None,
              "TETTO_RISPOSTA_API": 10**6, "CHIAMATA_NEGOZIO_MAX_S": tetto_s,
-             "FETTA_RISPOSTA_API": 4,
+             "FETTA_RISPOSTA_API": 4, "CHIAMATA_NEGOZIO_SILENZIO_S": 10,
+             "CHIAMATA_NEGOZIO_SILENZIO_SCRIVE_S": 25,
+             "NegozioMuto": type("NegozioMuto", (RuntimeError,), {}),
              "SpegnimentoInCorso": type("SpegnimentoInCorso", (Exception,), {})}
         exec(pezzo("chiama_api_negozio"), g)
         exec(pezzo("_json_o_niente"), g)
@@ -124089,10 +124095,12 @@ def prove_lettore_negozi_in_tempo():
           (200, 400), (stato, len(corpo.get("x", ""))))
     g4 = {"time": _t, "urllib": _ul, "json": _json, "_SI_CHIUDE": _th.Event(),
           "url_api_ammesso": lambda u: True,
-          "_LimiteScarico": lambda t, b: None,
+          "_LimiteScarico": lambda t, b, s: None,
           "_APRITORE_API": apritore_goccia(b"a" * 50, 0),
           "TETTO_RISPOSTA_API": 20, "CHIAMATA_NEGOZIO_MAX_S": 30,
-          "FETTA_RISPOSTA_API": 8,
+          "FETTA_RISPOSTA_API": 8, "CHIAMATA_NEGOZIO_SILENZIO_S": 10,
+          "CHIAMATA_NEGOZIO_SILENZIO_SCRIVE_S": 25,
+          "NegozioMuto": type("NegozioMuto", (RuntimeError,), {}),
           "SpegnimentoInCorso": type("SpegnimentoInCorso", (Exception,), {})}
     exec(pezzo("chiama_api_negozio"), g4)
     exec(pezzo("_json_o_niente"), g4)
@@ -124124,6 +124132,87 @@ def prove_lettore_negozi_in_tempo():
     i = src.index("CHIAMATA_NEGOZIO_MAX_S = ")
     prova("il tetto della chiamata: trenta secondi, sotto lo scarto di due minuti",
           "CHIAMATA_NEGOZIO_MAX_S = 30", src[i:src.index("\n", i)])
+
+    # --- 5) IL SITO CHE TACE (29 dic 2026, #110; dal campo: il negozio di
+    # Luca segnato «ha superato 600 secondi (partita dopo 0 s)» diciotto
+    # secondi dopo un riavvio). Un sito vero su una porta locale, coi
+    # pezzi VERI: il tubo, il limite, il giro.
+    import http.client as _hc, io as _io, socket as _so
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    sito = {"tace": 0, "attesa": 0.6, "colpi": 0}
+
+    class Sito(BaseHTTPRequestHandler):
+        def _rispondi(self):
+            sito["colpi"] += 1
+            self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            if sito["colpi"] <= sito["tace"]:
+                _t.sleep(sito["attesa"])
+            try:
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b'{"ok": true}')
+            except OSError:
+                pass
+        do_GET = do_POST = _rispondi
+
+        def log_message(self, *a): pass
+
+    porta = ThreadingHTTPServer(("127.0.0.1", 0), Sito)
+    porta.daemon_threads = True
+    _th.Thread(target=porta.serve_forever, daemon=True).start()
+    casa = f"http://127.0.0.1:{porta.server_port}/"
+
+    def scena(tace, scrive=False, attesa=0.6):
+        """Il giro vero su quel sito: (errori, giri chiusi, bussate)."""
+        sito.update(tace=tace, colpi=0, attesa=attesa)
+        g, visto, mod, c = banco(None)
+        g.update({"urllib": _ul, "http": type("H", (), {"client": _hc}),
+                  "io": _io, "socket": _so, "url_api_ammesso": lambda u: True,
+                  "TETTO_RISPOSTA_API": 10**6, "CHIAMATA_NEGOZIO_MAX_S": 30,
+                  "CHIAMATA_NEGOZIO_SILENZIO_S": 0.2,
+                  "CHIAMATA_NEGOZIO_SILENZIO_SCRIVE_S": 2,
+                  "FETTA_RISPOSTA_API": 65_536,
+                  "SpegnimentoInCorso": type("S", (RuntimeError,), {})})
+        exec(src[src.index("class _LimiteScarico:"):
+                 src.index("\n_APRITORE_FOTO = ")], g)
+        g["_APRITORE_API"] = _ul.request.build_opener(
+            _ul.request.ProxyHandler({}), g["_HttpALimite"])
+        exec(pezzo("chiama_api_negozio"), g)
+        exec(pezzo("_json_o_niente"), g)
+        if scrive:
+            try:
+                return g["chiama_api_negozio"]("POST", casa, {}, corpo=b"{}")[0]
+            except Exception as e:
+                return type(e).__name__
+
+        def lettore(url, cred, chiama, tetto, ritmo=None):
+            chiama("GET", casa, {})
+            chiama("GET", casa, {})
+            return [1], "", True
+        mod.LETTORI = {"woo": lettore}
+        _aio.run(g["_un_connettore"](c, {}, mod))
+        return visto["errori"], visto["chiusi"], sito["colpi"]
+
+    try:
+        errori, chiusi, colpi = scena(99)
+        prova("un sito che tace: UN errore, col motivo vero e non i 600 secondi",
+              (1, True, False, 0),
+              (len(errori), "il negozio ha impiegato piu' di" in (errori or [""])[0],
+               "ha superato" in (errori or [""])[0], chiusi))
+        prova("...dopo due tentativi in tutto", 2, colpi)
+        prova("un sito che tace UNA volta: ritenta nello stesso giro, niente errore",
+              ([], 1, 3), scena(1))
+        prova("scrivere al sito (il «pagato») aspetta di piu' che leggere", 200,
+              scena(1, scrive=True))
+        prova("controprova: anche chi scrive ha una fine", "NegozioMuto",
+              scena(1, scrive=True, attesa=2.6))
+    finally:
+        porta.shutdown()
+        porta.server_close()
+    prova("le attese vere: dieci secondi a leggere, venticinque a scrivere, "
+          "sotto il tetto di trenta", True,
+          "\nCHIAMATA_NEGOZIO_SILENZIO_S = 10\n" in src
+          and "\nCHIAMATA_NEGOZIO_SILENZIO_SCRIVE_S = 25\n" in src)
 
 
 def prove_connettori_varianti():
