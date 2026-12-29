@@ -124313,7 +124313,7 @@ def prove_connettori_varianti():
     prova("chiuso: nasce solo il cartaceo, PDF e corso no",
           {"5:52": "entrambe"}, nati)
     prova("...e il report dice perche', col motivo del CSV",
-          ["consegna digitale: servono vendite concluse"] * 2,
+          ["consegna digitale: non disponibile per il tuo account"] * 2,
           [x["perche"] for x in esito["saltati"]])
     con = banco()
     gira_chiuso(con, traduci([dict(semplice, name="Corso Hatha")], "woo",

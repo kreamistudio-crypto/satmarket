@@ -566,13 +566,12 @@ I tempi (le cifre esatte sono nei NUMERI DI OGGI):
 - dopo la consegna hai un certo numero di ore per controllare l'oggetto e confermare. Oggi i sats non partono da soli: allo scadere arriva un promemoria, e se il silenzio continua interviene un moderatore. Nessuno incassa mentre tu non hai confermato;
 - per un codice o un buono digitale le finestre sono più corte, e lì allo scadere i sats vanno al venditore: provalo subito.
 - se il codice risulta già usato, apri subito la disputa: Barattolo si segna l'ora esatta in cui l'hai rivelato, e il moderatore la confronta con l'ora in cui l'emittente dice che il codice è stato riscattato. Riscattato prima della rivelazione: ha sbagliato chi vende. Riscattato dopo: no. Uno screenshot «codice già usato» da solo non basta, perché viene uguale chiunque l'abbia usato; senza altre prove ha ragione chi ha consegnato il codice.
-- dal 10 dicembre 2026, chi non ha ancora concluso nessun acquisto non può comprare un codice o un buono digitale sopra un tetto (vedi i NUMERI DI OGGI; gli abbonamenti ai canali non contano), e per vendere con la consegna digitale servono vendite concluse (anche qui il numero è nei NUMERI DI OGGI). Gli annunci digitali pubblicati prima restano e si possono modificare. Dall'11 dicembre 2026 il tetto di chi compra al primo acquisto è di 150.000 sats (prima 50.000). E un moderatore può abilitare a mano un venditore che conosce (per esempio un rivenditore presentato da un partner) a vendere con la consegna digitale da subito, senza vendite concluse: per lui cambia solo questo, il tetto di chi compra, i codici uno alla volta e le ore per la disputa restano uguali. Chi vuole chiederlo scrive allo staff dall'Assistenza; lo staff decide caso per caso, e lo sblocco si può togliere (gli annunci già pubblicati restano).
+- dal 10 dicembre 2026, chi non ha ancora concluso nessun acquisto non può comprare un codice o un buono digitale sopra un tetto (vedi i NUMERI DI OGGI; gli abbonamenti ai canali non contano). Dall'11 dicembre 2026 il tetto di chi compra al primo acquisto è di 150.000 sats (prima 50.000). Per VENDERE con la consegna digitale, dal 29 dicembre 2026, non servono vendite concluse: un codice o un buono si può pubblicare anche alla prima vendita (se quella regola è accesa o spenta oggi lo dicono i NUMERI DI OGGI). Il tetto di chi compra, i codici uno alla volta e le ore per la disputa restano com'erano.
 - se compri più codici nello stesso ordine (per esempio 10 buoni), si aprono uno alla volta: apri il primo, lo provi e tocchi «✅ Funziona» per vedere il successivo. Ogni codice ha le sue ore per dire «⚠️ Non funziona»: la disputa riguarda solo quel codice, i codici che hai confermato restano pagati al venditore e quelli che non hai mai aperto ti tornano. I sats partono tutti insieme alla fine, quando confermi l'ultimo (se ti fermi e non apri il successivo, dopo un po' vanno al venditore). Chi vende scrive ogni codice nel suo riquadro, e può correggerne uno finché non l'hai aperto.
+- dal 25 dicembre 2026, quando il rimborso di un acquisto digitale è deciso (codice, buono, ebook, immagine allegata), chi compra non può più leggerlo dall'ordine, nemmeno se l'aveva già rivelato: al suo posto c'è «↩️ Contenuto non più disponibile». Con più codici nello stesso ordine restano leggibili solo quelli pagati al venditore; gli altri sono segnati «↩️ rimborsato». Finché l'ordine è in corso, in disputa ancora da decidere o concluso senza rimborso, il codice si legge come sempre.
 
 <!-- pezzo libro-095 | libro -->
 ## Libro · Il deposito di garanzia (2/2)
-
-- dal 25 dicembre 2026, quando il rimborso di un acquisto digitale è deciso (codice, buono, ebook, immagine allegata), chi compra non può più leggerlo dall'ordine, nemmeno se l'aveva già rivelato: al suo posto c'è «↩️ Contenuto non più disponibile». Con più codici nello stesso ordine restano leggibili solo quelli pagati al venditore; gli altri sono segnati «↩️ rimborsato». Finché l'ordine è in corso, in disputa ancora da decidere o concluso senza rimborso, il codice si legge come sempre.
 
 I sats restano in un conto Lightning della piattaforma solo per il tempo dell'affare: non sono un investimento e non vengono messi a rendere. Quando l'affare si chiude escono, al venditore o a te. Il Salvadanaio $₿aratto è un'altra cosa: lì i sats li versi tu, per venderli a chi paga in euro, e restano finché $₿aratto non li vende o tu non li ritiri (vedi «🐷 Salvadanaio di vendita»).
 
@@ -5953,4 +5952,12 @@ pubblico: no
 frase: Se hai $₿aratto sul tuo sito WooCommerce, ora i sats on-chain valgono già per gli ordini da 10 €, non più da 50: $₿aratto compare molto più spesso alla cassa.
 dove: Sul sito del negozio, nella cassa. Da che cifra a che cifra è disponibile adesso: Profilo → «Carica prodotti» → WooCommerce, riquadro «🧩 $₿aratto sul tuo sito». Il plugin non si aggiorna.
 leva: WOO_CASSA_ONCHAIN accesa di serie
+pubblico: no
+
+<!-- pezzo novita-402 | novita -->
+## Novità · 2026-12-29 · digitale-senza-vendite
+
+frase: Ora puoi vendere codici e buoni con la consegna digitale anche alla tua prima vendita: non servono più vendite già concluse.
+dove: In «Vendi», con la spunta «Invio del codice online».
+leva: DIGITALE_MIN_VENDITE (0 di serie)
 pubblico: no

@@ -741,14 +741,16 @@ CHIAVE_CONTENUTI_DIGITALI = ""
 # pagamento protetto», e il numero che la pagina mostra viene da qui —
 # se lo cambi, cambia anche la frase che leggono gli utenti.
 GIORNI_INDIRIZZO = 10
-# Leve anti-frode, ACCESE di serie dal 10 dic 2026 (0 = nessun limite;
-# il tetto 150.000 dall'11 dic, era 50.000). Un venditore fidato senza
-# vendite lo apre a mano un moderatore col comando /digitale del bot:
+# Leve anti-frode (0 = nessun limite). Il tetto di chi compra e' acceso
+# di serie dal 10 dic 2026 (150.000 dall'11 dic, era 50.000). Le vendite
+# minime sono spente dal 29 dic 2026; a leva accesa un venditore fidato
+# lo apre a mano un moderatore col comando /digitale del bot:
 TETTO_DIGITALE_NUOVI = 150_000  # un compratore senza acquisti conclusi
                                # non compra digitale sopra questa cifra
                                # (sats, sul solo articolo; abbonamenti esclusi)
-DIGITALE_MIN_VENDITE = 1     # per pubblicare annunci digitali servono
-                             # almeno N vendite concluse
+DIGITALE_MIN_VENDITE = 0     # 0 = chiunque vende digitale (di serie
+                             # dal 29 dic 2026, #133); N = per
+                             # pubblicare servono N vendite concluse
 # UN CODICE ALLA VOLTA (16 nov 2026): da due pezzi in su (es. 10 buoni)
 # chi vende scrive un codice per riquadro e chi compra vede il successivo
 # solo dopo aver detto che il precedente funziona. In disputa i codici

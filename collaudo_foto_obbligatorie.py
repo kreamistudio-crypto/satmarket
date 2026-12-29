@@ -157,9 +157,6 @@ def avvio():
     cfg.DB = os.path.join(tmp, "usa-e-getta.db")
     cfg.CONNETTORI_NEGOZIO_APERTI = True
     cfg.SERVIZI_ATTIVI = True          # la strada «servizio» vive dietro la leva
-    # la leva anti-frode dei digitali spenta: qui si prova la FOTO, e
-    # quel no arriverebbe prima a un venditore senza vendite
-    cfg.DIGITALE_MIN_VENDITE = 0
     sys.modules["config"] = cfg
     if "anthropic" not in sys.modules:
         finto = types.ModuleType("anthropic")
@@ -171,7 +168,6 @@ def avvio():
     import importa_nostr
     SRV, IMP = server, importa_nostr
     server.init_db()
-    server.DIGITALE_MIN_VENDITE = 0
     # LE FOTO IN UNA CARTELLA USA-E-GETTA: senza questa riga il
     # collaudo scriverebbe dentro foto/, cioe' fra le foto vere.
     FOTO = os.path.join(tmp, "foto")
@@ -400,16 +396,31 @@ def collaudo_modifica():
           (400, "Operazione non permessa"), (codice, detto))
 
 
+MSG_CHIUSO = "consegna digitale non è disponibile"
+
+
 def collaudo_guardia_digitale():
-    """LA GUARDIA DEL DIGITALE ACCESA (10 dic 2026, cantiere codici-tetti):
-    DIGITALE_MIN_VENDITE e' accesa di serie a 1. Il resto del collaudo la
-    tiene spenta (qui si provano le foto), e qui la si accende per le tre
-    domande che solo le rotte vere chiudono: chi non ha vendite non
-    pubblica un codice; l'annuncio digitale nato PRIMA della leva si
-    ritocca lo stesso; quello che DIVENTA digitale si ferma."""
-    print("\n[la guardia del digitale accesa: vendite concluse per i codici]")
+    """IL DIGITALE E LE VENDITE CONCLUSE. Di serie non se ne chiedono
+    (29 dic 2026, #133): chi ne ha zero pubblica e modifica un codice. La
+    leva DIGITALE_MIN_VENDITE (10 dic 2026, cantiere codici-tetti) resta,
+    spenta, e qui la si accende per le tre domande che solo le rotte vere
+    chiudono: chi non ha vendite non pubblica un codice; l'annuncio
+    digitale nato PRIMA della leva si ritocca lo stesso; quello che
+    DIVENTA digitale si ferma."""
+    print("\n[digitale: di serie senza vendite concluse]")
     dig = {**BASE, **STRADE["digitale"], "foto": [uri(jpeg_vero(60))]}
     vecchio = SRV.DIGITALE_MIN_VENDITE
+    diventa = semina("Oggetto che diventa codice di serie")
+    codice, r = pubblica({**dig, "titolo": "Buono alla prima vendita"})
+    prova("di serie chi ha zero vendite pubblica un codice", 200, codice)
+    if codice == 200:
+        codice, detto = modifica(r["id"], {**dig,
+                                           "titolo": "Buono ritoccato"})
+        prova("...e lo modifica", 200, codice)
+    codice, detto = modifica(diventa, {**dig, "titolo": "Ora e' un codice"})
+    prova("...e un annuncio spedito diventa digitale", (200, "digitale"),
+          (codice, riga(diventa)["consegna"]))
+    print("\n[la leva accesa a mano: vendite concluse per i codici]")
     try:
         SRV.DIGITALE_MIN_VENDITE = 0
         codice, r = pubblica({**dig, "titolo": "Buono di prima"})
@@ -420,7 +431,7 @@ def collaudo_guardia_digitale():
         codice, detto = pubblica({**dig, "titolo": "Buono senza vendite"})
         prova("chi non ha vendite concluse non pubblica un codice: 400 "
               "con la frase, e nessuna riga", (400, True, 0),
-              (codice, "vendite concluse" in str(detto),
+              (codice, MSG_CHIUSO in str(detto),
                len(righe_con("Buono senza vendite"))))
         codice, detto = modifica(prima, {**dig,
                                          "titolo": "Buono di prima ritoccato"})
@@ -431,7 +442,7 @@ def collaudo_guardia_digitale():
                                           "titolo": "Diventato un codice"})
         prova("...e un annuncio che DIVENTA digitale si ferma, com'era",
               (400, True, "Oggetto che diventa codice", "spedizione"),
-              (codice, "vendite concluse" in str(detto),
+              (codice, MSG_CHIUSO in str(detto),
                riga(fisico)["titolo"], riga(fisico)["consegna"]))
         collaudo_sblocco_a_mano(dig)
         con = SRV.db()
@@ -491,7 +502,7 @@ def collaudo_sblocco_a_mano(dig):
               (0, True), (sbloccato(222), "non è più sbloccato" in detti[-1]))
         codice, detto = pubblica({**dig, "titolo": "Buono richiuso"})
         prova("...e richiuso non pubblica il prossimo", (400, True),
-              (codice, "vendite concluse" in str(detto)))
+              (codice, MSG_CHIUSO in str(detto)))
         prova("...ma il buono di quando era sbloccato resta", 1,
               len(righe_con("Buono sbloccato")))
         # MAI IL PRIMO ALLA CIECA (11 dic 2026, audit giro 10): due righe
