@@ -270828,6 +270828,18 @@ console.log(JSON.stringify(fuori));
            "gcModo = tipo === 'richiesta' ? 'prendi' : mio ? 'mia-offerta' : 'compra';" in mini,
            'return {"id": riga["id"], "minimo": riga["minimo"],'
            in pezzo("bitpost_offerta_per_chi")])
+    # LA SECONDA CONFERMA (#136): in tutti e tre i moduli il no per la
+    # commissione cambiata riapre la domanda, e nessuno rimanda da solo
+    prova("...commissione cambiata: i tre moduli richiedono la conferma con le cifre nuove", [True] * 3,
+          ["if (!gcRiconferma(e, tot, (q, t, p) =>" in f and "chiedi(q, t, p); }))" in f
+           and f.count("await gcApi(") == 1 and "testata: gcCambiataHTML(prima, tot)" in f
+           for f in (pezzo_js(mini, "async function %s(" % n, "\n}\n")
+                     for n in ("gcCrea", "gcPubblicaOfferta", "gcCompraOfferta"))])
+    gr = pezzo_js(mini, "function gcRiconferma(", "\n}\n")
+    prova("...e riaprire la domanda non e' rispondere: chi legge deve toccare", [True, False],
+          ["chiedi(quota, tot, prima);" in gr, any(x in gr for x in ("gcApi(", "eseguiConferma", "confermaAzione"))])
+    prova("...e il server non riprova mai da solo", 1,
+          pezzo("_bitpost_ordina").count('_bitpost_chiama("POST"'))
     prova("...la quota: fra 0 e il totale di Bitpost, interi", ["", "", True, True, True],
           [_quota(0, 500), _quota(500, 500), bool(_quota(501, 500)), bool(_quota(-1, 500)),
            bool(_quota(2.5, 500))])
