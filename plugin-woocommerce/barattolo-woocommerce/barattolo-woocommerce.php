@@ -3,12 +3,13 @@
  * Plugin Name: Barattolo per WooCommerce
  * Plugin URI: https://barattolo.store
  * Description: I tuoi clienti pagano in euro con $₿aratto e tu ricevi sats. Se il tuo negozio vende anche su Barattolo, può copiare qui gli ordini.
- * Version: 1.1.6
+ * Version: 1.2.0
  * Author: Barattolo
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * WC requires at least: 7.0
  * Requires Plugins: woocommerce
+ * Update URI: https://barattolo.store/plugin/barattolo-woocommerce
  * License: GPLv2 or later
  * Text Domain: barattolo-woocommerce
  *
@@ -22,7 +23,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('BARATTOLO_WOO_VERSIONE', '1.1.6');
+define('BARATTOLO_WOO_VERSIONE', '1.2.0');
 define('BARATTOLO_WOO_OPZIONE', 'barattolo_woo_chiave');
 // quanto può essere vecchio un messaggio (in secondi): uno copiato e
 // rimandato dopo non passa
@@ -33,6 +34,10 @@ define('BARATTOLO_WOO_META', '_barattolo_ordine');
 define('BARATTOLO_WOO_PAGAMENTO', '_barattolo_pagamento');
 define('BARATTOLO_WOO_METODO', 'barattolo_sbaratto');
 define('BARATTOLO_WOO_URL', 'https://barattolo.store');
+// (1.2.0) CHI PUÒ FIRMARE UNA VERSIONE NUOVA: le chiavi pubbliche ed25519,
+// separate da uno spazio. La privata sta su un computer di Barattolo, mai
+// sul server: per cambiarla esce prima una versione con tutte e due
+define('BARATTOLO_WOO_CHIAVI_FIRMA', '0AjiLEIDgBoZHPE5QSfjMCqGOscxR1nr7httwkmNdKA=');
 // il nome per chi compra: fra «$» e «₿» c'è un segno invisibile (U+2060)
 // che non lascia andare a capo in mezzo alla parola, sul telefono
 define('BARATTOLO_NOME', '$' . "\u{2060}" . '₿aratto');
@@ -419,6 +424,13 @@ function barattolo_chiama($dati, $attesa = 20) {
 }
 
 /**
+ * (1.2.0) Un ordine vero: wc_get_order torna anche i rimborsi, e false.
+ */
+function barattolo_ordine_vero($ordine) {
+    return $ordine instanceof WC_Order;
+}
+
+/**
  * «pagato» e «annullato» da Barattolo, per un ordine di QUESTO sito pagato
  * con la cassa: il numero del pagamento deve essere quello salvato
  * sull'ordine, se no non si tocca niente.
@@ -427,7 +439,7 @@ function barattolo_cassa_evento($dati, $evento) {
     $ordine = function_exists('wc_get_order') && isset($dati['woo_ordine'])
         ? wc_get_order(intval($dati['woo_ordine'])) : null;
     $pagamento = isset($dati['pagamento']) ? (string) intval($dati['pagamento']) : '';
-    if (!$ordine || $pagamento === '' || (string) $ordine->get_meta(BARATTOLO_WOO_PAGAMENTO) !== $pagamento) {
+    if (!barattolo_ordine_vero($ordine) || $pagamento === '' || (string) $ordine->get_meta(BARATTOLO_WOO_PAGAMENTO) !== $pagamento) {
         return barattolo_woo_risposta(array('ok' => false, 'errore' => 'ordine non trovato'), 404);
     }
     $nota = isset($dati['nota']) ? sanitize_text_field($dati['nota']) : '';
@@ -506,6 +518,12 @@ add_action('plugins_loaded', function () {
 
         public function process_payment($order_id) {
             $ordine = wc_get_order($order_id);
+            // (1.2.0) su un sito con più valute l'ordine può non essere in
+            // euro anche se il negozio lo è: la cifra andrebbe letta male
+            if (!barattolo_ordine_vero($ordine) || $ordine->get_currency() !== 'EUR') {
+                wc_add_notice(BARATTOLO_NOME . ': questo ordine non è in euro. Scegli un altro metodo.', 'error');
+                return array('result' => 'failure');
+            }
             list($stato, $d) = barattolo_chiama(array(
                 'azione' => 'crea',
                 'woo_ordine' => (string) $ordine->get_id(),
@@ -582,7 +600,7 @@ function barattolo_prima_vista($stato, $pagato) {
  * solo ogni 15 secondi.
  */
 function barattolo_cassa_riquadro($ordine) {
-    if (!$ordine || $ordine->get_payment_method() !== BARATTOLO_WOO_METODO) {
+    if (!barattolo_ordine_vero($ordine) || $ordine->get_payment_method() !== BARATTOLO_WOO_METODO) {
         return;
     }
     $d = json_decode((string) $ordine->get_meta('_barattolo_cassa'), true);
@@ -701,7 +719,7 @@ function barattolo_cassa_ajax() {
     $ordine = wc_get_order(isset($_POST['ordine']) ? absint($_POST['ordine']) : 0);
     $chiave = isset($_POST['chiave']) ? sanitize_text_field(wp_unslash($_POST['chiave'])) : '';
     $azione = isset($_POST['azione']) ? sanitize_key(wp_unslash($_POST['azione'])) : '';
-    if (!$ordine || !hash_equals($ordine->get_order_key(), $chiave)
+    if (!barattolo_ordine_vero($ordine) || !hash_equals($ordine->get_order_key(), $chiave)
         || $ordine->get_payment_method() !== BARATTOLO_WOO_METODO
         || !in_array($azione, array('stato', 'inviato', 'problema'), true)) {
         wp_send_json(array('ok' => false), 403);
@@ -807,3 +825,162 @@ add_action('woocommerce_blocks_loaded', function () {
         $registro->register(new Barattolo_Cassa_Blocchi());
     });
 });
+
+// ====================================================================
+// GLI AGGIORNAMENTI (dalla 1.2.0, 29 dic 2026): WordPress mostra la
+// versione nuova in Plugin, come per gli altri, e la installa con un
+// tocco. Barattolo la annuncia, ma NON BASTA che lo dica il suo server:
+// ogni versione porta una firma fatta altrove, e qui si controlla prima
+// di aprire lo zip. Se il controllo non riesce non si installa niente.
+// ====================================================================
+
+/**
+ * PURA: la firma di una versione è di Barattolo? Il messaggio è «plugin,
+ * versione, impronta dello zip», nella busta di ssh-keygen con lo scopo
+ * «barattolo-plugin»: una firma fatta per altro non passa.
+ * La libreria c'è in ogni WordPress, anche se PHP non ce l'ha (sodium_compat).
+ */
+function barattolo_versione_firmata($versione, $sha256, $firma, $chiavi) {
+    if (!is_string($versione) || !preg_match('/^[0-9]+(\.[0-9]+){1,3}$/', $versione)
+        || !is_string($sha256) || !preg_match('/^[0-9a-f]{64}$/', $sha256)
+        || !is_string($firma) || !function_exists('sodium_crypto_sign_verify_detached')) {
+        return false;
+    }
+    $busta = 'SSHSIG';
+    foreach (array('barattolo-plugin', '', 'sha512',
+                   hash('sha512', "barattolo-woocommerce\n" . $versione . "\n" . $sha256 . "\n", true)) as $pezzo) {
+        $busta .= pack('N', strlen($pezzo)) . $pezzo;
+    }
+    $firma = base64_decode($firma, true);
+    foreach (explode(' ', $chiavi) as $chiave) {
+        try {
+            if (sodium_crypto_sign_verify_detached($firma, $busta, base64_decode($chiave, true))) {
+                return true;
+            }
+        } catch (Throwable $e) {
+            // firma o chiave di lunghezza sbagliata: non è buona
+            continue;
+        }
+    }
+    return false;
+}
+
+/**
+ * Una richiesta a Barattolo per gli aggiornamenti: né la chiave né
+ * l'indirizzo di questo sito (WordPress lo scrive nello user-agent).
+ */
+function barattolo_prendi($percorso, $altro) {
+    $base = apply_filters('barattolo_woo_url', BARATTOLO_WOO_URL);
+    $r = wp_remote_get(rtrim($base, '/') . $percorso, $altro + array(
+        'redirection' => 0,
+        'user-agent' => 'Barattolo-WooCommerce',
+    ));
+    return is_wp_error($r) || intval(wp_remote_retrieve_response_code($r)) !== 200 ? null : $r;
+}
+
+/**
+ * L'ultima versione pubblicata, solo se la firma è buona. null se no, o se
+ * Barattolo non risponde entro `$attesa` secondi.
+ */
+function barattolo_versione_pubblicata($attesa) {
+    $r = barattolo_prendi('/plugin/barattolo-woocommerce.json',
+        array('timeout' => $attesa, 'limit_response_size' => 65536));
+    $d = $r ? json_decode(wp_remote_retrieve_body($r), true) : null;
+    if (!is_array($d)) {
+        return null;
+    }
+    foreach (array('versione', 'sha256', 'firma', 'requires', 'requires_php', 'tested') as $voce) {
+        $d[$voce] = isset($d[$voce]) && is_string($d[$voce]) ? $d[$voce] : '';
+    }
+    return barattolo_versione_firmata($d['versione'], $d['sha256'], $d['firma'], BARATTOLO_WOO_CHIAVI_FIRMA) ? $d : null;
+}
+
+/**
+ * Da dove si scarica una versione.
+ */
+function barattolo_zip_percorso($versione) {
+    return '/plugin/barattolo-woocommerce.zip?v=' . rawurlencode($versione);
+}
+
+// WordPress lo chiede da solo ogni 12 ore, e aprendo Plugin: mai nelle
+// pagine del negozio. La stessa versione si dice lo stesso: così in Plugin
+// compare anche «Attiva gli aggiornamenti automatici»
+add_filter('update_plugins_barattolo.store', function ($risposta, $dati, $file) {
+    if ($file !== plugin_basename(__FILE__)) {
+        return $risposta;
+    }
+    $v = barattolo_versione_pubblicata(5);
+    if (!$v) {
+        return $risposta;
+    }
+    return array(
+        'slug' => 'barattolo-woocommerce',
+        'version' => $v['versione'],
+        'url' => BARATTOLO_WOO_URL . '/plugin-woocommerce',
+        'package' => BARATTOLO_WOO_URL . barattolo_zip_percorso($v['versione']),
+        'requires' => $v['requires'],
+        'requires_php' => $v['requires_php'],
+        'tested' => $v['tested'],
+    );
+}, 10, 3);
+
+// «Visualizza i dettagli della versione»
+add_filter('plugins_api', function ($risposta, $azione, $cosa) {
+    if ($azione !== 'plugin_information' || !isset($cosa->slug) || $cosa->slug !== 'barattolo-woocommerce') {
+        return $risposta;
+    }
+    $v = barattolo_versione_pubblicata(5);
+    if (!$v) {
+        return new WP_Error('barattolo_muto', 'Barattolo non risponde: riprova fra poco.');
+    }
+    $novita = '';
+    foreach (isset($v['novita']) && is_array($v['novita']) ? $v['novita'] : array() as $riga) {
+        $novita .= is_string($riga) ? '<li>' . esc_html($riga) . '</li>' : '';
+    }
+    return (object) array(
+        'name' => 'Barattolo per WooCommerce',
+        'slug' => 'barattolo-woocommerce',
+        'version' => $v['versione'],
+        'author' => 'Barattolo',
+        'homepage' => BARATTOLO_WOO_URL,
+        'requires' => $v['requires'],
+        'requires_php' => $v['requires_php'],
+        'tested' => $v['tested'],
+        'download_link' => BARATTOLO_WOO_URL . barattolo_zip_percorso($v['versione']),
+        'sections' => array('changelog' => '<h4>' . esc_html($v['versione']) . '</h4><ul>' . $novita . '</ul>'),
+    );
+}, 10, 3);
+
+/**
+ * Lo zip della versione nuova, scaricato e controllato. Torna il file, o
+ * il perché non si installa: allora resta il plugin di adesso.
+ */
+function barattolo_zip_controllato() {
+    $v = barattolo_versione_pubblicata(15);
+    if (!$v) {
+        return new WP_Error('barattolo_firma', 'Barattolo non risponde, o la firma della versione nuova non è buona: non ho installato niente. Riprova più tardi.');
+    }
+    // una versione vecchia con la sua firma vera non torna indietro
+    if (version_compare($v['versione'], BARATTOLO_WOO_VERSIONE, '<=')) {
+        return new WP_Error('barattolo_vecchia', 'Hai già l\'ultima versione.');
+    }
+    $file = wp_tempnam('barattolo-woocommerce.zip');
+    if (!$file) {
+        return new WP_Error('barattolo_file', 'Non riesco a scrivere un file temporaneo su questo sito.');
+    }
+    $r = barattolo_prendi(barattolo_zip_percorso($v['versione']),
+        array('timeout' => 60, 'stream' => true, 'filename' => $file, 'limit_response_size' => 5242880));
+    if (!$r || !hash_equals($v['sha256'], (string) hash_file('sha256', $file))) {
+        @unlink($file);
+        return new WP_Error('barattolo_zip', 'Lo zip scaricato non è quello firmato da Barattolo: non ho installato niente. Riprova più tardi.');
+    }
+    return $file;
+}
+
+// il controllo è l'ultimo a parlare: nemmeno un altro plugin può passare
+// uno zip suo al posto di quello firmato
+add_filter('upgrader_pre_download', function ($risposta, $pacco, $chi = null, $altro = array()) {
+    $nostro = (is_array($altro) && isset($altro['plugin']) && $altro['plugin'] === plugin_basename(__FILE__))
+        || strpos((string) $pacco, BARATTOLO_WOO_URL . '/plugin/barattolo-woocommerce.zip') === 0;
+    return $nostro && !is_wp_error($risposta) ? barattolo_zip_controllato() : $risposta;
+}, PHP_INT_MAX, 4);

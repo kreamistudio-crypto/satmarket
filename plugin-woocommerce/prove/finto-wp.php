@@ -48,6 +48,7 @@ class Ordine { public $id; public $stato = 'pending'; public $meta = array(); pu
   // la cassa (tappa 2): pagato o no, e il «pagato» di WooCommerce
   function is_paid() { return in_array($this->stato, array('processing', 'completed'), true); }
   function payment_complete($t = '') { $this->stato = 'processing'; $this->transazione = $t; } }
+class_alias('Ordine', 'WC_Order');      // (1.2.0) il plugin guarda che l'ordine sia vero
 function wc_get_order($id) { return isset($GLOBALS['ordini'][$id]) ? $GLOBALS['ordini'][$id] : false; }
 function wc_create_order($a) { $o = new Ordine(); $o->id = 1000 + count($GLOBALS['ordini']) + 1;
   $GLOBALS['ordini'][$o->id] = $o; return $o; }

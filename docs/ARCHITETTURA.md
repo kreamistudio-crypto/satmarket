@@ -33480,10 +33480,13 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
    `frame-ancestors`, vedi «IL WIDGET DA INCORPORARE»),
    `/plugin/barattolo-woocommerce.zip` (14 dic 2026, cantiere
    woo-plugin: lo zip del plugin per WordPress, fatto in memoria dai
-   DUE file della lista chiusa `WOO_PLUGIN_FILE` sotto
+   file della lista chiusa di `zip_plugin_woo.py` sotto
    `plugin-woocommerce/`, nessun nome dal client; senza login perché lo
    zip non ha segreti — la chiave la dà un moderatore con `/woo`; vedi
    «IL PLUGIN WOOCOMMERCE»),
+   `/plugin/barattolo-woocommerce.json` (29 dic 2026, #145: l'ultima
+   versione firmata del plugin, la chiede WordPress dai siti dei negozi,
+   senza chiave; 404 se quella che c'è non è firmata),
    `/estensione/barattolo.zip` (17 dic 2026, cantiere estensione-zip:
    lo zip dell'estensione del browser «Barattolo», Barattozon + Porta
    su Barattolo, fatto in memoria dai file della lista chiusa
@@ -43202,6 +43205,27 @@ CANTIERI, «Il plugin WooCommerce». I pezzi:
   POST /api/woo/prova/{id}. Lo zip: `/plugin/barattolo-woocommerce.zip`.
 · PROVE: `prove_woo_plugin`, col plugin PHP vero su un WordPress di
   cartone (`plugin-woocommerce/prove/finto-wp.php`) se c'e' php.
+· GLI AGGIORNAMENTI (29 dic 2026, #145, dal plugin 1.2.0). WordPress
+  chiede la versione col suo meccanismo «Update URI» (filtro
+  `update_plugins_barattolo.store`: ogni 12 ore e aprendo Plugin, mai
+  nelle pagine del negozio, 5 secondi al massimo): GET
+  /plugin/barattolo-woocommerce.json da' versione, sha256 dello zip,
+  firma e novita' (il «Changelog» del readme). LA FIRMA NON LA FA IL
+  SERVER: ed25519 con la chiave `andrea-firma-barattolo`, che sta sul PC,
+  nella busta di `ssh-keygen -Y sign` con lo scopo «barattolo-plugin»
+  (una firma di git non vale), sopra «plugin, versione, sha256». Sta in
+  `plugin-woocommerce/firma.json`; la pubblica nel plugin
+  (`BARATTOLO_WOO_CHIAVI_FIRMA`). Il plugin controlla all'annuncio e di
+  nuovo al tocco, sul file scaricato (`upgrader_pre_download`, ultimo a
+  parlare): firma, versione piu' nuova della sua, sha256. Qualcosa non
+  torna, o `sodium` non c'e' ne' in PHP ne' in WordPress: non si installa
+  niente. La richiesta non porta la chiave ne' l'indirizzo del sito
+  (WordPress lo metterebbe nello user-agent), quindi vale anche ad anno
+  scaduto. Lo zip nasce al momento: `zip_plugin_woo.fai_zip` lo fa uguale
+  byte per byte (niente compressione, data fissa, LF). Senza la firma in
+  pari il server risponde 404 e i negozi non vedono niente. Prove:
+  `prove_woo_aggiorna`. Procedura e cambio di chiave: PRODUZIONE, «LA
+  FIRMA DEL PLUGIN WOOCOMMERCE».
 
 LA CASSA WOOCOMMERCE (14 dic 2026, cantiere woo-cassa; tappa 2 del
 plugin, piano approvato da Andrea: «Okay, va bene»). Chi compra sul sito

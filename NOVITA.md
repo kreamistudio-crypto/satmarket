@@ -2464,3 +2464,9 @@ frase: Hai un sito WooCommerce? Ora il plugin per incassare sats con $₿aratto 
 dove: barattolo.store/plugin-woocommerce, oppure Profilo → «Quando vendi» → «🧩 $₿aratto sul tuo sito».
 leva: WOO_ACQUISTO_LIBERO accesa di serie
 pubblico: no
+
+## 2026-12-29 · plugin-woo-si-aggiorna
+frase: Il plugin di Barattolo per WooCommerce ora si aggiorna da WordPress, come gli altri: quando c'è una versione nuova lo vedi in Plugin, tocchi «Aggiorna ora» e la chiave resta al suo posto.
+dove: Sul tuo sito, in Plugin. Per averlo si carica lo zip a mano un'ultima volta (versione 1.2.0): Profilo → «Quando vendi» → «🧩 $₿aratto sul tuo sito» → «⬇️ Scarica il plugin».
+leva: nessuna
+pubblico: no

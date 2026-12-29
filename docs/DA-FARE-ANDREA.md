@@ -2053,3 +2053,16 @@ Va fatto DOPO la promozione su main e il deploy.
 grep -n "^WOO_CASSA_MAX_EURO" /srv/barattolo/config.py
 ```
 **Se non stampa niente, è a posto.** Se stampa una riga, si toglie e si riavvia.
+
+## 60. Plugin WooCommerce 1.2.0: controllare che i negozi vedano gli aggiornamenti (29 dic 2026, #145)
+**Perché.** Il plugin si aggiorna da WordPress solo se la versione è
+firmata: la firma la mette chi promuove, sul PC (PRODUZIONE, «LA FIRMA DEL
+PLUGIN WOOCOMMERCE»).
+
+**Dopo la promozione, sola lettura, da qualunque computer:**
+```
+curl -s https://barattolo.store/plugin/barattolo-woocommerce.json
+```
+Deve cominciare con la versione nuova. Poi chi ha già il plugin (Luca)
+carica lo zip a mano un'ultima volta: Plugin → Aggiungi plugin → Carica
+plugin → «Sostituisci l'attuale con quello caricato». La chiave resta.

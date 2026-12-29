@@ -117,6 +117,14 @@ def main():
             f"VALUES({','.join('?' * len(campi))})", *campi.values())
 
     print("\n[1) la pagina, e i no prima della fattura]")
+    # la versione per i siti (#145): si annuncia solo se e' firmata, ed e'
+    # l'impronta dello zip che si scarica
+    import hashlib
+    import zip_plugin_woo
+    r, z = c.get("/plugin/barattolo-woocommerce.json"), c.get("/plugin/barattolo-woocommerce.zip?v=1")
+    prova("la versione firmata e' quella dello zip; senza firma, 404",
+          (200, hashlib.sha256(z.content).hexdigest()) if zip_plugin_woo.pubblicata() else (404, None),
+          (r.status_code, r.json().get("sha256")))
     r = c.get("/plugin-woocommerce")
     prova("la pagina c'e', con la sua testa", (200, True),
           (r.status_code, SRV.TITOLO_PLUGIN_WOO in r.text))

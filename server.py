@@ -201473,12 +201473,8 @@ WOO_PERCORSO = "/wp-json/barattolo/v1/evento"
 # i messaggi della CASSA (tappa 2, blocco «LA CASSA WOOCOMMERCE»): stessa
 # coda e stessa firma, ma `ordine_id` e' il numero del pagamento
 WOO_CASSA_EVENTI = ("pagato", "annullato")
-# i file del plugin, uno per uno (regola ferrea 3: niente cartelle servite)
-WOO_PLUGIN_CARTELLA = "plugin-woocommerce"
-WOO_PLUGIN_FILE = ("barattolo-woocommerce/barattolo-woocommerce.php",
-                   "barattolo-woocommerce/readme.txt",
-                   # la cassa a blocchi di WooCommerce (tappa 2)
-                   "barattolo-woocommerce/blocchi.js")
+# i file del plugin, uno per uno (regola ferrea 3: niente cartelle servite),
+# e lo zip firmato: `zip_plugin_woo.py` (#145)
 
 # I TESTI (approvati da Andrea prima del push)
 MSG_WOO_PRONTO = ("🧩 <b>Il plugin per il tuo negozio WooCommerce è "
@@ -202772,17 +202768,10 @@ async def woo_canone_giro(adesso: int = None) -> int:
 
 
 def woo_zip_plugin() -> bytes:
-    """Lo zip del plugin, fatto dai file della lista e da nient'altro."""
-    import io
-    import zipfile
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        for nome in WOO_PLUGIN_FILE:
-            percorso = os.path.join(os.path.dirname(os.path.abspath(
-                __file__)), WOO_PLUGIN_CARTELLA, nome)
-            with open(percorso, "rb") as f:
-                z.writestr(nome, f.read())
-    return buf.getvalue()
+    """Lo zip del plugin, fatto dai file della lista e da nient'altro.
+    Sempre uguale byte per byte: e' quello che il PC ha firmato (#145)."""
+    import zip_plugin_woo
+    return zip_plugin_woo.fai_zip(zip_plugin_woo.leggi_disco)
 
 
 @app.get("/plugin/barattolo-woocommerce.zip")
@@ -202793,6 +202782,18 @@ def scarica_plugin_woo():
                     headers={"Content-Disposition":
                              'attachment; filename="barattolo-woocommerce.zip"',
                              "Cache-Control": "public, max-age=3600"})
+
+
+@app.get("/plugin/barattolo-woocommerce.json")
+def versione_plugin_woo():
+    """L'ultima versione, per i siti dei negozi (#145): la chiede WordPress,
+    senza chiave, e quindi anche a chi l'anno e' scaduto. 404 finche' la
+    versione che sta qui non e' firmata: allora nessuno vede niente."""
+    import zip_plugin_woo
+    v = zip_plugin_woo.pubblicata()
+    if not v:
+        raise HTTPException(404, "Nessuna versione firmata")
+    return JSONResponse(v, headers={"Cache-Control": "public, max-age=300"})
 
 
 # ── L'ESTENSIONE DA SCARICARE (17 dic 2026, cantiere estensione-zip) ──

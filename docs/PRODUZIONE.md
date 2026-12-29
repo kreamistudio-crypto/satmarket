@@ -3220,6 +3220,41 @@ il percorso si scrive per esteso: `/home/debian/nodo/mostro/mostro.db`.
   `git -C C:\Users\Andrea\Documents\GitHub\satmarket worktree remove --force $env:TEMP\prova-pronto`
   (rimettere `pronto` sulla punta di main non è un rischio: da oggi il
   VPS la CI la chiede da sé, e una punta non ancora verde aspetta.)
+- LA FIRMA DEL PLUGIN WOOCOMMERCE (29 dic 2026, #145). Il plugin si
+  aggiorna da WordPress, e il codice che esce da qui gira sui siti degli
+  altri: ogni versione si firma SUL PC, mai sul VPS. Chi si prendesse il
+  VPS o GitHub non può mandare niente ai negozi.
+  QUANDO: nella promozione, se il lotto alza la versione del plugin
+  (`python zip_plugin_woo.py controlla` dice «non è firmata»). Dopo il
+  rebase, dalla cartella del lotto, SUL PC:
+  `python zip_plugin_woo.py firma`
+  — usa la chiave dei commit (`user.signingkey`) e legge i file
+  dall'ultimo commit, quindi i fine riga di Windows non contano. Scrive
+  `plugin-woocommerce/firma.json`. Poi:
+  `git add plugin-woocommerce/firma.json`
+  `git commit -m "Plugin WooCommerce: firma della versione nuova (#145)"`
+  Se dice «Questa chiave il plugin non la conosce» ci si ferma: non è la
+  chiave giusta. Se il passo si salta non si rompe niente: i negozi non
+  vedono l'aggiornamento, e si può firmare dopo.
+  DOPO IL DEPLOY: `curl -s https://barattolo.store/plugin/barattolo-woocommerce.json`
+  deve dare la versione nuova. «Nessuna versione firmata» = manca la
+  firma, o lo zip che nasce sul VPS non è quello firmato.
+  UNA VERSIONE FIRMATA NON SI TOCCA PIÙ: chi cambia un file del plugin
+  alza la versione e aggiunge le sue righe nel «Changelog» del readme
+  (`prove_woo_aggiorna` è rossa se no).
+  CAMBIARE CHIAVE, avendo ancora la vecchia: 1) esce una versione firmata
+  con la VECCHIA che in `BARATTOLO_WOO_CHIAVI_FIRMA` porta tutte e due,
+  separate da uno spazio; 2) quando i negozi l'hanno messa, le versioni
+  dopo si firmano con la nuova; 3) più avanti si toglie la vecchia. Chi
+  salta la 1) deve caricare lo zip a mano. La pubblica da scrivere sono i
+  32 byte in base64: `python -c "import base64;print(base64.b64encode(base64.b64decode(open(r'CHIAVE.pub').read().split()[1])[-32:]).decode())"`
+  CHIAVE PERSA: nessuno può più firmare per i plugin già installati.
+  L'unica strada è un ultimo caricamento a mano: esce una versione con la
+  chiave nuova, e ogni negozio (`/woo` li elenca) carica lo zip una volta.
+  CHIAVE RUBATA: come persa, ma subito. Si toglie `firma.json` (i negozi
+  non vedono più aggiornamenti) e si scrive a ognuno di caricare a mano la
+  versione con la chiave nuova. Finché non lo fa, chi avesse la chiave E
+  il nostro server potrebbe mandargli codice suo.
 - LE NOTIFICHE SUL TELEFONO (web push, 14 nov 2026, cantiere
   web-push): NIENTE DA FARE SUL VPS. La leva `WEB_PUSH_ATTIVO` nel
   codice è accesa, e il timbro (la chiave VAPID) lo crea il server da

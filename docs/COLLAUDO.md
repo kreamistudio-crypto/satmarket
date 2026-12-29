@@ -46,6 +46,10 @@ PRIMA che arrivino in produzione. È privata: chi non è in
   (solo col suo ok e la sua frase completa), poi la CI fino al verde e
   `pronto` come oggi. La produzione segue `pronto` su `main`, solo
   commit firmati: non cambia niente.
+- **Se il lotto porta una versione nuova del plugin WooCommerce**, prima
+  del push si firma anche lei: `python zip_plugin_woo.py firma` e il
+  commit di `plugin-woocommerce/firma.json` (il perché in
+  `docs/PRODUZIONE.md`, «LA FIRMA DEL PLUGIN WOOCOMMERCE»).
 - **Prima di una promozione, i collaudi della CI senza coincurve** (24
   ott 2026, cantiere collaudi-senza-coincurve). Il runner della CI non
   ha coincurve, il PC sì: un collaudo che lo usa nudo è verde qui e

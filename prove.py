@@ -276162,7 +276162,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     compra_ospite invito_sull_annuncio vetrina_paesi bandiera_card bz_estero annunci_tradotti
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sconto_carrello sbaratto_articolo pagina_sbaratto cashback_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_responsive sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro ordine_carrello id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi avviso_commissione incentivi_salvadanaio ricarica_salvadanaio barra_ferma incasso_premio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain metodi_in_cassa chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile mappa_sezioni feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio ramo_aste premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_canone woo_cassa mappa_unica
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sconto_carrello sbaratto_articolo pagina_sbaratto cashback_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_responsive sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro ordine_carrello id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi avviso_commissione incentivi_salvadanaio ricarica_salvadanaio barra_ferma incasso_premio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain metodi_in_cassa chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile mappa_sezioni feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio ramo_aste premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_canone woo_cassa woo_aggiorna mappa_unica
     filtro_italiano import_spagna testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -281436,7 +281436,9 @@ def prove_woo_plugin():
     # LO ZIP: i file della lista e nient'altro
     z = _zf.ZipFile(_io.BytesIO(amb["woo_zip_plugin"]()))
     prova("lo zip del plugin ha solo i file della lista",
-          sorted(amb["WOO_PLUGIN_FILE"]), sorted(z.namelist()))
+          sorted(["barattolo-woocommerce/barattolo-woocommerce.php",
+                  "barattolo-woocommerce/readme.txt",
+                  "barattolo-woocommerce/blocchi.js"]), sorted(z.namelist()))
     php = z.read("barattolo-woocommerce/barattolo-woocommerce.php").decode()
     prova("il plugin rifa' la firma come il server (stesso «tempo.corpo»)",
           True, "hash_hmac('sha256', ((string) intval($tempo)) . '.' . $corpo"
@@ -283076,7 +283078,7 @@ def prove_woo_cassa():
     prova("i tasti sw: arrivano alla cassa", True,
           "callback_woo_cassa" in _SORGENTE.replace(b2, ""))
     prova("lo zip porta anche blocchi.js", True,
-          "barattolo-woocommerce/blocchi.js" in b1)
+          "barattolo-woocommerce/blocchi.js" in __import__("zip_plugin_woo").FILE)
 
     # LE CONTROPROVE
     rotto = b2.replace("WHERE id=? AND stato IN (?,?)\",\n                      (adesso, int(chi), int(p[\"id\"])) + WOO_CASSA_IN_GARANZIA)",
@@ -283306,7 +283308,7 @@ def prove_woo_cassa():
            "'plugin_action_links_' . plugin_basename(__FILE__)" in php,
            "admin.php?page=barattolo-woo')) . '\">Impostazioni</a>'" in php))
     prova("PHP: nei testi per chi compra il nome $₿aratto resta unito",
-          (1, 6, [], []),
+          (1, 7, [], []),
           (php.count("""define('BARATTOLO_NOME', '$' . "\\u{2060}" . '₿aratto');"""),
            php.count("BARATTOLO_NOME") - 1, _nome_spezzabile(php), _nome_spezzabile(blocchi)))
     prova("controprova PHP: un titolo scritto a mano si vede", 1,
@@ -283407,7 +283409,8 @@ def prove_woo_cassa():
     def aperta(stato, pagato, sorgente=php):
         pezzi = []
         for nome in ("barattolo_euro", "barattolo_recapito", "barattolo_da_copiare",
-                     "barattolo_recapiti_html", "barattolo_prima_vista", "barattolo_cassa_riquadro"):
+                     "barattolo_recapiti_html", "barattolo_prima_vista", "barattolo_cassa_riquadro",
+                     "barattolo_ordine_vero"):
             k = sorgente.index("function " + nome + "(")
             pezzi.append(sorgente[k:sorgente.index("\n}\n", k) + 3])
         with tempfile.NamedTemporaryFile("w", suffix=".php", encoding="utf-8") as f:
@@ -283415,7 +283418,7 @@ def prove_woo_cassa():
                 function esc_html($t) { return htmlspecialchars((string) $t); }
                 function esc_attr($t) { return esc_html($t); } function esc_url($t) { return $t; }
                 function admin_url($t) { return $t; }
-                class O { function get_payment_method() { return 'x'; } function get_id() { return 1; }
+                class WC_Order {} class O extends WC_Order { function get_payment_method() { return 'x'; } function get_id() { return 1; }
                   function get_order_key() { return 'k'; } function get_order_number() { return '1'; }
                   function is_paid() { return %s; }
                   function get_meta($k) { return json_encode(array('euro' => 13, 'causale' => 'Pagamento',
@@ -283459,6 +283462,194 @@ def prove_woo_cassa():
     prova("il readme del plugin porta la versione del plugin", True,
           all(len(v) == 1 for v in versioni)
           and len({v[0] for v in versioni}) == 1)
+
+
+def prove_woo_aggiorna():
+    """IL PLUGIN SI AGGIORNA DA WORDPRESS (29 dic 2026, #145): lo zip uguale
+    ovunque, la firma fatta fuori dal server, e il plugin VERO che senza
+    quella firma non installa niente. Le controprove rompono i controlli."""
+    print("\n[il plugin WooCommerce si aggiorna: zip, firma, rifiuti]")
+    import base64 as b64
+    import hashlib
+    import io
+    import shutil
+    import subprocess
+    import tempfile
+    import zipfile
+    import zip_plugin_woo as zp
+    vero = {n: zp.leggi_disco(n).replace(b"\r\n", b"\n") for n in zp.FILE}
+    zip_vero = zp.fai_zip(vero.get)
+    prova("lo zip esce uguale anche dai file coi fine riga di Windows", zip_vero,
+          zp.fai_zip(lambda n: vero[n].replace(b"\n", b"\r\n")))
+    prova("...senza compressione e senza la data di adesso: cosi' il PC firma "
+          "quello che il VPS serve", {(zipfile.ZIP_STORED, (2026, 1, 1, 0, 0, 0), 3)},
+          {(i.compress_type, i.date_time, i.create_system)
+           for i in zipfile.ZipFile(io.BytesIO(zip_vero)).infolist()})
+    dati = zp.testata(vero.get)
+    prova("la versione e le sue novita' escono dai file del plugin", (True, True, "6.0", "7.4"),
+          (bool(re.fullmatch(r"\d+\.\d+\.\d+", dati["versione"])), len(dati["novita"]) > 0,
+           dati["requires"], dati["requires_php"]))
+
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+    chiave, altra = Ed25519PrivateKey.generate(), Ed25519PrivateKey.generate()
+
+    def nuda(k):
+        return k.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+
+    def busta(*pezzi):
+        return b"".join(len(x).to_bytes(4, "big") + x for x in pezzi)
+
+    def firma(k, versione, sha, scopo=zp.SCOPO):
+        return b64.b64encode(k.sign(b"SSHSIG" + busta(
+            scopo.encode(), b"", b"sha512",
+            hashlib.sha512(zp.messaggio(versione, sha)).digest()))).decode()
+
+    def php_della(versione):
+        t = vero[zp.FILE[0]].decode()
+        t = re.sub(r"(CHIAVI_FIRMA', ')[^']*", lambda m: m.group(1)
+                   + b64.b64encode(nuda(chiave)).decode(), t)
+        t = re.sub(r"(?m)^ \* Version: \S+$", f" * Version: {versione}", t)
+        return re.sub(r"(WOO_VERSIONE', ')[^']*", lambda m: m.group(1) + versione, t).encode()
+
+    nuovi = {**vero, zp.FILE[0]: php_della("8.0.1"),
+             zp.FILE[1]: re.sub(r"(?m)^= \S+ =$", "= 8.0.1 =", vero[zp.FILE[1]].decode(), count=1)
+             .replace("= 8.0.1 =\n", "= 8.0.1 =\n* Prova <b>finta</b>\n").encode()}
+    zip_nuovo = zp.fai_zip(nuovi.get)
+    sha = hashlib.sha256(zip_nuovo).hexdigest()
+
+    def carta(**cambi):
+        return json.dumps({"versione": "8.0.1", "sha256": sha,
+                           "firma": firma(chiave, "8.0.1", sha), **cambi}).encode()
+
+    def manca():
+        raise FileNotFoundError
+    annuncio = zp.pubblicata(nuovi.get, carta)
+    prova("firmata: il server la annuncia, con l'impronta di quello zip", ("8.0.1", sha),
+          (annuncio.get("versione"), annuncio.get("sha256")))
+    prova("senza firma, firmata un'altra versione, o ritoccato un file dopo la "
+          "firma: il server non annuncia niente", [{}, {}, {}, {}],
+          [zp.pubblicata(nuovi.get, manca), zp.pubblicata(nuovi.get, lambda: b"rotto"),
+           zp.pubblicata(nuovi.get, lambda: carta(versione="8.0.0")),
+           zp.pubblicata({**nuovi, zp.FILE[2]: b"altro"}.get, carta)])
+    armata = "\n".join(["-----BEGIN SSH SIGNATURE-----", b64.b64encode(
+        b"SSHSIG" + (1).to_bytes(4, "big") + busta(
+            busta(b"ssh-ed25519", nuda(chiave)), b"barattolo-plugin", b"", b"sha512",
+            busta(b"ssh-ed25519", b"f" * 64))).decode(), "-----END SSH SIGNATURE-----"])
+    prova("la firma di ssh-keygen si apre: chiave, scopo, firma",
+          (nuda(chiave), "barattolo-plugin", b"f" * 64), zp.apri_sshsig(armata))
+    prova("il plugin porta almeno una chiave di 32 byte", True,
+          [len(b64.b64decode(k)) for k in zp.chiavi_del_plugin(vero[zp.FILE[0]])][:1] == [32])
+    prova("la rotta della versione e quella dello zip sono fisse, e senza firma "
+          "e' un 404", (1, 1, True),
+          (_SORGENTE.count('@app.get("/plugin/barattolo-woocommerce.json")'),
+           _SORGENTE.count('@app.get("/plugin/barattolo-woocommerce.zip")'),
+           'raise HTTPException(404, "Nessuna versione firmata")' in _SORGENTE))
+
+    if not shutil.which("php"):
+        salta("gli aggiornamenti nel plugin vero", "manca php su questa macchina")
+        return
+
+    def gira(risposta, zip_=zip_nuovo, installata="8.0.0", rompi=lambda t: t):
+        with tempfile.TemporaryDirectory() as d:
+            f = os.path.join(d, "p.php")
+            with open(f, "w", encoding="utf-8") as h:
+                h.write(rompi(php_della(installata).decode()))
+            r = subprocess.run(
+                ["php", os.path.join(QUI, "plugin-woocommerce", "prove", "finto-aggiorna.php"), f],
+                input=json.dumps({"versione": risposta, "zip": None if zip_ is None
+                                  else b64.b64encode(zip_).decode()}),
+                capture_output=True, text=True, timeout=60)
+        return json.loads(r.stdout) if r.returncode == 0 and r.stdout.startswith("{") \
+            else {"errore": r.stdout + r.stderr}
+
+    def dice(**cambi):
+        return json.dumps({**annuncio, **cambi})
+    buono = gira(dice())
+    prova("PHP: la versione firmata si annuncia e si installa proprio quello zip",
+          ("8.0.1", "https://barattolo.store/plugin/barattolo-woocommerce.zip?v=8.0.1", sha),
+          ((buono.get("annuncio") or {}).get("version"), (buono.get("annuncio") or {}).get("package"),
+           buono.get("esito")))
+    prova("PHP: le novita' si leggono come testo, mai come pagina", True,
+          "<li>Prova &lt;b&gt;finta&lt;/b&gt;</li>" in str(buono.get("scheda")))
+    prova("PHP: un altro plugin non puo' passare uno zip suo, e gli altri "
+          "plugin non si toccano", ("il nostro", [False, False]),
+          (buono.get("sostituito"), buono.get("altri")))
+    url, arg = (buono.get("richieste") or [["", {}]])[0]
+    prova("PHP: la richiesta non porta ne' chiave ne' indirizzo del sito, e "
+          "aspetta al piu' 5 secondi",
+          ("https://barattolo.store/plugin/barattolo-woocommerce.json", "Barattolo-WooCommerce", 5,
+           False), (url, arg.get("user-agent"), arg.get("timeout"),
+                    "brt_" in json.dumps(arg) or "headers" in arg))
+    cattivi = {
+        "firma mancante": dice(firma=""),
+        "firma di un'altra chiave": dice(firma=firma(altra, "8.0.1", sha)),
+        "firma della chiave giusta, ma di git": dice(firma=firma(chiave, "8.0.1", sha, "git")),
+        "numero di versione cambiato": dice(versione="8.0.2"),
+        "impronta cambiata": dice(sha256="0" * 64),
+        "firma troppo corta": dice(firma="AAAA"),
+        "pagina qualunque": "<html>", "Barattolo muto": None}
+    esiti = {k: gira(v) for k, v in cattivi.items()}
+    prova("PHP: firma, versione o impronta che non tornano, o Barattolo muto: "
+          "nessun avviso e niente si installa",
+          {k: (False, "barattolo_firma") for k in cattivi},
+          {k: (e.get("annuncio"), e.get("esito")) for k, e in esiti.items()})
+    ritoccato = gira(dice(), zip_nuovo + b"x")
+    prova("PHP: lo zip ritoccato si butta, e il file non resta", ("barattolo_zip", False),
+          (ritoccato.get("esito"), ritoccato.get("resta_un_file")))
+    prova("PHP: lo zip che non arriva: niente si installa", "barattolo_zip",
+          gira(dice(), None).get("esito"))
+    prova("PHP: una versione vecchia con la sua firma vera non torna indietro",
+          "barattolo_vecchia", gira(dice(), installata="8.0.2").get("esito"))
+    php = vero[zp.FILE[0]].decode()
+    prova("PHP: se la libreria delle firme non c'e', la firma non e' buona", True,
+          "|| !is_string($firma) || !function_exists('sodium_crypto_sign_verify_detached')) {\n"
+          "        return false;" in php)
+    prova("PHP: la cassa vuole un ordine vero e in euro, prima di chiamare Barattolo", True,
+          0 < php.index("$ordine->get_currency() !== 'EUR'") < php.index("'azione' => 'crea'")
+          and php.count("!barattolo_ordine_vero($ordine)") == 4)
+
+    # LE CONTROPROVE
+    def senza(a, b):
+        def rompi(t):
+            prova("controprova: il plugin rotto e' davvero diverso", True, t.count(a) == 1)
+            return t.replace(a, b)
+        return rompi
+    prova("controprova: senza il confronto lo zip ritoccato passerebbe", True,
+          len(str(gira(dice(), zip_nuovo + b"x", rompi=senza(
+              "!$r || !hash_equals($v['sha256'], (string) hash_file('sha256', $file))",
+              "!$r")).get("esito"))) == 64)
+    prova("controprova: senza lo scopo una firma di git passerebbe", sha,
+          gira(cattivi["firma della chiave giusta, ma di git"],
+               rompi=senza("array('barattolo-plugin', ''", "array('git', ''")).get("esito"))
+    prova("controprova: senza il confronto si tornerebbe indietro", sha,
+          gira(dice(), installata="8.0.2", rompi=senza(
+              "version_compare($v['versione'], BARATTOLO_WOO_VERSIONE, '<=')", "false")).get("esito"))
+
+    # LA FIRMA CHE STA NEL REPOSITORY: quella di una versione gia' firmata
+    # non si tocca piu'. Chi cambia il plugin alza la versione, e la firma
+    # nuova la mette il PC alla promozione (docs/PRODUZIONE.md)
+    try:
+        carta_vera = json.loads(zp.leggi_disco(zp.FIRMA))
+    except OSError:
+        return
+    if carta_vera.get("versione") == dati["versione"]:
+        prova("la versione firmata non e' cambiata dopo la firma (se si': alza la "
+              "versione del plugin)", hashlib.sha256(zip_vero).hexdigest(), carta_vera.get("sha256"))
+        from cryptography.exceptions import InvalidSignature
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+        def torna(k):
+            try:
+                Ed25519PublicKey.from_public_bytes(b64.b64decode(k)).verify(
+                    b64.b64decode(carta_vera["firma"]), b"SSHSIG" + busta(
+                        b"barattolo-plugin", b"", b"sha512", hashlib.sha512(zp.messaggio(
+                            carta_vera["versione"], carta_vera["sha256"])).digest()))
+                return True
+            except InvalidSignature:
+                return False
+        prova("...ed e' firmata da una delle chiavi scritte nel plugin", True,
+              any(torna(k) for k in zp.chiavi_del_plugin(vero[zp.FILE[0]])))
 
 
 def _esce_errore(f):
@@ -284109,7 +284300,7 @@ def main():
               prove_streak_moderatori,
               prove_woo_plugin,
               prove_woo_canone,
-              prove_woo_cassa,
+              prove_woo_cassa, prove_woo_aggiorna,
               prove_cure_sbaratto_17dic,
               prove_cure_sbaratto_gruppo2,
               prove_cure_sbaratto_gruppo3,
