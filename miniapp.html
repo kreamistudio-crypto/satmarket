@@ -20728,20 +20728,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '74ba9c906e';
+const LINGUA_VER = '8a5b2fc105';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '9e53d93607';
+const LINGUA_VER_ES = '01f505025a';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '0dabe1a59c';
-const LINGUA_VER_FR = '93f7799f39';
+const LINGUA_VER_DE = '68625ae112';
+const LINGUA_VER_FR = 'c34bd40f05';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -108268,7 +108268,10 @@ function sogliaDepositoOnchainP2P(o){
    rimasto al solo moderatore): sta dentro il cassetto, ed e' quello che
    l'utente apriva a mano. Ritorna '' se non c'e' niente da dire. */
 function versatoOnchainP2P(o){
-  if (!o || o.ruolo !== 'compratore' || typeof cassettoDettP2P !== 'function') return '';
+  /* (#139) le gift card lo riusano: `altrui` per chi vende, `senzaNota`
+     perche' margine e resto del 2-di-3 li' non esistono */
+  const altrui = !!(o && o.altrui);
+  if (!o || (o.ruolo !== 'compratore' && !altrui) || typeof cassettoDettP2P !== 'function') return '';
   const inUtxo = (Array.isArray(o.utxo) ? o.utxo : []).reduce((t, u) => t + (Number(u && u.value) || 0), 0);
   const visti = Number(o.visti_sats) || 0, conf = Number(o.ricevuti_sats) || 0;
   const versato = Math.max(visti, conf, inUtxo);
@@ -108278,7 +108281,7 @@ function versatoOnchainP2P(o){
   const sats = (n, segno) => '<span class="num">' + (segno || '') + fmt(n) + '<span class="unita-sats"> sats</span></span>';
   const r = (t, v, cls) => '<div class="ctrl-riga' + (cls ? ' ' + cls : '') + '"><span>' + t
     + '</span><span class="mono">' + v + '</span></div>';
-  let righe = r('Hai versato' + (attesa ? '<span class="versato-attesa">⏳ aspetta la conferma</span>' : ''), sats(versato));
+  let righe = r((altrui ? 'Versato' : 'Hai versato') + (attesa ? '<span class="versato-attesa">⏳ aspetta la conferma</span>' : ''), sats(versato));
   let nota = '';
   if (chiesto > 0 && versato > chiesto) {
     righe += r('In più del dovuto', sats(versato - chiesto, '+'), 'versato-piu');
@@ -108296,10 +108299,11 @@ function versatoOnchainP2P(o){
   const espl = o.esploratore || (typeof onchainRete === 'function' ? onchainRete().esplora : '');
   const link = ind && espl ? '<a class="versato-mp" href="' + esc(espl) + '/address/' + esc(ind)
     + '" target="_blank" rel="noopener">🔎 Guarda il deposito su mempool ↗</a>' : '';
+  if (o.senzaNota) nota = '';
   const dentro = '<div class="ctrl-conto conto-p2p versato-conto">' + righe + '</div>'
     + (nota ? '<div class="versato-nota">' + nota + '</div>' : '') + link;
   return '<div class="p2p-cassetti versato-cassetti">'
-    + cassettoDettP2P('versato', 'Il tuo deposito', esc(fmt(versato) + ' sats'), dentro) + '</div>';
+    + cassettoDettP2P('versato', altrui ? 'Il deposito' : 'Il tuo deposito', esc(fmt(versato) + ' sats'), dentro) + '</div>';
 }
 /* PURA: la riga dei sats visti e non confermati. Sotto la soglia dice
    quanti ne mancano: «aspetto la conferma» su un deposito corto non
@@ -167986,6 +167990,8 @@ function gcDisegna(){
      di Barattolo»): la testa dice GiftBox, non Shoppy Code */
   const tit = el('gcTitolo');
   if (tit) tit.textContent = !gcAperto && gcModo && gcCartaAttuale()?.giftbox ? '🎁 GiftBox' : '🎁 Gift card Shoppy Code';
+  /* col deposito visto si intitola come lo scambio on-chain (#139) */
+  if (tit && gcAperto?.deposito) tit.innerHTML = P2P_OC_MONETA + 'Nel dettaglio';
   if (gcAperto?.pagamento && el('gcQr')) disegnaQr(el('gcQr'), gcAperto.pagamento.destination);
   gcSeguiArma();
   if (!gcAperto && gcModo) gcContoDetta();
@@ -168167,7 +168173,10 @@ function rigaScambioGiftP2P(o){
     attr: ' role="button" tabindex="0" data-id="gc-' + Number(o.id) + '" data-n="' + Number(o.id)
       + '" onclick="haptic();gcApriDettaglio(Number(this.dataset.n))"',
     stato: '<div class="p2p-scambio-stato' + tintaBigliettoScambioP2P(tinta, tocca) + '"><span>'
-      + esc(gcStatoTesto(o)) + '</span>' + agire + '</div>',
+      + esc(o.deposito && gcDepositoArrivo(o) && o.deposito.confermato ? 'Confermato in rete' : gcStatoTesto(o))
+      + '</span>' + agire
+      + (gcDepositoArrivo(o) ? '<span class="p2p-aspetta-riga">' + (o.deposito.confermato
+          ? 'Aspettiamo Bitpost' : 'Si aspetta la conferma della rete') + '</span>' : '') + '</div>',
     paga: '<div class="p2p-box p2p-paga p2p-paga-gift">🎁 ' + esc(gcNomeCarta(o)) + ' · ' + Number(o.quantity) + ' × '
       + esc(gcEuro(o.denomination)) + '</div>',
     barra});
@@ -168897,18 +168906,60 @@ function gcStatoTesto(o, d){
   d = d || o.deposito;
   if (!gcDepositoArrivo(o, d)) return o.stato_testo;
   if (d.confermato) return 'Confermato in rete: aspettiamo Bitpost';
-  return o.ruolo === 'bitworker' ? '⏳ Pagamento in arrivo' : '⏳ Pagamento inviato: in attesa di 1 conferma';
+  return o.ruolo === 'bitworker' ? 'Pagamento in arrivo' : 'Deposito inviato';
+}
+
+/* LA GRAFICA E' QUELLA DELLO SCAMBIO ON-CHAIN DEL P2P (#139, Andrea: «deve
+   avere la stessa grafica di un ordine qualunque on-chain»): il conto nel
+   riquadro del lato, il cassetto del deposito, i quattro passi, la nota
+   dello stato e il numero in fondo. Funzioni e classi sono le sue
+   (`schedaOnchainP2P`): qui ci sono solo le parole delle gift card. */
+function gcContoDepositoHTML(o, io){
+  const compra = io === 'compratore', dep = Number(o.total_sats) || 0;
+  const fee = Number(compra ? o.buyer_fee : o.bitworker_fee) || 0;
+  const base = Math.round(dep * 10000 / (10000 + Number(o.buyer_fee || 0)));
+  /* a chi vende la stessa cifra della card (`satsMieiGiftP2P`) */
+  const netto = Math.round(dep * (10000 - Number(o.bitworker_fee || 0)) / (10000 + Number(o.buyer_fee || 0)));
+  const mia = compra ? dep - base : base - netto;
+  const r = (t, v, cls) => '<div class="ctrl-riga' + (cls ? ' ' + cls : '')
+    + '"><span>' + t + '</span><span class="mono">' + v + '</span></div>';
+  const sats = (n, segno) => '<span class="num">' + (segno || '') + fmt(n) + '<span class="unita-sats"> sats</span></span>';
+  const euro = '<span class="num">' + esc(gcEuro(Number(o.denomination) * Number(o.quantity))) + '</span>';
+  const lato = compra ? 'lato-vendo' : 'lato-compro';
+  const righe = !dep ? '' : r('Sats dello scambio', sats(base, '≈ '))
+    + r('Fee P2P <b class="p2p-avviso">' + esc((fee / 100).toLocaleString('it-IT')) + '%</b>',
+        sats(mia, mia ? (compra ? '≈ +' : '≈ −') : ''));
+  return '<div class="p2p-ord ' + lato + '"><div class="ctrl-conto conto-p2p ' + lato + '">' + righe
+    + '<div class="ctrl-chiusa">'
+    + (dep ? r(compra ? 'Deposita' : 'Ricevi', compra ? sats(dep) : sats(netto, '≈ '), 'tot sats') : '')
+    + r(compra ? 'Ricevi' : 'Totale da inviare', euro, 'tot euro')
+    + '</div></div></div>';
 }
 
 function gcDepositoHTML(o, d, io){
-  let h = `<p><b>${d.confermato ? 'La rete ha confermato il deposito: aspettiamo che Bitpost lo registri.'
-    : '👀 Transazione vista in rete: in attesa di 1 conferma.'}</b></p>`;
-  if (!gcDepositoArrivo(o, d))
-    h += `<p>Visti in rete <b>${Number(d.visti).toLocaleString('it-IT')} sats</b>: ne mancano <b>${Number(d.dovuto - d.visti).toLocaleString('it-IT')} sats</b>.</p>`;
-  if (d.txid) h += `<p><a href="${esc(d.esploratore)}/tx/${esc(d.txid)}" onclick="event.preventDefault();apriLinkEsterno(this.href)">🔎 Guarda la transazione</a></p>`;
-  return h + `<p class="hint">${io === 'bitworker'
-    ? 'Non comprare ancora le carte: aspetta la conferma.'
-    : 'La pagina si aggiorna da sola. Non pagare una seconda volta.'}</p>`;
+  const compra = io === 'compratore';
+  const visto = gcDepositoArrivo(o, d);
+  /* il deposito detto coi nomi del P2P, per il suo cassetto e la sua riga */
+  const oc = {ruolo: compra ? 'compratore' : 'venditore', stato: 'preso', altrui: !compra, senzaNota: true,
+    visti_sats: d.visti, ricevuti_sats: d.confermato ? d.visti : 0, importo_sats: d.dovuto,
+    indirizzo: {indirizzo: d.indirizzo}, esploratore: d.esploratore};
+  const passi = [
+    {t: 'Ordine preso', d: compra ? 'Deposita i sats' : 'Chi compra deposita i sats'},
+    {t: 'Sats bloccati', d: 'Nel deposito di Bitpost'},
+    {t: 'Carte comprate', d: compra ? 'Chi vende le regala a Bitpost' : 'Le regali all\'email dell\'ordine'},
+    {t: 'Scambio concluso', d: compra ? 'Le carte funzionano' : 'I sats sono arrivati a te'}];
+  let testo = d.confermato && visto
+    ? 'La rete ha confermato il deposito: aspettiamo che Bitpost lo registri.'
+    : !compra ? `Chi compra sta depositando ${fmt(d.dovuto)} sats. Ti avvisiamo appena sono confermati: allora compri le carte.`
+    : visto ? `La rete ha visto i tuoi <b>${fmt(d.visti)} sats</b>: `
+      + 'si aspetta la conferma, di solito entro un\'ora. Non depositare di nuovo. Con una conferma lo scambio va avanti.'
+    : `Deposita <b>${fmt(d.dovuto)} sats</b>.`;
+  if (!(d.confermato && visto)) testo += '<br>' + rigaVistiOnchainP2P(oc, 'si aspetta');
+  return gcContoDepositoHTML(o, io)
+    + versatoOnchainP2P(oc)
+    + passiScambioHTML({steps: passi.map(p => ({t: esc(p.t), d: esc(p.d)})), progress: 0}, -1)
+    + '<div class="pe-card"><h3>' + esc(d.confermato && visto ? gcStatoTesto(o, d) : 'Preso: si aspetta il deposito')
+    + '</h3><p>' + (visto || !compra ? '<span class="p2p-aspetta">✋ Aspetta</span> ' : '') + testo + '</p></div>';
 }
 
 /* LA PAGINA SI AGGIORNA DA SOLA (#139) finche' un mio ordine e' «da pagare»
@@ -168953,11 +169004,12 @@ function gcDettaglioHTML(){
   let h = `<div class="gc-box">
     <button type="button" class="btn ghost" onclick="gcAperto=null;gcDisegna()">← Indietro</button>
     <h4>#${id} · ${Number(o.quantity)} × ${esc(gcEuro(o.denomination))} ${esc(gcNomeCarta(a))}</h4>
-    <p><b>${esc(gcStatoTesto(o, a.deposito))}</b></p>
-    <p class="hint">Sei ${io === 'compratore' ? 'chi compra' : 'chi vende'} ·
-      commissioni: chi compra ${esc(gcParte(o.buyer_fee, Number(gcStato?.quota_totale || 0)))}, chi vende ${esc(gcParte(o.bitworker_fee, Number(gcStato?.quota_totale || 0)))}${o.total_sats ? ` · deposito ${Number(o.total_sats).toLocaleString('it-IT')} sats` : ''}</p>`;
+`;
   const dep = a.deposito, arrivo = gcDepositoArrivo(o, dep);
   if (dep) h += gcDepositoHTML(o, dep, io);
+  else h += `<p><b>${esc(o.stato_testo)}</b></p>
+    <p class="hint">Sei ${io === 'compratore' ? 'chi compra' : 'chi vende'} ·
+      commissioni: chi compra ${esc(gcParte(o.buyer_fee, Number(gcStato?.quota_totale || 0)))}, chi vende ${esc(gcParte(o.bitworker_fee, Number(gcStato?.quota_totale || 0)))}${o.total_sats ? ` · deposito ${Number(o.total_sats).toLocaleString('it-IT')} sats` : ''}</p>`;
   if (io === 'compratore' && st === 2 && a.pagamento && !arrivo) {
     const p = a.pagamento;
     h += `<p>Paga <b>esattamente ${Number(p.amount_sats).toLocaleString('it-IT')} sats</b>, in una sola transazione:</p>
@@ -169005,6 +169057,7 @@ function gcDettaglioHTML(){
   if (a.incasso) h += gcIncassoHTML(id, a.incasso);
   for (const f of a.firme || [])
     h += `<button type="button" class="btn orange" onclick="gcFirma(${id}, ${Number(f.sessione)})">✍️ Firma l'incasso (${Number(f.importo || 0).toLocaleString('it-IT')} sats)</button>`;
+  if (dep) h += rigaNumeroScambioP2P(id);
   return h + '</div>';
 }
 
