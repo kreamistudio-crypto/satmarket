@@ -2476,3 +2476,9 @@ frase: Il plugin di Barattolo per WooCommerce ora si aggiorna da WordPress, come
 dove: Sul tuo sito, in Plugin. Per averlo si carica lo zip a mano un'ultima volta (versione 1.2.0): Profilo → «Quando vendi» → «🧩 $₿aratto sul tuo sito» → «⬇️ Scarica il plugin».
 leva: nessuna
 pubblico: no
+
+## 2026-12-29 · locker-amazon
+frase: Ora nel mercatino si può scegliere anche un locker Amazon: chi vende ordinando su Amazon lo accende nel Profilo, chi compra lo sceglie alla cassa e trova il codice di ritiro nell'ordine.
+dove: Chi vende: Profilo → «📦 Come spedisci» → «Amazon». Chi compra: alla cassa, «Punto di ritiro».
+leva: nessuna
+pubblico: sì

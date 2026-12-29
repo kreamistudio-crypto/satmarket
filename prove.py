@@ -258,7 +258,8 @@ def gemelli_corrieri(amb=None):
         i = src.index(ancora)
         exec(src[i:src.index("\n\n", i)], amb)
     for nome in ("reti_punto", "corrieri_della_rete",
-                 "corriere_compatibile", "frase_corriere_sbagliato"):
+                 "corriere_compatibile", "frase_corriere_sbagliato",
+                 "tipo_della_rete"):
         exec(pezzo(nome), amb)
     return amb
 
@@ -11564,7 +11565,7 @@ def prove_busta_ritiro():
           True, "(o.viaPunto && !o.puntoBarattolo && "
                 "o.emailCorrierePresente) ?" in _riga_spunta)
     _senza = ("(o.viaPunto && !o.puntoBarattolo && "
-              "!o.emailCorrierePresente) ? `<div class=\"hint\"")
+              "!o.emailCorrierePresente && o.retePunto !== RETE_AMAZON) ? `<div class=\"hint\"")
     prova("...e senza, al suo posto la riga «arriverà a te», PRIMA del "
           "«Segna come spedito»", (1, True),
           (mini.count(_senza),
@@ -14528,7 +14529,7 @@ def prove_email_corriere():
     # costruzione lo stopPropagation del contenitore e la cascata
     # rete → tipo → punto, invece di un cassetto suo
     prova("client: il campo vive dentro il cassetto del punto", True,
-          "? campoDove + campoEmail : ''" in mini)
+          "? campoDove + (suAmazon ? '' : campoEmail) : ''" in mini)
     # ⚠️ `emailForzata` RESTA DEL SOLO ORDINE: in cassa non c'e' un
     # gesto su cui appoggiare una domanda («ritocca Salva») — l'unico
     # bottone e' «Paga», e li' una domanda sarebbe una guardia. La
@@ -24550,7 +24551,8 @@ def prove_vetrina_reti_punto():
            "RETE_BARATTOLO": "Barattolo",
            "RETE_DEL_CORRIERE": {"InPost": "InPost",
                                  "Poste Italiane": "Poste Italiane",
-                                 "SDA": "Poste Italiane"}}
+                                 "SDA": "Poste Italiane",
+                                 "Amazon": "Amazon"}}
     exec(pezzo("reti_venditore"), amb)
     exec(pezzo("reti_punto"), amb)
     arr = pezzo("arricchisci_righe_vetrina")
@@ -27005,8 +27007,9 @@ def prove_forma_tracking():
     # punto. Il fatto, mai l'istruzione.
     prova("la riga del codice: una costante", 1,
           src.count("const RIGA_CODICE_CORRIERE"))
-    prova("...detta nei due pannelli", 2,
-          src.count("${RIGA_CODICE_CORRIERE}"))
+    prova("...detta nei due pannelli, dal giudice che sa di Amazon", (2, 1),
+          (src.count("${rigaCodice(o)}"),
+           src.count("RIGA_CODICE_AMAZON : RIGA_CODICE_CORRIERE;")))
     prova("...e dice il fatto, non l'istruzione", True,
           "ai recapiti che hai indicato come destinatario" in src
           and "metti i tuoi recapiti" not in src)
@@ -30241,8 +30244,8 @@ def prove_reti_corriere():
     # ordine fra loro — stanno scritte in `utenti.spedizionieri` e in
     # `ordini.rete_punto`, e la serializzazione segue la tupla.
     prova("il catalogo di prova e' quello VERO del server",
-          ("Barattolo", "InPost", "Poste Italiane", "SDA", "BRT", "GLS",
-           "DHL", "UPS", "Altro"),
+          ("Barattolo", "InPost", "Poste Italiane", "SDA", "Amazon", "BRT",
+           "GLS", "DHL", "UPS", "Altro"),
           amb["SPEDIZIONIERI"])
     # LA RETE DI CASA E' IN TESTA, e non e' un vezzo: l'ordine della
     # tupla governa la serializzazione, quindi e' quel che decide come
@@ -30493,8 +30496,9 @@ def prove_reti_corriere():
     rami = [codice(pezzo(f)) for f in ("compra", "_compra_set")]
     prova("il tipo si legge dal payload nei due rami d'acquisto",
           [1, 1],
-          [c.count('tipo_punto_da_payload(d.get("tipo_punto"))')
-           for c in rami])
+          [" ".join(c.split()).count(
+              'tipo_della_rete(rete, tipo_punto_da_payload( '
+              'd.get("tipo_punto")))') for c in rami])
     # E SULLA RETE DI CASA IL TIPO NON SI CHIEDE, che dietro un punto
     # nostro c'e' sempre una persona: e' il catalogo a dirlo, e il
     # giudice non viene nemmeno interrogato. La prova sta accanto alla
@@ -30591,7 +30595,7 @@ def prove_reti_corriere():
     prova("...e vale SEMPRE sulla via punto (non dipende dalle reti)",
           True, "d?.via === 'punto' && !d.tipoPunto" in mini)
     prova("il tipo viaggia sempre nel body sulla via punto", True,
-          "out.tipo_punto = acqDati.tipoPunto || ''" in mini)
+          "out.tipo_punto = tipoPuntoCassa(acqDati);" in mini)
     prova("la scelta e' DUE FILE e non una matrice rete×tipo", True,
           "Che tipo di punto?" in mini and "Con quale corriere?" in mini)
     # e le pillole del tipo portano la SOLA etichetta del catalogo: se
@@ -32747,6 +32751,19 @@ def prove_punti_corrieri():
           reti_punto(["Poste Italiane"]))
     prova("SDA da' i punti Poste, anche da sola", ["Poste Italiane"],
           reti_punto(["SDA"]))
+    prova("Amazon da' i locker Amazon", ["Amazon"], reti_punto(["Amazon", "DHL"]))
+    # I LOCKER AMAZON (29 dic 2026, #146): sempre locker, qualunque cosa
+    # dica il client; sulle altre reti il tipo resta quello scelto
+    prova("il tipo su Amazon e' sempre locker, altrove quello scelto",
+          ["locker", "locker", "banco", "", "locker"],
+          [amb["tipo_della_rete"](r, t) for r, t in (
+              ("Amazon", ""), ("Amazon", "banco"), ("InPost", "banco"),
+              ("InPost", ""), ("Poste Italiane", "locker"))])
+    prova("...e lo chiedono tutti e quattro i posti che scrivono il tipo", 4,
+          src.count("tipo_della_rete(") - src.count("def tipo_della_rete("))
+    prova("la rete Amazon si chiama uguale nel server e nella pagina", (1, 1),
+          (src.count('\nRETE_AMAZON = "Amazon"\n'),
+           mini.count("\nconst RETE_AMAZON = 'Amazon';\n")))
     prova("Poste e SDA insieme: la rete e' UNA", ["Poste Italiane"],
           reti_punto(["Poste Italiane", "SDA"]))
     prova("InPost da' InPost", ["InPost"], reti_punto(["InPost"]))
@@ -32769,6 +32786,9 @@ def prove_punti_corrieri():
         ("InPost", "Poste Italiane", False),
         ("InPost", "SDA", False),
         ("InPost", "BRT", False),
+        ("Amazon", "Amazon", True),
+        ("Amazon", "InPost", False),
+        ("InPost", "Amazon", False),
         # di persona non c'e' una rete da confrontare
         ("InPost", "Consegna a mano", True),
         ("Poste Italiane", "Ritiro in zona", True),
@@ -32778,7 +32798,7 @@ def prove_punti_corrieri():
         ("Altro", "GLS", True),
         ("Barattolo", "BRT", True),
     ]
-    prova("il giudice risponde giusto sui quindici casi",
+    prova("il giudice risponde giusto sui diciotto casi",
           [c[2] for c in casi], [compatibile(c[0], c[1]) for c in casi])
     prova("la frase dice chi accetta, cosa succede e le due uscite",
           "Questo punto accetta solo Poste Italiane/SDA: con DHL il "
@@ -32855,8 +32875,8 @@ def prove_punti_corrieri():
           src.count("await avvisa_corrieri_per_punti()"))
     i = src.index("MSG_CORRIERI_PUNTI = (")
     msg = src[i:src.index("\n\n", i)]
-    prova("il messaggio dice la regola: i tre corrieri che danno i "
-          "punti", True, "Poste Italiane, " in msg and "SDA o InPost"
+    prova("il messaggio dice la regola: i corrieri che danno i "
+          "punti", True, "Poste Italiane, " in msg and "SDA, InPost o Amazon"
           in msg)
     prova("...e che senza si vende lo stesso", True,
           "si vendono lo stesso" in msg)
@@ -32881,7 +32901,7 @@ def prove_punti_corrieri():
     prova("il foglio dei corrieri dice che non e' obbligatorio", True,
           "Non è\n      obbligatorio" in foglio)
     prova("...e cosa si guadagna a dichiararli", True,
-          "Poste Italiane, SDA o InPost" in foglio
+          "Poste Italiane, SDA, InPost o Amazon" in foglio
           and "punto di\n      ritiro" in foglio)
     prova("...e resta mai bloccante: «Pubblica lo stesso» c'e'", True,
           'onclick="pubblicaLoStesso()"' in mini)
@@ -33205,7 +33225,7 @@ def prove_punto_ritiro_ui():
           "const nTipo = sceglieRete ? 2 : 1;" in ra
           and "${passo(1, 'Con quale corriere?')}" in ra
           and "${passo(nTipo, 'Che tipo di punto?')}" in ra
-          and "passo(nTipo + 1, cercaIP" in ra
+          and "passo(suAmazon ? nTipo : nTipo + 1, cercaIP" in ra
           and "`Dove? Nome o indirizzo ${cosaDove}" in ra)
     prova("cassa: il consiglio del locker sta sotto le due opzioni e tace "
           "a locker scelto", True,
@@ -33218,7 +33238,8 @@ def prove_punto_ritiro_ui():
     mp = pezzo_js(mini, "function mappePunti(", "\n}\n")
     prova("mappePunti: la nota resta di serie (l'ordine), si spegne a richiesta",
           True, "conNota = true" in mp
-          and "(conNota ? `<div class=\"hint\" style=\"margin-top:6px\">${NOTA_LOCKER}</div>` : '')" in mp)
+          and "(conNota ? `<div class=\"hint\" style=\"margin-top:6px\">${" in mp
+          and "? NOTA_LOCKER_AMAZON : NOTA_LOCKER}</div>` : '')" in mp)
 
     # --- l'ordine del compratore: i gesti ridisegnano il SOLO pannello --
     st = pezzo_js(mini, "function setTipoPuntoOrdine(t){", "\n}\n")
@@ -33254,11 +33275,18 @@ def prove_punto_ritiro_ui():
         i = mini.index(f"const {nome} = ")
         return mini[i:mini.index(";\n", i) + 2]
     pezzi = "".join(costante(n) for n in (
-        "esc", "TIPI_PUNTO", "MAPPE_PUNTI", "NOTA_LOCKER", "RETE_MAPPA"))
+        "esc", "TIPI_PUNTO", "MAPPE_PUNTI", "NOTA_LOCKER", "RETE_MAPPA",
+        "RETE_AMAZON", "NOTA_LOCKER_AMAZON"))
     pezzi += "".join(pezzo_js(mini, f, "\n}\n") + "\n}\n" for f in (
         "function nomePunto(", "function retiMappe(", "function fraseReti(",
         "function mappePunti(", "function linkMappePunti(",
-        "function pannelloPuntoOrdine(o){"))
+        "function pannelloPuntoOrdine(o){",
+        "function retePerSalvare(", "function tipoPuntoCassa(",
+        "function puntoSalvatoPer(", "function applicaPuntoSalvato(",
+        "function setReteAcquisto(", "function apriMappaCassa("))
+    pezzi += "const RETE_BARATTOLO = 'Barattolo';\n" + "".join(costante(n) for n in (
+        "INPOST_CODICE", "RIGA_CODICE_CORRIERE", "RIGA_CODICE_AMAZON", "rigaCodice"))
+    pezzi += pezzo_js(mini, "function inpostSalvatoBuono(", "\n}\n") + "\n}\n"
     i = mini.index("let puntoOrdineAperto = 0;")
     pezzi = mini[i:mini.index("\n", mini.index("let puntoOrdineBozza", i)) + 1] + pezzi
     # I PUNTI INPOST VERI (18 dic 2026): la ricerca dentro il pannello,
@@ -33283,6 +33311,27 @@ puntoOrdineAperto = 0; puntoOrdineBozza = null;
 out.senza = pannelloPuntoOrdine(Object.assign({}, base, {puntoRitiro: ''}));
 out.obiezione = pannelloPuntoOrdine(Object.assign({}, base, {puntoObiettatoIl: 123}));
 out.altroAperto = (puntoOrdineAperto = 9, pannelloPuntoOrdine(base));
+// I LOCKER AMAZON (29 dic 2026, #146)
+puntoOrdineAperto = 7;
+out.amazon = pannelloPuntoOrdine(Object.assign({}, base, {retePunto: 'Amazon', puntoRitiro: 'Locker Amazon Via Po 2'}));
+out.codice = [rigaCodice({retePunto: 'Amazon'}), rigaCodice({retePunto: 'InPost'})];
+out.nota = [mappePunti(['Amazon']), mappePunti(['Amazon', 'Poste Italiane']), mappePunti(['Amazon'], 'x', false)];
+// la cassa: il passaggio di rete, e cosa si manda
+const haptic = () => {}, renderAcquisto = () => {}, el = () => null, apriMappaPunti = () => {};
+const giro = (d, gesto) => { acqDati = Object.assign({via: 'punto', punto: '', tipoPunto: '', rete: '',
+    puntoToccato: false, preventivo: {reti: ['InPost', 'Poste Italiane', 'Amazon'], punti_salvati: [
+      {rete: 'Poste Italiane', tipo: 'banco', punto: 'Punto Poste Via Po 1'}]}}, d);
+  gesto(); const r = [acqDati.rete, acqDati.punto, acqDati.tipoPunto, tipoPuntoCassa(acqDati)];
+  acqDati = null; return r; };
+out.giri = [
+  giro({rete: 'InPost', tipoPunto: 'banco', punto: 'Bar Sport', puntoToccato: true}, () => setReteAcquisto('Amazon')),
+  giro({rete: 'Amazon', punto: 'Locker Amazon Rho', puntoToccato: true}, () => setReteAcquisto('InPost')),
+  giro({rete: 'Amazon', punto: 'Locker Amazon Rho', puntoToccato: true}, () => setReteAcquisto('Poste Italiane')),
+  giro({rete: 'Amazon', punto: 'Locker Amazon Rho', puntoToccato: true}, () => setReteAcquisto('Amazon')),
+  giro({rete: 'InPost', tipoPunto: 'banco', punto: 'Bar Sport', puntoToccato: true}, () => setReteAcquisto('Poste Italiane')),
+  giro({rete: 'Amazon'}, () => apriMappaCassa('inpost')),
+  giro({rete: 'InPost', tipoPunto: 'banco'}, () => apriMappaCassa('amazon')),
+];
 puntoOrdineAperto = 7;
 inpostPuntiOn = true;
 out.ricerca = pannelloPuntoOrdine(base);
@@ -33319,6 +33368,35 @@ process.stdout.write(JSON.stringify(out));
           (ha(o["obiezione"], "puntoRitiroInp"), ha(o["obiezione"], "chiudiPuntoOrdine()")))
     prova("aperto un ALTRO ordine, questo resta chiuso", False,
           ha(o["altroAperto"], "puntoRitiroInp"))
+    # --- I LOCKER AMAZON (29 dic 2026, #146) ---
+    prova("Amazon nell'ordine: niente «locker o punto?», la mappa sua, la nota sua",
+          (True, True, False, True, True, False),
+          (ha(o["amazon"], "puntoRitiroInp"), ha(o["amazon"], "Es. Via Roma 1, Pavia"),
+           ha(o["amazon"], "setTipoPuntoOrdine"), ha(o["amazon"], "Trova un locker Amazon"),
+           ha(o["amazon"], "Scegli un locker con lo schermo"), ha(o["amazon"], "Trova un Punto Poste")))
+    prova("...mentre sulle altre reti il tipo si sceglie ancora", True,
+          ha(o["aperto"], "setTipoPuntoOrdine"))
+    prova("la nota Amazon solo quando la mappa e' quella, e a richiesta tace",
+          [True, False, False], [ha(n, "Scegli un locker con lo schermo") for n in o["nota"]])
+    prova("la riga del codice a chi vende: Amazon la sua, gli altri quella di ieri",
+          ["Il codice di ritiro te lo manda Amazon: incollalo nell'ordine appena arriva, "
+           "chi compra ha 3 giorni per ritirare.",
+           "Il codice di ritiro te lo manda il corriere ai recapiti che hai indicato come "
+           "destinatario, quando il pacco arriva al punto."], o["codice"])
+    prova("cassa: da e verso Amazon il punto scritto non resta, il tipo e' sempre locker",
+          [["Amazon", "", "", "locker"], ["InPost", "", "", ""],
+           ["Poste Italiane", "Punto Poste Via Po 1", "banco", "banco"],
+           ["Amazon", "Locker Amazon Rho", "", "locker"],
+           ["Poste Italiane", "Bar Sport", "banco", "banco"],
+           ["InPost", "", "", ""], ["Amazon", "", "banco", "locker"]], o["giri"])
+    prova("cassa: su Amazon ne' tipo ne' email, e l'email non parte", (1, 1, 1, True),
+          (ra.count("${suAmazon ? '' : scelteTipo}"), ra.count("(suAmazon ? '' : campoEmail)"),
+           ra.count("${suAmazon ? `<div class=\"acq-nota\">${NOTA_LOCKER_AMAZON}</div>` : ''}"),
+           "&& retePerSalvare(acqDati) !== RETE_AMAZON)" in pezzo_js(mini, "function corpoConsegna(", "\n}")))
+    prova("Profilo: la riga che dice quando spuntare Amazon, sotto le pillole", True,
+          rs.index("corrieriDichiarabili().map(pill)")
+          < rs.index("📮 Amazon: solo per i pacchi che ordini su Amazon e fai arrivare a chi compra.")
+          < rs.index("bloccoSpedStd()}"))
     prova("InPost a leva spenta: niente ricerca, il pannello di ieri", False,
           ha(o["aperto"], "inpostQ_ord"))
     prova("InPost a leva accesa: «🔎 Cerca» sopra la casella", (True, True, True),
@@ -33677,9 +33755,9 @@ def prove_punti_salvati():
     prova("la riga che offre di ricordare non compare in DEMO ne' in "
           "vetrina", True, "DEMO || VETRINA" in riga)
     prova("...ne' senza rete o senza tipo", True,
-          "!rete || !d.tipoPunto" in riga)
+          "!rete || !tipo" in riga)
     prova("...ne' quando quel punto e' gia' salvato", True,
-          "gia.punto === punto && gia.tipo === d.tipoPunto" in riga)
+          "gia.punto === punto && gia.tipo === tipo" in riga)
     prova("...e quando ce n'e' uno diverso lo DICE che sostituisce",
           True, "Aggiorna il punto salvato per" in riga)
     prova("la rete viaggia in un data-, mai dentro l'onclick", True,
@@ -33697,7 +33775,9 @@ def prove_punti_salvati():
           True, "acqDati.puntoToccato=true;aggiornaRigaRicorda()" in mini)
     prova("la rete sotto cui si salva ha un giudice UNO", 1,
           mini.count("function retePerSalvare"))
-    prova("...e lo chiamano il render e l'aggiornamento in place", 2,
+    # (29 dic 2026, #146) piu' i tre che chiedono «e' Amazon?»
+    prova("...e lo chiamano il render, l'aggiornamento in place e chi "
+          "chiede se e' Amazon", 5,
           mini.count("retePerSalvare(")
           - mini.count("function retePerSalvare("))
     cass = fetta("function renderPuntiRitiro(){")
@@ -33725,7 +33805,7 @@ def prove_punti_salvati():
     # legge PRIMA di trovarlo — sotto le pillole del tipo e sopra il
     # campo, che con le scelte non ancora fatte non c'e' nemmeno.
     prova("...e sta sotto le pillole del tipo, prima del campo", True,
-          "${scelteRete}${scelteTipo}${rigaPuntoAltrove(d, reti)}" in mini)
+          "${scelteRete}${suAmazon ? '' : scelteTipo}${rigaPuntoAltrove(d, reti)}" in mini)
     prova("il perimetro e' il venditore che le reti le ha DICHIARATE",
           True, "if (!reti.length) return '';" in alt)
     prova("...e tace quando un punto buono per lui c'e' gia'", True,
@@ -34236,7 +34316,7 @@ def prove_pagina_acquisto():
           True, "const doveRiga = rigaCasa ?" in mini3
           and "${esc(doveRiga)}" in mini3)
     prova("...e il nome del punto passa anch'esso da esc()",
-          True, "? nomePunto(d.tipoPunto, d.rete) : 'Punto di ritiro');" in mini3
+          True, "? nomePunto(tipoPuntoCassa(d), d.rete) : 'Punto di ritiro');" in mini3
           and '<span class="punto-cosa">${esc(testaRiga)}</span>' in mini3)
     prova("...e a cedere coi puntini e' l'indirizzo, mai il Cambia",
           True, ".punto-testo{flex:1 1 auto;min-width:0;" in mini3)
@@ -34314,7 +34394,7 @@ def prove_pagina_acquisto():
     # due la soddisfa.
     prova("sesto giro: il gate delle scelte esiste", True,
           "const scelteFatte = (!sceglieRete || !!d.rete) "
-          "&& (!!casa || !!d.tipoPunto)" in mini3)
+          "&& (!!casa || !!tipoDove)" in mini3)
     # ⚠️ L'ANCORA SI FERMA AL GATE e non elenca cosa c'e' dentro: dal
     # cantiere dell'email alla cassa (ago 2026) sotto quel gate ci
     # sono DUE campi — il dove e l'email, che eredita cosi' la stessa
@@ -34353,6 +34433,12 @@ def prove_pagina_acquisto():
         # `scelteFatte` al solo `!!d.tipoPunto`.
         (["Barattolo"],       {"rete": "",       "tipoPunto": "",
                                "preventivo": {"punti_barattolo": []}},   True),
+        # su Amazon (29 dic 2026) il tipo e' sempre «locker»: il campo
+        # c'e' appena la rete e' quella, da sola o scelta fra due
+        (["Amazon"],          {"rete": "",       "tipoPunto": ""},       True),
+        (["InPost", "Amazon"], {"rete": "Amazon", "tipoPunto": ""},      True),
+        (["InPost", "Amazon"], {"rete": "",      "tipoPunto": ""},       False),
+        (["InPost", "Amazon"], {"rete": "InPost", "tipoPunto": ""},      False),
     ]
     if not _node4:
         salta("il gate del campo risponde giusto", "node non installato")
@@ -34372,8 +34458,14 @@ def prove_pagina_acquisto():
                            mini3.index(" ? campoDove")]
             _prog4 = ("const RETE_BARATTOLO = 'Barattolo';\n"
                       + pezzo_js(mini3, "function puntiDiCasa(", "\n}")
-                      + "\n}\n"
-                      + "function campoCe(reti, d){" + _sr4 + _sc4 + _sf4
+                      + "\n}\nconst RETE_AMAZON = 'Amazon';\n"
+                      + pezzo_js(mini3, "function retePerSalvare(", "\n}") + "\n}\n"
+                      + pezzo_js(mini3, "function tipoPuntoCassa(", "\n}") + "\n}\n"
+                      + "function campoCe(reti, d){"
+                      # nella pagina le reti stanno DENTRO il preventivo
+                      + "d = {...d, preventivo: {...d.preventivo, reti}};"
+                      + _sr4 + _sc4
+                      + "const tipoDove = tipoPuntoCassa(d);" + _sf4
                       + " return !!" + _cond4 + ";}\n"
                       "const casi = "
                       + _js4.dumps([[r, d] for r, d, _a in _casi4])
@@ -34390,7 +34482,7 @@ def prove_pagina_acquisto():
                        else f"ERRORE: {_r4.stderr[:120]}")
         except ValueError as _e4:
             _esiti4 = f"ANCORA PERSA: {_e4}"
-        prova("...e il gate risponde giusto sugli otto casi",
+        prova("...e il gate risponde giusto sui tredici casi",
               [a for _r5, _d5, a in _casi4], _esiti4)
 
     # 5quater-ter. LE DUE RIGHE TOLTE DALLA PAGINA (ago 2026,
@@ -35423,7 +35515,7 @@ console.log(JSON.stringify(r));
     # spariva sotto il dito di chi aveva appena chiesto una mappa
     prova("...senza far sparire il campo: il tipo gia' scelto resta",
           True, "if (tipo && !acqDati.tipoPunto) {" in _amc
-          and _amc.index("const tipo = acqDati.tipoPunto;")
+          and _amc.index("const tipo = acqDati.rete === RETE_AMAZON ? '' : acqDati.tipoPunto;")
           < _amc.index("    setReteAcquisto(rete);"))
     prova("...e la rete di quella mappa la dice il giudice unico", True,
           "retiMappe(acqDati?.preventivo?.reti || [])" in _amc
@@ -35478,6 +35570,11 @@ console.log(JSON.stringify(r));
         # la stringa nuda, che e' come la chiama il campo dell'ordine
         # quando la rete c'e': la normalizzazione vive nel giudice
         ("InPost",                  _F6 + _B6("InPost") + ".",         1),
+        # (29 dic 2026, #146) tre reti: «A, B e C»
+        (["InPost", "Poste Italiane", "Amazon"],
+         _F6 + _B6("InPost") + ", " + _B6("Poste Italiane") + " e "
+         + _B6("Amazon") + ".",                                        3),
+        (["Amazon"],                _F6 + _B6("Amazon") + ".",         1),
     ]
     if not _node6:
         salta("i due giudici delle reti rispondono giusto",
@@ -35492,6 +35589,8 @@ console.log(JSON.stringify(r));
             _rmap6 = _rmap6[:_rmap6.index("\n")]
             _prog6 = (
                 _esc6 + _cost6 + "\n" + _rmap6 + "\n"
+                + mini[mini.index("const RETE_AMAZON = "):
+                       mini.index("const CORRIERI_SENZA_RETE")] + "\n"
                 + pezzo_js(mini, "function retiMappe(reti){", "\n}") + "}\n"
                 + pezzo_js(mini, "function fraseReti(reti){", "\n}") + "}\n"
                 + pezzo_js(mini, "function mappePunti(reti, gesto = "
@@ -35513,7 +35612,7 @@ console.log(JSON.stringify(r));
                      else f"ERRORE: {_r6.stderr[:200]}")
         except ValueError as _e6:
             _out6 = f"ANCORA PERSA: {_e6}"
-        prova("i due giudici delle reti rispondono giusto sui sette casi",
+        prova("i due giudici delle reti rispondono giusto sui nove casi",
               [[f, b] for _r6b, f, b in _casi6],
               [[o[0], o[1]] for o in _out6]
               if isinstance(_out6, list) else _out6)
@@ -41187,7 +41286,7 @@ def prove_canale_bot():
                   _SORGENTE.index("\n", _SORGENTE.index("SPEDIZIONIERI = ("))])
     cap["RETE_BARATTOLO"] = "Barattolo"
     cap["RETE_DEL_CORRIERE"] = {"InPost": "InPost", "Poste Italiane": "Poste Italiane",
-                                "SDA": "Poste Italiane"}
+                                "SDA": "Poste Italiane", "Amazon": "Amazon"}
     cap["rete_barattolo_viva"] = lambda: False
     for f in ("_bech32_polymod", "npub_to_hex",
               "hex_to_npub", "chiave_nostr_provata", "_npub_breve",
@@ -45838,6 +45937,9 @@ def prove_tracciamento_nei_messaggi():
                             T + "1Z999AA10123456784"),
         "InPost":          ("6300 0123 4567 8901 2345 6789",
                             T + "630001234567890123456789"),
+        # (29 dic 2026, #146) Amazon non ha una forma sua in
+        # FORME_TRACKING: se trackbot non lo conosce lo dice lui
+        "Amazon":          ("it 2512 345678", T + "IT2512345678"),
         # sotto il filtro di trackbot il link c'e' lo stesso: il filtro
         # decide le PAROLE della didascalia, mai la presenza del link
         "Altro corriere":  ("abc_12", T + "ABC12"),
@@ -140699,7 +140801,7 @@ def prove_punti_barattolo():
     else:
         pezzi = "\n".join(
             pezzo_js(mini, "function %s(" % n, "\n}") + "\n}"
-            for n in ("puntiDiCasa", "puntoDiCasaScelto",
+            for n in ("puntiDiCasa", "puntoDiCasaScelto", "retePerSalvare",
                       "tipoPuntoMancante", "puntoDiCasaMancante"))
         P = [{"id": "da-mario", "nome": "Da Mario",
               "indirizzo": "Via Roma 1", "comune": "Milano (MI)"}]
@@ -140734,6 +140836,12 @@ def prove_punti_barattolo():
              None, False),
             ("tipoPuntoMancante", d(preventivo=pre(["InPost"], [])),
              None, True),
+            # su Amazon il tipo non manca mai: e' un locker
+            ("tipoPuntoMancante", d(preventivo=pre(["Amazon"], [])),
+             None, False),
+            ("tipoPuntoMancante",
+             d(rete="Amazon", preventivo=pre(["InPost", "Amazon"], [])),
+             None, False),
             ("puntoDiCasaMancante", d(preventivo=pre(["Barattolo"], P)),
              None, True),
             ("puntoDiCasaMancante",
@@ -140746,7 +140854,7 @@ def prove_punti_barattolo():
             ("puntoDiCasaMancante",
              d(via="casa", preventivo=pre(["Barattolo"], P)), None, False),
         ]
-        prog = ("const RETE_BARATTOLO = 'Barattolo';\n" + pezzi
+        prog = ("const RETE_BARATTOLO = 'Barattolo', RETE_AMAZON = 'Amazon';\n" + pezzi
                 + "\nconst casi = " + json.dumps(
                     [[f, dd, r] for f, dd, r, _a in casi])
                 + ";console.log(JSON.stringify(casi.map(([f,dd,r]) =>"
@@ -140762,7 +140870,7 @@ def prove_punti_barattolo():
         os.unlink(f.name)
         esiti = (json.loads(r.stdout.strip()) if r.returncode == 0
                  else "ERRORE: %s" % r.stderr[:150])
-        prova("i giudici del client rispondono giusto sui tredici casi",
+        prova("i giudici del client rispondono giusto sui quindici casi",
               [a for _f, _d, _r, a in casi], esiti)
 
     # il punto scelto: dal catalogo del preventivo, mai ricomposto
@@ -149960,7 +150068,7 @@ def prove_dati_spedizione_copia():
     costanti = [mini[_it:mini.index("];", _it) + 2]] + [
         re.search(r, mini).group(0) for r in (
             r"const COPIA_PICCOLA = \{[^}]*\};", r"const spedInCorso = new Set\(\);",
-            r"const spedProvato = new Set\(\);")] + [
+            r"const spedProvato = new Set\(\);", r"const RETE_AMAZON = 'Amazon';")] + [
         # la frase della casella, che `casellaIndirizzo` scrive
         pezzo_js(mini, "const CONFERMA_INDIRIZZO = ",
                  "\nfunction casellaIndirizzo")]
@@ -150161,7 +150269,8 @@ const CASI = {
             nienteTuttoONiente: letta.indexOf('user-select:all') < 0,
             chiusaMostra: chiusa.indexOf('mostraEmailCorriere(this)') >= 0
                           && chiusa.indexOf('p2p-recapito') < 0,
-            casa: pannelloEmailCorriere(Object.assign({}, PUNTO, {puntoBarattolo: 1})),
+            casa: pannelloEmailCorriere(Object.assign({}, PUNTO, {puntoBarattolo: 1}))
+                  + pannelloEmailCorriere(Object.assign({}, PUNTO, {retePunto: 'Amazon'})),
             admin: pannelloEmailCorriere(Object.assign({}, PUNTO, {role: 'admin'}))};
   },
   emailCompratore(){

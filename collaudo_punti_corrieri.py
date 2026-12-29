@@ -362,6 +362,74 @@ def prove_corrieri_giusti():
           "InPost", riga(r["ordine_id"])["rete_punto"])
 
 
+def prove_locker_amazon():
+    """I LOCKER AMAZON (29 dic 2026, #146, dal caso di Roland): chi vende
+    ordina il pacco su Amazon e lo fa arrivare al locker di chi compra."""
+    print("\n── I LOCKER AMAZON ──")
+    aid, bid = semina(["Amazon"])
+    con = SRV.db()
+    u = con.execute("SELECT spedizionieri FROM utenti WHERE tg_id=222").fetchone()
+    con.close()
+    prova("Amazon si spunta fra i corrieri, e resta scritto", "|Amazon|",
+          u["spedizionieri"])
+    prova("la cassa offre il punto, con la rete Amazon",
+          (["casa", "punto"], ["Amazon"]),
+          (vie(preventivo(aid)), preventivo(aid).get("reti")))
+    r = al_punto(aid, tipo_punto="", punto_ritiro="Locker Amazon Via Po 2, Rho")
+    o = riga(r["ordine_id"])
+    prova("si compra senza dire il tipo: l'ordine nasce «locker» Amazon",
+          ("Amazon", "locker", 1, "Locker Amazon Via Po 2, Rho"),
+          (o["rete_punto"], o["tipo_punto"], o["via_punto"], o["punto_ritiro"]))
+    prova("...e chi dicesse «banco» ha un locker lo stesso", "locker",
+          riga(al_punto(aid, tipo_punto="banco")["ordine_id"])["tipo_punto"])
+    come(111)
+    rs = chiama(SRV.compra, {
+        "righe": [{"annuncio_id": aid, "quantita": 1},
+                  {"annuncio_id": bid, "quantita": 1}],
+        "consegna": "spedizione", "spedizione_via": "punto",
+        "tipo_punto": "banco", "punto_ritiro": "Locker Amazon Via Po 2, Rho"})
+    prova("...anche dal carrello", ("Amazon", "locker"),
+          (riga(rs["ordine_id"])["rete_punto"], riga(rs["ordine_id"])["tipo_punto"]))
+    oid = r["ordine_id"]
+    tocca(oid, stato="locked")
+    # il venditore propone un altro locker Amazon: testo libero, nessun
+    # elenco da controllare (era il muro di Roland)
+    come(222)
+    esegui(SRV.obietta_punto, oid, None, "", "",
+           corpo={"motivo": "altro", "nota": "",
+                  "proposte": ["Locker Amazon Esselunga, Pavia"]})
+    prova("chi vende puo' consigliare un altro locker Amazon", True,
+          "Esselunga" in (riga(oid)["punto_proposte"] or ""))
+    come(111)
+    esegui(SRV.indica_punto_ritiro, oid, None, "", "",
+           corpo={"punto_ritiro": "Locker Amazon Esselunga, Pavia",
+                  "tipo_punto": "banco"})
+    prova("...e chi compra lo cambia dall'ordine: resta un locker",
+          ("Locker Amazon Esselunga, Pavia", "locker"),
+          (riga(oid)["punto_ritiro"], riga(oid)["tipo_punto"]))
+    alza("con InPost verso un locker Amazon ci si ferma",
+         lambda: spedisci(oid, "InPost"), "accetta solo Amazon")
+    spedisci(oid, "Amazon")
+    prova("...con Amazon parte", ("shipped", "Amazon"),
+          (riga(oid)["stato"], riga(oid)["corriere"]))
+    aid, _ = semina(["InPost", "Amazon"])
+    alza("con due reti chi compra dice quale",
+         lambda: al_punto(aid), "scegli con quale corriere")
+    prova("...e sull'altra rete il tipo resta quello scelto",
+          ("InPost", "banco"),
+          (lambda x: (x["rete_punto"], x["tipo_punto"]))(
+              riga(al_punto(aid, rete_punto="InPost")["ordine_id"])))
+    come(111)
+    s = chiama(SRV.salva_punto_ritiro, {"rete": "Amazon", "tipo": "",
+                                        "punto": "Locker Amazon Via Po 2, Rho"})
+    prova("il punto si ricorda, come locker",
+          [("Amazon", "locker", "Locker Amazon Via Po 2, Rho")],
+          [(p["rete"], p["tipo"], p["punto"])
+           for p in (s.get("punti") or s.get("punti_ritiro") or [])
+           if p["rete"] == "Amazon"])
+    chiama(SRV.salva_punto_ritiro, {"rete": "Amazon", "punto": ""})
+
+
 def prove_segna_spedito():
     print("\n── «SEGNA COME SPEDITO»: il corriere sbagliato si ferma ──")
     aid, _ = semina(["Poste Italiane", "DHL"])
@@ -736,6 +804,7 @@ def main():
     prove_senza_corrieri()
     prove_corrieri_senza_mappa()
     prove_corrieri_giusti()
+    prove_locker_amazon()
     prove_segna_spedito()
     prove_accordo_altrove()
     prove_ordini_di_prima()

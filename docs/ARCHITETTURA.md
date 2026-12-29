@@ -21773,13 +21773,15 @@
   rifiuta il pacco, disputa. Barattolo non aveva avvisato nessuno dei
   due, e in disputa il punto non si leggeva da nessuna parte).
   IL CATALOGO DICE I CORRIERI: `SPEDIZIONIERI` = Barattolo, InPost,
-  Poste Italiane, SDA, BRT, GLS, DHL, UPS, Altro. Le voci di ieri
+  Poste Italiane, SDA, Amazon (29 dic 2026), BRT, GLS, DHL, UPS, Altro.
+  Le voci di ieri
   restano con lo stesso nome (stanno in `utenti.spedizionieri` e in
   `ordini.rete_punto`): si è aggiunto, non rinominato, e nessuna
   migrazione. La tupla sta su UNA riga apposta: i banchi di `prove.py`
   la leggono dal sorgente fino al primo a capo.
   LA TABELLA È UNA: `RETE_DEL_CORRIERE` (InPost → InPost; Poste
-  Italiane e SDA → Poste Italiane), col suo SPECCHIO nel client tenuto
+  Italiane e SDA → Poste Italiane; Amazon → Amazon, sempre `locker`:
+  `tipo_della_rete`, vedi Cantieri «Il locker Amazon»), col suo SPECCHIO nel client tenuto
   in pari da una prova che li confronta girando. La leggono in due:
   `reti_punto(corrieri dichiarati)` — le reti di punti che si offrono
   alla cassa; lista vuota = la via punto NON si offre — e

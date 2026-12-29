@@ -46442,7 +46442,7 @@ TAGLIE_PACCO = ("busta", "piccolo", "medio", "grande", "ingombrante")
 # SU UNA RIGA SOLA, anche se e' lunga: i banchi di prove.py la leggono
 # dal sorgente fino al primo a capo, e una tupla spezzata li farebbe
 # esplodere tutti per una questione d'impaginazione.
-SPEDIZIONIERI = ("Barattolo", "InPost", "Poste Italiane", "SDA", "BRT", "GLS", "DHL", "UPS", "Altro")
+SPEDIZIONIERI = ("Barattolo", "InPost", "Poste Italiane", "SDA", "Amazon", "BRT", "GLS", "DHL", "UPS", "Altro")
 
 # A QUALE RETE DI PUNTI CONSEGNA OGNI CORRIERE: la tabella UNICA della
 # compatibilita', letta da chi offre la via punto alla cassa
@@ -46455,7 +46455,13 @@ SPEDIZIONIERI = ("Barattolo", "InPost", "Poste Italiane", "SDA", "BRT", "GLS", "
 # MAPPE_PUNTI del client.
 RETE_DEL_CORRIERE = {"InPost": "InPost",
                      "Poste Italiane": "Poste Italiane",
-                     "SDA": "Poste Italiane"}
+                     "SDA": "Poste Italiane",
+                     "Amazon": "Amazon"}
+# I LOCKER AMAZON (29 dic 2026, #146): prendono solo pacchi ordinati su
+# Amazon, quindi li spunta chi ordina la' e fa arrivare il pacco a chi
+# compra. E' SEMPRE un locker (il punto Amazon col banco vuole il
+# documento di chi ha ordinato), e il codice arriva a chi ha ordinato.
+RETE_AMAZON = "Amazon"
 
 
 # ------------------- I PUNTI DI RITIRO DI BARATTOLO -----------------
@@ -46886,6 +46892,13 @@ def tipo_punto_da_payload(grezzo: str) -> str:
         raise HTTPException(400, "Tipo di punto sconosciuto: "
                             + ", ".join(ID_TIPI_PUNTO))
     return scelto
+
+
+def tipo_della_rete(rete: str, tipo: str) -> str:
+    """Il tipo di punto che vale su questa rete: su Amazon e' sempre un
+    locker, qualunque cosa dica il client (29 dic 2026, #146); altrove
+    resta quello scelto."""
+    return "locker" if rete == RETE_AMAZON else tipo
 
 
 def _reti_serializza(scelte) -> str:
@@ -71003,7 +71016,8 @@ async def _compra_set(user: dict, d: dict, gruppo: dict | None = None) -> dict:
             pid, testo = punto_barattolo_da_payload(
                 d.get("punto_barattolo"), rete)
             tipo = (TIPO_PUNTO_BARATTOLO if pid
-                    else tipo_punto_da_payload(d.get("tipo_punto")))
+                    else tipo_della_rete(rete, tipo_punto_da_payload(
+                        d.get("tipo_punto"))))
         except HTTPException:
             con.close()
             raise
@@ -78413,7 +78427,8 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
             pid, testo = punto_barattolo_da_payload(
                 d.get("punto_barattolo"), rete)
             tipo = (TIPO_PUNTO_BARATTOLO if pid
-                    else tipo_punto_da_payload(d.get("tipo_punto")))
+                    else tipo_della_rete(rete, tipo_punto_da_payload(
+                        d.get("tipo_punto"))))
         except HTTPException:
             con.close()
             raise
@@ -80789,6 +80804,7 @@ async def indica_punto_ritiro(ordine_id: int, req: Request,
     # cancellare un tipo che qualcuno aveva scelto.
     tipo = tipo_punto_da_payload(d.get("tipo_punto")) \
         if "tipo_punto" in d else (o["tipo_punto"] or "")
+    tipo = tipo_della_rete(o["rete_punto"] or "", tipo)
     # I PUNTI INPOST VERI (18 dic 2026): anche la correzione passa dal
     # giudice — e' la porta da cui il punto inesistente dell'ordine
     # #328 sarebbe rientrato. Qui sopra solo letture.
@@ -92115,7 +92131,7 @@ async def salva_punto_ritiro(req: Request,
         raise HTTPException(400, "Rete sconosciuta: "
                             + ", ".join(SPEDIZIONIERI))
     punto = _testo_punto(d.get("punto"))
-    tipo = tipo_punto_da_payload(d.get("tipo"))
+    tipo = tipo_della_rete(rete, tipo_punto_da_payload(d.get("tipo")))
     if punto and not tipo:
         raise HTTPException(400, "Dicci se è un locker automatico o un "
                                  "punto col banco")
@@ -155094,7 +155110,7 @@ MSG_CORRIERI_PUNTI = (
     "punti.</b>\n\n"
     "Chi compra può scegliere un locker o un punto di ritiro "
     "solo se dichiari un corriere che ci consegna: Poste Italiane, "
-    "SDA o InPost. Senza, i tuoi annunci si vendono lo stesso, con la "
+    "SDA, InPost o Amazon. Senza, i tuoi annunci si vendono lo stesso, con la "
     "consegna a un indirizzo.\n\n"
     "Li scegli in Profilo → «📦 Come spedisci».")
 
