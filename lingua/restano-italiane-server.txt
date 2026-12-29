@@ -52,7 +52,11 @@ Data annullata da chi organizza:
 # Il comando /woo, solo per i moderatori.
 /woo @username paga
 per tornare alla garanzia · senza pagare il plugin:
-per farlo pagare come gli altri (vanno bene anche la npub, il numero dell'account o il codice del negozio)
+per farlo pagare come gli altri · se qualcosa non va:
+blocca i pagamenti nuovi e i sats in garanzia,
+li riapre (vanno bene anche la npub, il numero dell'account o il codice del negozio)
+⛔ {}: niente pagamenti nuovi, e i sats in garanzia restano fermi finché non scrivi
+✅ {}: la cassa riparte, e i sats con la garanzia finita arrivano al negozio.
 la chiave compare nel suo Profilo quando ha pagato ({} € l'anno)
 la chiave è nel suo Profilo
 · scaduto il

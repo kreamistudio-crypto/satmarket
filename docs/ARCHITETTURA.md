@@ -43080,6 +43080,27 @@ CANTIERI, «Il plugin WooCommerce». I pezzi:
   sommano. `woo_canone_giro` (in `_orologio_woo`) avvisa 7 giorni prima e
   alla scadenza, una volta l'uno. `/woo @utente gratis`, `/woo @utente
   cassa gratis`, `/woo @utente paga`.
+· SI COMPRA DA SOLI (29 dic 2026, #137; leva `WOO_ACQUISTO_LIBERO`): la
+  pagina `/plugin-woocommerce` (`plugin_woo` dentro Telegram, vista
+  `pluginwoo`), «solo $₿aratto». `GET /api/woo/acquisto` = prezzo per tutti
+  e i propri siti; `POST /api/woo/acquista {sito}` guarda che il sito abbia
+  WooCommerce (`_woo_risponde`, dal tubo unico), dice di no prima della
+  fattura, e segna l'indirizzo in `woo_acquisti`. All'incasso `_woo_attiva`
+  crea la chiave e, se manca, la riga di `connettori` con lo stato
+  'plugin' e senza credenziali: non e' un catalogo (giro, lista, conto e
+  pausa la saltano), e chi poi collega il catalogo riusa quella riga.
+  `da_admin` = 0 vuol dire «comprata da solo», e tiene tre freni: la cassa
+  si apre solo dopo che il plugin di quel sito ha risposto
+  (`_woo_da_provare`); aperti e in garanzia insieme non passano
+  `WOO_NUOVO_MAX_EURO` (500) piu' quanto si e' gia' chiuso bene
+  (`woo_nuovo_tetto`, nel preventivo e nella crea; da solo si ferma a
+  2.500, `WOO_NUOVO_CRESCE_MAX`); un `/woo` di un
+  moderatore li toglie tutti e due. `/woo @utente ferma` / `riparti`
+  (`woo_plugin.fermo`): niente pagamenti nuovi, e il giro non libera la
+  garanzia; un account bandito vale come fermo (`_woo_fermo`). `ferma` e
+  `spento` chiudono anche il SITO (`woo_canone.chiuso`, `_woo_chiuso`): chi
+  ce l'ha non riattiva e non compra altro da solo. `spento` disfa
+  l'acquisto, se il plugin non aveva mai risposto.
 · IL MESSAGGIO: POST https al sito `/wp-json/barattolo/v1/evento`, dal
   tubo unico `chiama_api_negozio` (ora con un corpo), firmato HMAC-SHA256
   su "<tempo>.<corpo>" (`woo_firma`), intestazioni X-Barattolo-Tempo e
@@ -43253,7 +43274,10 @@ server.py; il perche' in CANTIERI, «La cassa WooCommerce». I pezzi:
   ordini che la cassa prende adesso, [[da, a], …], con lo stesso giudice
   del preventivo.
 · SECONDA REVISIONE (14 dic sera): tetto per pagamento WOO_CASSA_MAX_EURO
-  (250 di serie, la cifra di Andrea) e WOO_CASSA_SCADUTI_ORA (3 scaduti da
+  (dal 29 dic 2026 0 = nessuno, Andrea: «Non deve esserci sto limite»;
+  al suo posto, sopra WOO_CASSA_GRANDE_CENT, un ordine aperto alla volta per
+  negozio e per chi vende, la pausa dei grandi dopo un annullato, i
+  moderatori a 2 ore) e WOO_CASSA_SCADUTI_ORA (3 scaduti da
   soli in un'ora per negozio = cassa ferma un'ora), in preventivo e crea;
   `woo_cassa_in_corso` (pagamenti non chiusi, garanzia compresa, + eventi
   in coda) ferma `/woo spento` E `scollega_connettore`, che mettono
