@@ -2191,7 +2191,6 @@ BITPOST_API_BASE = "https://www.bitpost.shop/api/v1/barattolo"
 BITPOST_API_KEY = "INCOLLA_QUI_LA_CHIAVE_BITPOST"
 BITPOST_WEBHOOK_SEGRETO = "INCOLLA_QUI_IL_SEGRETO_DEL_WEBHOOK"
 BITPOST_MAX_EURO = 250
-BITPOST_QUOTA_TOTALE = 500   # la commissione di Bitpost (5%): lo slider va da 0 a qui
 # ── LA GIFTBOX (15 dic 2026): sotto «Compra subito, in sats» c'e' solo
 # THE GIFT CARD di Shoppy Code; i 59 marchi restano spenti finche' il
 # riscatto non c'e' (con Bitrefill). True li rimette in vendita.

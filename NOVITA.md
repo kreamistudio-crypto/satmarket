@@ -2512,3 +2512,9 @@ frase: Hai pagato con $₿aratto sul sito di un negozio? Ora, se vuoi, porti l'o
 dove: Sul sito del negozio, nella pagina dell'ordine, dopo «Ho pagato con …»: «Continua su Barattolo». Poi in Barattolo, scheda «Ordini», «🛍️ Dai siti dei negozi». Serve il plugin 1.2.1.
 leva: nessuna
 pubblico: no
+
+## 2026-12-29 · giftcard-commissione
+frase: Quando chiedi, vendi o compri una gift card vedi la commissione di Bitpost di oggi e la parte di ciascuno prima di confermare; se cambia mentre ordini, l'ordine te lo dice prima del deposito.
+dove: P2P → una card «Gift card» → «Pubblica la richiesta» o «Compra» → il conto in fondo al modulo, la conferma e il dettaglio dell'ordine.
+leva: BITPOST_ATTIVO spenta di serie
+pubblico: no
