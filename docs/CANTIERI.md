@@ -106142,3 +106142,26 @@ DECISO. Testi approvati da Andrea il 29 dic. Nessuna leva: chi non vuole Amazon 
 SCARTATO. Punti Amazon col banco: vogliono il documento di chi ha ordinato. Il controllo che il locker esista: non c'è un elenco pubblico. Cambiare rete a un ordine già nato: resta l'accordo in chat.
 PROVATO. Prove delle sezioni scelte dai file toccati, in quattro pezzi; `collaudo_punti_corrieri` con la scena Amazon (Profilo, preventivo, acquisto, carrello, proposta di chi vende, spedizione, punto salvato) e sei collaudi vicini; sette rotture apposta, tutte rosse; cassa e ordine nel browser a 390 px.
 MAI PROVATO. Dal vivo, su un telefono, con un pacco vero. L'indirizzo della mappa (`amazon.it/ulp/view`) viene dalle ricerche: da qui la pagina non si apre, va guardata. I fatti su Amazon vengono da guide sul web, non da Amazon.
+
+## Gift card: il deposito in attesa si vede subito (29 dic 2026, #139)
+
+**La causa.** Barattolo non guardava mai l'indirizzo del deposito: sapeva del
+pagamento solo dallo stato di Bitpost (webhook, o rilettura al tocco), non
+salvava né mostrava il txid, la pagina non si aggiornava da sola e la lista
+leggeva lo stato dal database. Il P2P on-chain invece chiede a mempool.
+
+**La scelta.** A stato 2 e 3 il server guarda l'indirizzo dato da
+`/payment` di Bitpost con `onchain_mempool_utxo`, **sempre su mainnet**
+(Bitpost è sui sats veri anche dal collaudo) e scrive txid, sats e conferma
+in colonne `dep_*`. È solo da mostrare: chi dice che il pagamento vale resta
+Bitpost. Due riallineamenti: la pagina aperta ogni 30 s (secchio
+`bitpost_segui`, per non consumare quello dei gesti) e una ronda ogni minuto
+per gli ordini a stato 2 e 3. Poiché ora la rilettura può arrivare prima del
+webhook, manda lei gli avvisi del cambio di stato; il webhook dopo tace, e un
+webhook «da pagare / in conferma» in ritardo non riporta indietro l'ordine.
+Col deposito intero in rete spariscono QR, «Annulla» e «Rinuncia», e il
+server rifiuta l'annullo.
+
+**Da guardare.** Se Bitpost a stato 3 non desse più `/payment`, un ordine di
+cui non si è mai letto l'indirizzo resta senza link (non provato: nessuna
+richiesta a Bitpost vero).

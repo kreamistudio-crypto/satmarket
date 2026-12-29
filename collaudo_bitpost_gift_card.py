@@ -152,6 +152,15 @@ def main():
     SRV.BITPOST_API_KEY = "bpk_cartone"
     SRV.BITPOST_WEBHOOK_SEGRETO = SEGRETO
     SRV._frena = lambda *a, **k: None
+    # mempool di cartone: le monete dell'indirizzo del deposito (#139)
+    rete = {"utxo": [], "muta": False, "chiesto": []}
+
+    async def utxo_finte(indirizzo, base=""):
+        rete["chiesto"].append((indirizzo, base))
+        if rete["muta"]:
+            raise OSError("muta")
+        return rete["utxo"]
+    SRV.onchain_mempool_utxo = utxo_finte
 
     print("\n[il cancello]")
     SRV.BITPOST_ATTIVO = False
@@ -233,6 +242,84 @@ def main():
     banco.come(222, admin=True)
     prova("il Bitworker il pagamento non lo vede", False,
           "pagamento" in c.get(f"/api/bitpost/ordini/{oid}").json())
+
+    print("\n[il deposito in attesa (#139)]")
+    TX = "cd" * 32
+    moneta = {"txid": TX, "vout": 0, "value": 11532,
+              "status": {"confirmed": False}}
+
+    def vista(chi):
+        banco.come(chi, admin=True)
+        return c.get(f"/api/bitpost/ordini/{oid}").json()
+
+    def riga_db():
+        con = SRV.db()
+        try:
+            return con.execute("SELECT stato FROM bitpost_ordini WHERE id=?",
+                               (oid,)).fetchone()[0]
+        finally:
+            con.close()
+
+    prova("niente in rete: niente deposito", False, "deposito" in vista(111))
+    prova("...guardato su mempool di MAINNET, all'indirizzo del pagamento",
+          ("bc1qfintofintofinto", "https://mempool.space/api"), rete["chiesto"][-1])
+    rete["utxo"] = [dict(moneta, value=5000)]
+    d = vista(111)
+    prova("pagato a meta': si dice quanto, l'annulla resta", (5000, 11532),
+          (d["deposito"]["visti"], d["deposito"]["dovuto"]))
+    rete["utxo"] = [moneta]
+    d = vista(111)
+    prova("visto senza conferme: chi paga ha transazione ed esploratore",
+          (TX, 11532, False, "https://mempool.space"),
+          tuple(d["deposito"][k] for k in ("txid", "visti", "confermato", "esploratore")))
+    prova("...ma per Bitpost e' ancora da pagare (decide lui)", (2, 2),
+          (d["ordine"]["status"]["id"], riga_db()))
+    d = vista(222)
+    prova("la vede anche chi vende, senza pagamento ne' cose da comprare",
+          (TX, False, None),
+          (d["deposito"]["txid"], "pagamento" in d, d["ordine"].get("purchase")))
+    prova("...e sta nella sua card, senza aprire l'ordine", TX,
+          c.get("/api/bitpost/stato").json()["miei"][0]["deposito"]["txid"])
+    prova("...e non puo' rinunciare prima della conferma", 409,
+          c.post(f"/api/bitpost/ordini/{oid}/annulla").status_code)
+    banco.come(111, admin=True)
+    prova("...ne' chi compra annullare", 409,
+          c.post(f"/api/bitpost/ordini/{oid}/annulla").status_code)
+    rete["muta"] = True
+    prova("mempool muto: resta l'ultima lettura", TX, vista(111)["deposito"]["txid"])
+    rete["muta"] = False
+
+    # l'avviso di Bitpost non arriva: ci pensa la ronda
+    in_conferma = dict(finto.ordini[oid])
+    finto.stato(in_conferma, 3, "Confirming")
+    finto.ordini[oid] = in_conferma
+    banco.DETTO.clear()
+    asyncio.run(SRV._bitpost_ronda_depositi())
+    prova("avviso mancante: la ronda porta lo stato avanti e avvisa chi vende",
+          (3, [222]), (riga_db(), [x[0] for x in banco.DETTO]))
+    corpo, t = busta("order.status_changed", {"reason": "x", "order": in_conferma},
+                     "ev-tardi-3", "2026-11-20T10:02:00Z")
+    c.post("/api/bitpost/webhook", content=corpo, headers=t)
+    prova("avviso in ritardo: nessun doppione", 1, len(banco.DETTO))
+    corpo, t = busta("order.status_changed",
+                     {"reason": "x", "order": dict(in_conferma, status={"id": 2})},
+                     "ev-tardi-2", "2026-11-20T10:03:00Z")
+    c.post("/api/bitpost/webhook", content=corpo, headers=t)
+    prova("...e uno «da pagare» in ritardo non riporta indietro", 3, riga_db())
+    rete["utxo"] = [dict(moneta, status={"confirmed": True})]
+    d = vista(111)
+    prova("confermata in rete ma Bitpost non ancora: in conferma, non pagato",
+          (True, 3), (d["deposito"]["confermato"], d["ordine"]["status"]["id"]))
+    rete["utxo"] = []
+    con = SRV._bitpost_db()
+    SRV._bitpost_applica(con, dict(in_conferma, status={"id": 1}))
+    prova("tornato in bacheca: l'indirizzo e la transazione di prima si scordano",
+          ("", "", 0), tuple(con.execute("SELECT dep_indirizzo, dep_txid, dep_visti FROM "
+                                         "bitpost_ordini WHERE id=?", (oid,)).fetchone()))
+    SRV._bitpost_applica(con, in_conferma)
+    con.commit()
+    con.close()
+    banco.come(222, admin=True)
 
     print("\n[il webhook: la firma]")
     o = dict(finto.ordini[oid])

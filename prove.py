@@ -170846,7 +170846,7 @@ def prove_freni():
            # la xpub dedicata 5 all'ora, un indirizzo di prova 20 all'ora
            "onchain_xpub": (5, 3600), "onchain_indirizzo": (20, 3600),
            # le gift card di Bitpost (20 nov 2026): ogni tocco chiama Bitpost
-           "bitpost": (120, 3600),
+           "bitpost": (120, 3600), "bitpost_segui": (300, 3600),
            # il wallet unico (2 nov 2026 sera): registrare l'impronta 20
            # all'ora, prenotare il numero di un cambio 120 all'ora
            "wallet_unico": (20, 3600), "wallet_casa": (20, 3600), "wallet_cassetta": (30, 3600), "sessioni_attive": (30, 3600), "wallet_numero": (120, 3600),
