@@ -5994,6 +5994,7 @@ pubblico: no
 frase: Hai un sito WooCommerce? Ora il plugin per incassare sats con $₿aratto lo compri da solo: scrivi l'indirizzo del tuo sito, paghi 49 € l'anno in sats, e la chiave è subito tua. I tuoi clienti pagano in euro.
 dove: barattolo.store/plugin-woocommerce, oppure Profilo → «Quando vendi» → «🧩 $₿aratto sul tuo sito».
 leva: WOO_ACQUISTO_LIBERO accesa di serie
+pubblico: no
 
 <!-- pezzo novita-405 | novita -->
 ## Novità · 2026-12-29 · giftcard-deposito-in-attesa
