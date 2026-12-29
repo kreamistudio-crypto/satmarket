@@ -20728,20 +20728,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'e1f7a658db';
+const LINGUA_VER = '74ba9c906e';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'e8fa4c79de';
+const LINGUA_VER_ES = '9e53d93607';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '08a08283f8';
-const LINGUA_VER_FR = 'e2921c7cfa';
+const LINGUA_VER_DE = '0dabe1a59c';
+const LINGUA_VER_FR = '93f7799f39';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -167986,7 +167986,8 @@ function gcDisegna(){
      di Barattolo»): la testa dice GiftBox, non Shoppy Code */
   const tit = el('gcTitolo');
   if (tit) tit.textContent = !gcAperto && gcModo && gcCartaAttuale()?.giftbox ? '🎁 GiftBox' : '🎁 Gift card Shoppy Code';
-  if (gcAperto?.pagamento) disegnaQr(el('gcQr'), gcAperto.pagamento.destination);
+  if (gcAperto?.pagamento && el('gcQr')) disegnaQr(el('gcQr'), gcAperto.pagamento.destination);
+  gcSeguiArma();
   if (!gcAperto && gcModo) gcContoDetta();
 }
 
@@ -168036,6 +168037,7 @@ async function caricaGiftP2P(){
   try { gcStato = await gcApi('/stato'); }
   catch(e){ /* il libro resta quello di Mostro; si riprova al giro dopo */ }
   finally { gcCaricoP2P = false; gcStatoAt = Date.now(); }
+  gcSeguiArma();
   if (['view-p2p', 'view-p2pmiei'].includes(vistaAttivaP2P())) renderP2P();
 }
 
@@ -168121,6 +168123,9 @@ function righeGiftMieiP2P(){
    piu' a me, ma i sats si dicono ricevuti solo a ordine concluso (10) */
 function gruppoGiftP2P(o, adesso){
   const st = Number(o.status?.id), vendo = o.ruolo === 'bitworker';
+  /* deposito gia' in rete (#139): non tocca piu' a chi compra */
+  const dep = o.deposito;
+  if (st === 2 && dep && dep.dovuto > 0 && dep.visti >= dep.dovuto) return 'corso';
   if (st === 1) return Number(o.scade) && Number(o.scade) <= (adesso || Date.now() / 1000) ? 'morti' : 'libro';
   if (st === 10) return 'fatti';
   if (st === 11 || st === 15) return 'morti';
@@ -168162,7 +168167,7 @@ function rigaScambioGiftP2P(o){
     attr: ' role="button" tabindex="0" data-id="gc-' + Number(o.id) + '" data-n="' + Number(o.id)
       + '" onclick="haptic();gcApriDettaglio(Number(this.dataset.n))"',
     stato: '<div class="p2p-scambio-stato' + tintaBigliettoScambioP2P(tinta, tocca) + '"><span>'
-      + esc(o.stato_testo) + '</span>' + agire + '</div>',
+      + esc(gcStatoTesto(o)) + '</span>' + agire + '</div>',
     paga: '<div class="p2p-box p2p-paga p2p-paga-gift">🎁 ' + esc(gcNomeCarta(o)) + ' · ' + Number(o.quantity) + ' × '
       + esc(gcEuro(o.denomination)) + '</div>',
     barra});
@@ -168822,7 +168827,7 @@ function gcListaHTML(lista, bacheca){
       <div><b>${Number(o.quantity)} × ${esc(gcEuro(o.denomination))}</b> ${esc(gcNomeCarta(o))}
         <small>#${Number(o.id)} · ${o.ruolo === 'compratore' ? 'compri tu'
           : o.ruolo === 'bitworker' ? 'vendi tu' : `commissione per te ${esc(gcParte(o.bitworker_fee, Number(gcStato?.quota_totale || 0)))}`}${gcScadeTesto(o)}</small></div>
-      <div class="gc-stato">${esc(o.stato_testo)}</div>
+      <div class="gc-stato">${esc(gcStatoTesto(o))}</div>
       ${bacheca ? `<button type="button" class="btn ghost" onclick="event.stopPropagation();gcPrendi(${Number(o.id)}, this)">Vendi</button>` : ''}
     </div>`).join('');
 }
@@ -168880,16 +168885,80 @@ async function gcApri(id){
   gcDisegna();
 }
 
+/* IL DEPOSITO IN ATTESA (#139): quel che il server vede su mempool mentre
+   Bitpost dice ancora «da pagare» o «in conferma». Si mostra e basta: che
+   il pagamento valga lo dice solo Bitpost. */
+function gcDepositoArrivo(o, d){
+  d = d || o.deposito;
+  return !!d && d.dovuto > 0 && d.visti >= d.dovuto;
+}
+
+function gcStatoTesto(o, d){
+  d = d || o.deposito;
+  if (!gcDepositoArrivo(o, d)) return o.stato_testo;
+  if (d.confermato) return 'Confermato in rete: aspettiamo Bitpost';
+  return o.ruolo === 'bitworker' ? '⏳ Pagamento in arrivo' : '⏳ Pagamento inviato: in attesa di 1 conferma';
+}
+
+function gcDepositoHTML(o, d, io){
+  let h = `<p><b>${d.confermato ? 'La rete ha confermato il deposito: aspettiamo che Bitpost lo registri.'
+    : '👀 Transazione vista in rete: in attesa di 1 conferma.'}</b></p>`;
+  if (!gcDepositoArrivo(o, d))
+    h += `<p>Visti in rete <b>${Number(d.visti).toLocaleString('it-IT')} sats</b>: ne mancano <b>${Number(d.dovuto - d.visti).toLocaleString('it-IT')} sats</b>.</p>`;
+  if (d.txid) h += `<p><a href="${esc(d.esploratore)}/tx/${esc(d.txid)}" onclick="event.preventDefault();apriLinkEsterno(this.href)">🔎 Guarda la transazione</a></p>`;
+  return h + `<p class="hint">${io === 'bitworker'
+    ? 'Non comprare ancora le carte: aspetta la conferma.'
+    : 'La pagina si aggiorna da sola. Non pagare una seconda volta.'}</p>`;
+}
+
+/* LA PAGINA SI AGGIORNA DA SOLA (#139) finche' un mio ordine e' «da pagare»
+   o «in conferma»: il dettaglio aperto, o le card di «I miei scambi» */
+const GC_SEGUI_MS = 30000;
+let gcSegui = 0;
+function gcDaSeguire(o){ return [2, 3].includes(Number(o?.status?.id)); }
+function gcSeguiArma(){
+  if (!gcSegui) gcSegui = setTimeout(gcSeguiBattito, GC_SEGUI_MS);
+}
+async function gcSeguiBattito(){
+  gcSegui = 0;
+  const vista = vistaAttivaP2P();
+  const aperto = vista === 'view-giftcard' && gcAperto && gcDaSeguire(gcAperto.ordine);
+  const inLista = vista === 'view-p2pmiei' || (vista === 'view-giftcard' && !gcAperto && !gcModo);
+  const lista = inLista && (gcStato?.miei || []).some(gcDaSeguire);
+  if (!aperto && !lista) return;
+  if (document.visibilityState !== 'hidden') {
+    try {
+      if (aperto) {
+        const id = gcAperto.ordine.id;
+        const d = await gcApi(`/ordini/${id}?segui=1`);
+        if (gcAperto?.ordine?.id === id && JSON.stringify(d) !== JSON.stringify(gcAperto)) {
+          /* a stato cambiato si riapre per intero: carte e incasso */
+          if (d.ordine.status?.id !== gcAperto.ordine.status?.id) await gcApri(id);
+          else { gcAperto = d; gcDisegna(); }
+        }
+      } else {
+        const nuovo = await gcApi('/stato?segui=1');
+        const cambiato = JSON.stringify(nuovo.miei) !== JSON.stringify(gcStato.miei);
+        gcStato = nuovo; gcStatoAt = Date.now();
+        if (cambiato) { if (vistaAttivaP2P() === 'view-p2pmiei') renderP2P(); else gcDisegna(); }
+      }
+    } catch(e) { /* al prossimo battito */ }
+  }
+  gcSeguiArma();
+}
+
 function gcDettaglioHTML(){
   const a = gcAperto, o = a.ordine, st = o.status?.id, io = a.ruolo;
   const id = Number(o.id);
   let h = `<div class="gc-box">
     <button type="button" class="btn ghost" onclick="gcAperto=null;gcDisegna()">← Indietro</button>
     <h4>#${id} · ${Number(o.quantity)} × ${esc(gcEuro(o.denomination))} ${esc(gcNomeCarta(a))}</h4>
-    <p><b>${esc(o.stato_testo)}</b></p>
+    <p><b>${esc(gcStatoTesto(o, a.deposito))}</b></p>
     <p class="hint">Sei ${io === 'compratore' ? 'chi compra' : 'chi vende'} ·
       commissioni: chi compra ${esc(gcParte(o.buyer_fee, Number(gcStato?.quota_totale || 0)))}, chi vende ${esc(gcParte(o.bitworker_fee, Number(gcStato?.quota_totale || 0)))}${o.total_sats ? ` · deposito ${Number(o.total_sats).toLocaleString('it-IT')} sats` : ''}</p>`;
-  if (io === 'compratore' && st === 2 && a.pagamento) {
+  const dep = a.deposito, arrivo = gcDepositoArrivo(o, dep);
+  if (dep) h += gcDepositoHTML(o, dep, io);
+  if (io === 'compratore' && st === 2 && a.pagamento && !arrivo) {
     const p = a.pagamento;
     h += `<p>Paga <b>esattamente ${Number(p.amount_sats).toLocaleString('it-IT')} sats</b>, in una sola transazione:</p>
       <div class="qr" id="gcQr"></div>
@@ -168930,7 +168999,7 @@ function gcDettaglioHTML(){
       <textarea id="gcProva" maxlength="2000" placeholder="Cosa è successo"></textarea>
       <button type="button" class="btn ghost" onclick="gcProva(${id})">Manda a Bitpost</button>`;
   }
-  if ((io === 'compratore' && [1, 2].includes(st)) || (io === 'bitworker' && st === 2))
+  if (!arrivo && ((io === 'compratore' && [1, 2].includes(st)) || (io === 'bitworker' && st === 2)))
     h += `<button type="button" class="btn ghost" onclick="gcAnnulla(${id})">${io === 'compratore'
       ? 'Annulla l\'ordine' : 'Rinuncia (torna in bacheca)'}</button>`;
   if (a.incasso) h += gcIncassoHTML(id, a.incasso);

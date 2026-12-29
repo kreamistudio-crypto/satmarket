@@ -3956,6 +3956,9 @@ FRENI = {
     "onchain_xpub": (5, 3600),        # «Accendi l'on-chain», per persona
     # le gift card di Bitpost (20 nov 2026): ogni tocco chiama Bitpost
     "bitpost": (120, 3600),
+    # la pagina di un deposito che si aggiorna da sola (#139): una domanda
+    # ogni 30 secondi, in un secchio suo per non fermare i gesti
+    "bitpost_segui": (300, 3600),
     # il wallet unico (2 nov 2026 sera): l'impronta si registra di rado,
     # un numero si prenota a ogni cambio
     "wallet_unico": (20, 3600),       # registrare l'impronta del wallet, per persona
@@ -164152,12 +164155,13 @@ def onchain_mempool_api() -> str:
     return e or ONCHAIN_MEMPOOL_DI_SERIE.get(ONCHAIN_RETE, "")
 
 
-async def onchain_mempool_utxo(indirizzo: str) -> list:
+async def onchain_mempool_utxo(indirizzo: str, base: str = "") -> list:
     """Le monete di un indirizzo, come le dice mempool: [{txid, vout,
     value, status: {confirmed, ...}}]. Solleva se la rete non risponde:
-    chi chiama decide cosa dire."""
+    chi chiama decide cosa dire. `base`: un'altra API mempool di quella
+    della rete on-chain (le gift card, sempre mainnet)."""
     async with httpx.AsyncClient(timeout=10) as cl:
-        r = await cl.get(f"{onchain_mempool_api()}/address/{indirizzo}/utxo")
+        r = await cl.get(f"{base or onchain_mempool_api()}/address/{indirizzo}/utxo")
         r.raise_for_status()
         return r.json()
 
@@ -194289,6 +194293,16 @@ def _bitpost_prepara(con):
         con.execute("ALTER TABLE bitpost_ordini ADD COLUMN carta TEXT DEFAULT ''")
     except sqlite3.OperationalError:
         pass
+    # IL DEPOSITO VISTO IN RETE (#139): l'indirizzo di Bitpost, quanto
+    # aspetta e quel che mempool ci vede. Solo da mostrare: se il
+    # pagamento vale lo dice lo stato di Bitpost
+    for colonna in ("dep_indirizzo TEXT DEFAULT ''", "dep_dovuto INTEGER DEFAULT 0",
+                    "dep_txid TEXT DEFAULT ''", "dep_visti INTEGER DEFAULT 0",
+                    "dep_confermato INTEGER DEFAULT 0"):
+        try:
+            con.execute("ALTER TABLE bitpost_ordini ADD COLUMN " + colonna)
+        except sqlite3.OperationalError:
+            pass
     # IL CATALOGO DI SHOPPY CODE (23 nov 2026): le carte coi tagli e la foto,
     # riletto ogni ora dai negozi Shopify; resta qui fra un riavvio e l'altro
     con.execute("""CREATE TABLE IF NOT EXISTS shoppy_carte(
@@ -194364,6 +194378,10 @@ def _bitpost_applica(con, ordine: dict, quando: str = "") -> tuple:
     if quando and riga["evento_at"] and quando < riga["evento_at"]:
         return riga["stato"], riga["stato"]
     nuovo = _bitpost_stato_di(ordine)
+    # un webhook in ritardo di «da pagare / in conferma» non riporta indietro
+    # un ordine gia' riletto piu' avanti (#139)
+    if quando and nuovo in (2, 3) and riga["stato"] > nuovo:
+        return riga["stato"], riga["stato"]
     if nuovo is None:
         # uno stato illeggibile non entra nemmeno nell'ordine salvato (22 dic
         # 2026): la lista lo rilegge da li', e faceva 500 su tutta la pagina
@@ -194373,6 +194391,10 @@ def _bitpost_applica(con, ordine: dict, quando: str = "") -> tuple:
                 "aggiornato=? WHERE id=?",
                 (nuovo, json.dumps(ordine, ensure_ascii=False),
                  quando or riga["evento_at"], int(time.time()), oid))
+    if nuovo == 1:
+        # tornato in bacheca (#139): il prossimo deposito ha un indirizzo suo
+        con.execute("UPDATE bitpost_ordini SET dep_indirizzo='', dep_dovuto=0, "
+                    "dep_txid='', dep_visti=0, dep_confermato=0 WHERE id=?", (oid,))
     return riga["stato"], nuovo
 
 
@@ -194494,11 +194516,12 @@ def bitpost_da_di_serie(catalogo: dict, massimo: int) -> int:
                 if soglia <= d <= massimo), default=massimo)
 
 
-def _bitpost_porta(x_tg_init_data, barattolo_sessione) -> dict:
+def _bitpost_porta(x_tg_init_data, barattolo_sessione,
+                   secchio: str = "bitpost") -> dict:
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     if not bitpost_ammesso(user["id"]):
         raise HTTPException(404, "Non esiste")
-    _frena("bitpost", user["id"])
+    _frena(secchio, user["id"])
     return user
 
 
@@ -194536,10 +194559,131 @@ def _bitpost_riga_mia(con, oid, tg_id):
     return riga
 
 
+def bitpost_deposito_visto(utxo) -> dict:
+    """PURA (#139): quel che mempool vede sull'indirizzo del deposito:
+    {txid, visti, confermato}. Il txid e' della moneta piu' grande."""
+    monete = [u for u in utxo or []
+              if re.fullmatch(r"[0-9a-f]{64}", str(u.get("txid") or ""))
+              and int(u.get("value") or 0) > 0]
+    if not monete:
+        return {"txid": "", "visti": 0, "confermato": False}
+    return {"txid": max(monete, key=lambda u: int(u["value"]))["txid"],
+            "visti": sum(int(u["value"]) for u in monete),
+            "confermato": all((u.get("status") or {}).get("confirmed")
+                              for u in monete)}
+
+
+def _bitpost_mempool_api() -> str:
+    """Bitpost e' sui sats veri anche dal collaudo: sempre mainnet."""
+    return onchain_mempool_api() if ONCHAIN_RETE == "mainnet" \
+        else ONCHAIN_MEMPOOL_DI_SERIE["mainnet"]
+
+
+async def _bitpost_deposito_guarda(oid: int, pagamento=None) -> None:
+    """IL DEPOSITO IN ATTESA (#139): finche' Bitpost dice «da pagare» o «in
+    conferma» si guarda l'indirizzo su mempool e si scrive quel che c'e'.
+    Non muove lo stato. L'indirizzo lo da' il pagamento di Bitpost, e resta
+    scritto. Rete muta: vale l'ultima lettura."""
+    con = _bitpost_db()
+    try:
+        riga = con.execute("SELECT stato, dep_indirizzo FROM bitpost_ordini "
+                           "WHERE id=?", (oid,)).fetchone()
+    finally:
+        con.close()
+    if not riga or riga["stato"] not in (2, 3):
+        return
+    indirizzo = riga["dep_indirizzo"]
+    if pagamento or not indirizzo:
+        try:
+            p = pagamento or bitpost_pagamento_con_indirizzo(
+                await _bitpost_chiama("GET", f"/orders/{oid}/payment"))
+            indirizzo = str(p.get("address") or "")
+            dovuto = _bitpost_intero(p.get("amount_sats"))
+        except (HTTPException, ValueError):
+            return
+        if not re.fullmatch(r"[A-Za-z0-9]{14,90}", indirizzo):
+            return
+        con = _bitpost_db()
+        try:
+            con.execute("UPDATE bitpost_ordini SET dep_indirizzo=?, dep_dovuto=? "
+                        "WHERE id=?", (indirizzo, dovuto, oid))
+            con.commit()
+        finally:
+            con.close()
+    try:
+        visto = bitpost_deposito_visto(
+            await onchain_mempool_utxo(indirizzo, _bitpost_mempool_api()))
+    except Exception as e:
+        print(f"[bitpost] deposito: mempool muto ({type(e).__name__})", flush=True)
+        return
+    con = _bitpost_db()
+    try:
+        con.execute("UPDATE bitpost_ordini SET dep_txid=?, dep_visti=?, "
+                    "dep_confermato=? WHERE id=?",
+                    (visto["txid"], visto["visti"], int(visto["confermato"]), oid))
+        con.commit()
+    finally:
+        con.close()
+
+
+def bitpost_deposito_per_chi(riga):
+    """Il deposito visto, per le due parti, solo prima che Bitpost lo dia per
+    pagato; None se non c'e' niente da mostrare."""
+    if not riga or riga["stato"] not in (2, 3) or not riga["dep_visti"]:
+        return None
+    return {"txid": riga["dep_txid"], "visti": riga["dep_visti"],
+            "dovuto": riga["dep_dovuto"],
+            "confermato": bool(riga["dep_confermato"]),
+            "esploratore": _bitpost_mempool_api().rsplit("/api", 1)[0]}
+
+
+async def _bitpost_rileggi(oid: int) -> dict:
+    """L'ordine fresco da Bitpost, applicato; se lo stato cambia partono gli
+    stessi avvisi del webhook (che, arrivando dopo, non trova piu' niente di
+    nuovo e tace)."""
+    o = await _bitpost_chiama("GET", f"/orders/{oid}")
+    con = _bitpost_db()
+    try:
+        riga = con.execute("SELECT * FROM bitpost_ordini WHERE id=?",
+                           (oid,)).fetchone()
+        prima, dopo = _bitpost_applica(con, o)
+        con.commit()
+    finally:
+        con.close()
+    if dopo is not None and dopo != prima:
+        try:
+            await _bitpost_avvisa(riga, dopo)
+        except Exception as e:
+            print(f"[bitpost] avviso non partito: {type(e).__name__}", flush=True)
+    return o
+
+
+async def _bitpost_ronda_depositi() -> None:
+    """(#139) Gli ordini «da pagare» e «in conferma» si riallineano da soli,
+    anche se l'avviso di Bitpost tarda o si perde e nessuno ha la pagina
+    aperta."""
+    con = _bitpost_db()
+    try:
+        ids = [r["id"] for r in con.execute(
+            "SELECT id FROM bitpost_ordini WHERE stato IN (2, 3) "
+            "ORDER BY aggiornato LIMIT 20").fetchall()]
+    finally:
+        con.close()
+    for oid in ids:
+        try:
+            await _bitpost_rileggi(oid)
+            await _bitpost_deposito_guarda(oid)
+        except HTTPException:
+            continue
+
+
 def _bitpost_in_lista(riga, tg_id) -> dict:
     ruolo = _bitpost_ruolo(riga, tg_id) or "bacheca"
     o = bitpost_per_chi(json.loads(riga["ordine"] or "{}"), ruolo)
     o["ruolo"] = ruolo
+    dep = bitpost_deposito_per_chi(riga) if ruolo != "bacheca" else None
+    if dep:
+        o["deposito"] = dep
     o["scade"] = int(riga["scade"] or 0) if "scade" in riga.keys() else 0
     # la data di nascita, per la barra del tempo e il «Piu' recenti» della
     # card nel libro P2P (22 nov 2026)
@@ -194556,11 +194700,13 @@ def _bitpost_in_lista(riga, tg_id) -> dict:
 
 @app.get("/api/bitpost/stato")
 async def bitpost_stato(x_tg_init_data: str = Header(""),
-                        barattolo_sessione: str = Cookie("")):
+                        barattolo_sessione: str = Cookie(""),
+                        segui: int = 0):
     """La pagina «🎁 Gift card»: il catalogo, il tetto, i miei ordini (da
     chi compra e da Bitworker), la bacheca degli ordini da prendere e il
     prossimo numero di conto libero per questo telefono."""
-    user = _bitpost_porta(x_tg_init_data, barattolo_sessione)
+    user = _bitpost_porta(x_tg_init_data, barattolo_sessione,
+                          "bitpost_segui" if segui else "bitpost")
     try:
         catalogo = await _bitpost_catalogo()
     except HTTPException:
@@ -194720,11 +194866,13 @@ async def bitpost_prendi(oid: int, req: Request,
 
 @app.get("/api/bitpost/ordini/{oid}")
 async def bitpost_ordine(oid: int, x_tg_init_data: str = Header(""),
-                         barattolo_sessione: str = Cookie("")):
+                         barattolo_sessione: str = Cookie(""),
+                         segui: int = 0):
     """L'ordine fresco da Bitpost, per chi ne fa parte: col pagamento (a
     chi compra, da pagare), i dati delle carte, gli incassi, le mie prove
     in disputa e le firme che aspettano il mio telefono."""
-    user = _bitpost_porta(x_tg_init_data, barattolo_sessione)
+    user = _bitpost_porta(x_tg_init_data, barattolo_sessione,
+                          "bitpost_segui" if segui else "bitpost")
     con = _bitpost_db()
     try:
         riga = _bitpost_riga_mia(con, oid, user["id"])
@@ -194732,11 +194880,9 @@ async def bitpost_ordine(oid: int, x_tg_init_data: str = Header(""),
         con.close()
     ruolo = _bitpost_ruolo(riga, user["id"])
     parte = "buyer" if ruolo == "compratore" else "bitworker"
-    o = await _bitpost_chiama("GET", f"/orders/{oid}")
+    o = await _bitpost_rileggi(oid)
     con = _bitpost_db()
     try:
-        _bitpost_applica(con, o)
-        con.commit()
         firme = con.execute(
             "SELECT sessione, psbt, indirizzo, importo, scade FROM "
             "bitpost_firme WHERE ordine_id=? AND parte=? AND fatta=0",
@@ -194757,6 +194903,16 @@ async def bitpost_ordine(oid: int, x_tg_init_data: str = Header(""),
     if ruolo == "compratore" and st == 2:
         fuori["pagamento"] = bitpost_pagamento_con_indirizzo(
             await _bitpost_chiama("GET", f"/orders/{oid}/payment"))
+    if st in (2, 3):
+        await _bitpost_deposito_guarda(oid, fuori.get("pagamento"))
+        con = _bitpost_db()
+        try:
+            dep = bitpost_deposito_per_chi(con.execute(
+                "SELECT * FROM bitpost_ordini WHERE id=?", (oid,)).fetchone())
+        finally:
+            con.close()
+        if dep:
+            fuori["deposito"] = dep
     if st in BITPOST_INCASSABILI or st == 10:
         p = await _bitpost_chiama("GET", f"/orders/{oid}/payouts")
         fuori["incasso"] = next((x for x in p.get("payouts") or []
@@ -194881,6 +195037,10 @@ async def bitpost_annulla(oid: int, x_tg_init_data: str = Header(""),
         con.close()
     ruolo = _bitpost_ruolo(riga, user["id"])
     parte = "buyer" if ruolo == "compratore" else "bitworker"
+    # deposito gia' in rete (#139): prima della conferma non si annulla
+    dep = bitpost_deposito_per_chi(riga)
+    if dep and dep["visti"] >= dep["dovuto"] > 0:
+        raise HTTPException(409, "Il deposito è in arrivo: aspetta la conferma")
     await _bitpost_azione(oid, user, "", "POST", f"/orders/{oid}/cancel",
                           {"party": parte})
     if ruolo == "bitworker":
@@ -195410,6 +195570,18 @@ async def _bitpost_ronda_scadute(adesso: int = 0) -> int:
 
 
 _TASK_BITPOST_RONDA = None
+_TASK_BITPOST_DEPOSITI = None
+
+
+async def _orologio_bitpost_depositi():
+    while True:
+        await asyncio.sleep(60)
+        try:
+            if BITPOST_ATTIVO and bitpost_configurato():
+                await _bitpost_ronda_depositi()
+        except Exception as e:
+            print(f"⚠️ Gift card: la ronda dei depositi si e' fermata un giro "
+                  f"({type(e).__name__})", flush=True)
 
 
 # ── IL NEGOZIO DELLE CARTE (23 nov 2026, Andrea: «chi compra la gift card
@@ -195749,8 +195921,10 @@ async def _orologio_bitpost():
 async def avvia_ronda_bitpost():
     """La ronda delle richieste scadute, ogni cinque minuti: parte sempre
     (la leva si guarda a ogni giro, cosi' accenderla dal pannello basta)."""
-    global _TASK_BITPOST_RONDA
+    global _TASK_BITPOST_RONDA, _TASK_BITPOST_DEPOSITI
     _TASK_BITPOST_RONDA = asyncio.create_task(_orologio_bitpost())
+    # ...e quella dei depositi in attesa, ogni minuto (#139)
+    _TASK_BITPOST_DEPOSITI = asyncio.create_task(_orologio_bitpost_depositi())
 
 
 # (Qui finisce il blocco delle gift card di Bitpost: la riga vuota tripla
