@@ -276315,14 +276315,17 @@ def prove_velo_adulti():
           '<div class="velo18"><span class="bollo18">18+</span><small>Tocca per vedere</small></div>' in ch)
     od = pezzo_js(mini, "function openDetail(id){", "\n}\n")
     prova("la scheda chiede i 18 anni prima di aprirsi (il proprio no)", True,
-          "if (!mio && velato18(l)) { chiediMaggiorenne18(() => openDetail(id)); return; }" in od)
-    cm = pezzo_js(mini, "function chiediMaggiorenne18(poi){", "\n}\n")
+          ("if (!mio && velato18(l)) { chiediMaggiorenne18(() => openDetail(id), "
+           "l.alcolico); return; }") in od)
+    cm = pezzo_js(mini, "function chiediMaggiorenne18(poi, alcolico){", "\n}\n")
     prova("il foglio dice i testi approvati da Andrea",
           [True] * 5,
           ["'Vietato ai minori di 18 anni'" in cm,
            "'Questo articolo è per adulti. Per vedere foto e dettagli '" in cm,
            "'Ho almeno 18 anni'" in cm, "'Torna indietro'" in cm,
            "Lo chiediamo una volta sola su '" in cm])
+    prova("...e per un alcolico, che la foto ce l'ha in vista, non la promette",
+          True, "'Questo articolo è per adulti. Per vedere i dettagli '" in cm)
     prova("...e il «sì» resta sul dispositivo e va all'account", (True, True),
           ("segnaMaggiorenne18(true)" in cm,
            "/me/maggiorenne" in pezzo_js(mini, "function segnaMaggiorenne18(alServer){", "\n}\n")))

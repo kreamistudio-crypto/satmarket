@@ -211,6 +211,7 @@
   "Tocca per vedere": "Touche pour voir",
   "Vietato ai minori di 18 anni": "Interdit aux moins de 18 ans",
   "Questo articolo è per adulti. Per vedere foto e dettagli conferma di essere maggiorenne. Lo chiediamo una volta sola su questo dispositivo.": "Cet article est réservé aux adultes. Pour voir les photos et les détails, confirme que tu as au moins 18 ans. On ne te le demande qu'une seule fois sur cet appareil.",
+  "Questo articolo è per adulti. Per vedere i dettagli conferma di essere maggiorenne. Lo chiediamo una volta sola su questo dispositivo.": "Cet article est réservé aux adultes. Pour voir les détails, confirme que tu as au moins 18 ans. On ne te le demande qu'une seule fois sur cet appareil.",
   "Ho almeno 18 anni": "J'ai au moins 18 ans",
 
   /* ---- la scheda dell'annuncio ---- */

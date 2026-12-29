@@ -106212,7 +106212,8 @@ PROVATO. `prove_causale_sepa` (invio e riquadro veri, metodo per metodo) e due s
 - COSA: un «solo maggiorenni» per il solo alcol esce con `alcolico` vero
   (`solo_alcolici`, parole in `ALCOLICI_PAROLE`): foto nitida in card, mensola,
   sezioni, francobolli, riquadro del negozio e widget. Resta `adulti`, col
-  perché 'maggiorenni': la conferma dei 18 anni prima della scheda non cambia.
+  perché 'maggiorenni': la conferma dei 18 anni prima della scheda resta, e per
+  gli alcolici dice «Per vedere i dettagli», senza «foto» (chiesto al merge).
 - PERCHÉ così: un campo in più invece di un quarto «perché», che avrebbe
   toccato mensola, promozioni e moderatori.
 - RESTANO SFOCATI: alcol insieme a tabacco, svapo, CBD o softair; il 18+
