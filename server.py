@@ -194632,7 +194632,7 @@ def bitpost_deposito_per_chi(riga):
     if not riga or riga["stato"] not in (2, 3) or not riga["dep_visti"]:
         return None
     return {"txid": riga["dep_txid"], "visti": riga["dep_visti"],
-            "dovuto": riga["dep_dovuto"],
+            "indirizzo": riga["dep_indirizzo"], "dovuto": riga["dep_dovuto"],
             "confermato": bool(riga["dep_confermato"]),
             "esploratore": _bitpost_mempool_api().rsplit("/api", 1)[0]}
 

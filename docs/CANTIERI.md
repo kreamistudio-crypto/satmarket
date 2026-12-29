@@ -106165,3 +106165,16 @@ server rifiuta l'annullo.
 **Da guardare.** Se Bitpost a stato 3 non desse più `/payment`, un ordine di
 cui non si è mai letto l'indirizzo resta senza link (non provato: nessuna
 richiesta a Bitpost vero).
+
+**La grafica è quella del P2P on-chain** (richiesta di Andrea sulle schermate:
+«deve avere la stessa grafica di un ordine qualunque on-chain»). Col deposito
+visto la pagina usa i pezzi di `schedaOnchainP2P`: `conto-p2p`, il cassetto
+«Il tuo deposito» (`versatoOnchainP2P`, con `altrui` per chi vende e
+`senzaNota` perché margine e resto del 2-di-3 qui non esistono), i passi,
+`pe-card`, `rigaVistiOnchainP2P`, il numero dello scambio; la card ha la
+casella a titolo e riga. Il link va all'indirizzo, come là, ed è dentro il
+cassetto chiuso. Restano diversi: «← Indietro» e il titolo della carta; la
+card viola della gift card; niente recapito, «Controlla la rete», «Chiedi di
+annullare», chat, controparte e termine del deposito, che nelle gift card non
+esistono; le parole dei passi 2-4. Prima del pagamento e dopo la conferma la
+pagina è quella di prima.

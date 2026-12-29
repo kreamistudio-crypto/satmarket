@@ -2465,7 +2465,7 @@ dove: barattolo.store/plugin-woocommerce, oppure Profilo → «Quando vendi» �
 leva: WOO_ACQUISTO_LIBERO accesa di serie
 
 ## 2026-12-29 · giftcard-deposito-in-attesa
-frase: Negli ordini di gift card, appena paghi il deposito vedi la transazione in attesa di conferma, col link per guardarla, e la vede anche chi vende. La pagina si aggiorna da sola.
+frase: Negli ordini di gift card, appena paghi il deposito l'ordine si presenta come uno scambio on-chain del P2P: il conto, i passi, i sats visti in rete e il link al deposito. Lo vede anche chi vende, e la pagina si aggiorna da sola.
 dove: «I miei scambi», card dell'ordine di gift card, e la pagina «🎁 Gift card» dell'ordine.
 leva: BITPOST_SOLO_ADMIN accesa di serie
 pubblico: no
