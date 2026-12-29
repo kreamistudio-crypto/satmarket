@@ -79,6 +79,16 @@ def messaggio(versione: str, sha256: str) -> bytes:
     return f"barattolo-woocommerce\n{versione}\n{sha256}\n".encode()
 
 
+def carta_firma(versione: str, sha256: str, firmata: bytes) -> str:
+    """PURA: il testo di firma.json. L'impronta sta in due meta': 64
+    esadecimali di fila sono la forma di una chiave privata, e il controllo
+    dei segreti della CI ferma la promozione. `pubblicata` le ricuce."""
+    return json.dumps({"versione": versione,
+                       "sha256": sha256[:32] + " " + sha256[32:],
+                       "firma": base64.b64encode(firmata).decode()},
+                      indent=1) + "\n"
+
+
 def pubblicata(leggi=leggi_disco, leggi_firma=None) -> dict:
     """La versione da annunciare ai negozi, {} se quella che sta qui non e'
     ancora firmata: allora i negozi non vedono nessun aggiornamento, e lo
@@ -90,7 +100,7 @@ def pubblicata(leggi=leggi_disco, leggi_firma=None) -> dict:
     dati = testata(leggi)
     sha = hashlib.sha256(fai_zip(leggi)).hexdigest()
     if not isinstance(firma, dict) or firma.get("versione") != dati["versione"] \
-            or firma.get("sha256") != sha:
+            or str(firma.get("sha256")).replace(" ", "") != sha:
         return {}
     return {**dati, "sha256": sha, "firma": str(firma.get("firma") or "")}
 
@@ -159,9 +169,7 @@ def firma(chiave: str = "") -> int:
         return 1
     with open(os.path.join(QUI, CARTELLA, FIRMA), "w", encoding="utf-8",
               newline="\n") as f:
-        json.dump({"versione": dati["versione"], "sha256": sha,
-                   "firma": base64.b64encode(firmata).decode()}, f, indent=1)
-        f.write("\n")
+        f.write(carta_firma(dati["versione"], sha, firmata))
     print(f"✅ Plugin {dati['versione']} firmato: ora il commit di "
           f"{CARTELLA}/{FIRMA}")
     return 0

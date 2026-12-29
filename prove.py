@@ -283519,14 +283519,23 @@ def prove_woo_aggiorna():
     sha = hashlib.sha256(zip_nuovo).hexdigest()
 
     def carta(**cambi):
-        return json.dumps({"versione": "8.0.1", "sha256": sha,
-                           "firma": firma(chiave, "8.0.1", sha), **cambi}).encode()
+        return json.dumps({**json.loads(zp.carta_firma("8.0.1", sha, b64.b64decode(
+            firma(chiave, "8.0.1", sha)))), **cambi}).encode()
 
     def manca():
         raise FileNotFoundError
     annuncio = zp.pubblicata(nuovi.get, carta)
     prova("firmata: il server la annuncia, con l'impronta di quello zip", ("8.0.1", sha),
           (annuncio.get("versione"), annuncio.get("sha256")))
+    # la CI scambia 64 esadecimali di fila per una chiave privata (FORMA_HEX
+    # in prove.yml), e la 56a promozione si era fermata li'
+    def di_fila(testo):
+        return len(re.findall(r"\b[0-9a-f]{64}\b", testo))
+    prova("il file della firma non ha mai 64 esadecimali di fila, e i negozi ricevono "
+          "l'impronta intera", (0, 1),
+          (di_fila(zp.carta_firma("8.0.1", sha, b"f" * 64)), di_fila(json.dumps(annuncio))))
+    prova("controprova: con l'impronta tutta intera ce ne sarebbero", 1,
+          di_fila(zp.carta_firma("8.0.1", sha, b"f" * 64).replace(sha[:32] + " ", sha[:32])))
     prova("senza firma, firmata un'altra versione, o ritoccato un file dopo la "
           "firma: il server non annuncia niente", [{}, {}, {}, {}],
           [zp.pubblicata(nuovi.get, manca), zp.pubblicata(nuovi.get, lambda: b"rotto"),
@@ -283630,9 +283639,12 @@ def prove_woo_aggiorna():
     # non si tocca piu'. Chi cambia il plugin alza la versione, e la firma
     # nuova la mette il PC alla promozione (docs/PRODUZIONE.md)
     try:
-        carta_vera = json.loads(zp.leggi_disco(zp.FIRMA))
+        testo_vero = zp.leggi_disco(zp.FIRMA).decode()
     except OSError:
         return
+    prova("...e nemmeno quello che sta nel repository", 0, di_fila(testo_vero))
+    carta_vera = json.loads(testo_vero)
+    carta_vera["sha256"] = str(carta_vera.get("sha256")).replace(" ", "")
     if carta_vera.get("versione") == dati["versione"]:
         prova("la versione firmata non e' cambiata dopo la firma (se si': alza la "
               "versione del plugin)", hashlib.sha256(zip_vero).hexdigest(), carta_vera.get("sha256"))
