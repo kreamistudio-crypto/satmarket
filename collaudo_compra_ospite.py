@@ -249,6 +249,7 @@ def main():
     prova("...e il profilo di chi vende non si muove di un punto", partenza, chi_vende())
     prova("...ne' quello di chi compra", (0, 0), tuple(con.execute(
         "SELECT acquisti_ok, xp FROM utenti WHERE tg_id=?", (id_osp,)).fetchone()))
+    SRV.DIGITALE_MIN_VENDITE = 1     # spenta di serie (#133): qui accesa
     prova("niente codici digitali da una vendita cosi'", False, SRV.venditore_puo_digitale(222))
     prova("la recensione no, e si dice perche'", (400, SRV.MSG_FEEDBACK_OSPITE), voto(osp, n1))
     prova("...l'ordine lo dice alla pagina", 1,
