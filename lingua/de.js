@@ -15506,7 +15506,7 @@
   "Fuori da Subito Crypto": "Nicht auf Subito Crypto",
   "🚪 Nessuno fuori da Subito Crypto.": "🚪 Niemand ist von Subito Crypto ausgenommen.",
   "✅ {} e i suoi invitati tornano a uscire su Subito Crypto, dal prossimo post. Quelli tolti non tornano.": "✅ {} und die eingeladenen Personen erscheinen wieder auf Subito Crypto, ab dem nächsten Post. Entfernte Posts kommen nicht zurück.",
-  "✅ {} non è più sbloccato: per pubblicare nuovi annunci digitali serve di nuovo una vendita conclusa. Quelli già pubblicati restano.": "✅ {} ist nicht mehr freigeschaltet: Für neue digitale Anzeigen ist wieder ein abgeschlossener Verkauf nötig. Die schon veröffentlichten bleiben.",
+  "✅ {} non è più sbloccato. Gli annunci digitali già pubblicati restano.": "✅ {} ist nicht mehr freigeschaltet. Bereits veröffentlichte digitale Anzeigen bleiben.",
   "Troppi accessi in corso: riprova fra un minuto": "Zu viele laufende Anmeldungen: Versuch es in einer Minute erneut",
   "Troppi accessi in corso da questa rete: chiudi gli altri o riprova fra qualche minuto": "Zu viele laufende Anmeldungen aus diesem Netzwerk: Schließ die anderen oder versuch es in ein paar Minuten erneut",
   "Hai confermato: i sats vanno al venditore, ci pensa Barattolo.": "Du hast bestätigt: Die sats gehen an den Verkäufer, darum kümmert sich Barattolo.",
