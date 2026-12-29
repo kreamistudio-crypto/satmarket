@@ -206687,8 +206687,11 @@ def prove_canale_admin():
           # (28 dic 2026, #130) uno nei riepiloghi: l'anno del plugin
           # WooCommerce pagato
           # (29 dic 2026, #137) uno nei riepiloghi: `/woo ... ferma|riparti`
-          {"assistenza": 1, "dispute": 20, "dm": 1, "errori": 64,
-           "liquidita": 12, "moderazione": 46, "riepiloghi": 44}, per_stanza)
+          # (29 dic 2026, #142) due nelle dispute: la cauzione on-chain che
+          # il nodo non ha saldato e quella gia' incassata da decidere; uno
+          # nella moderazione: il biglietto saldato a estrazione finita
+          {"assistenza": 1, "dispute": 22, "dm": 1, "errori": 64,
+           "liquidita": 12, "moderazione": 47, "riepiloghi": 44}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
           [s for s in stanze_scritte if s not in NOMI])
@@ -206812,7 +206815,9 @@ def prove_canale_admin():
           "rimborso di uno sblocco non riuscito detto a verifica fatta, e i "
           "ritiri dal salvadanaio che costano di rete piu' del solito; dal 26 "
           "dic il bot di SimpleX che tace e che torna; dal 28 dic l'anno del "
-          "plugin WooCommerce pagato; dal 29 dic `/woo … ferma` e `riparti`)", 199,
+          "plugin WooCommerce pagato; dal 29 dic `/woo … ferma` e `riparti`, "
+          "la cauzione on-chain non saldata dal nodo e quella gia' incassata "
+          "da decidere, e il biglietto saldato a estrazione finita)", 202,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
