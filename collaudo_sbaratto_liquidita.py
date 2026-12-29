@@ -23,6 +23,7 @@ USO:  python collaudo_sbaratto_liquidita.py
 """
 import asyncio
 import json
+import re
 import time
 
 import collaudo_lnbits_muto as banco
@@ -182,7 +183,11 @@ def main():
     testo = detti[0][0] if detti else ""
     prova("...con quante persone, monete e cifre", True, all(x in testo for x in (
         "oggi 3 persone", "euro, Monero", "fino a 10 €, 25–50 €, oltre 500 €")))
-    prova("...nemmeno in memoria", False, "605" in repr(SRV._sbaratto_casse))
+    # senza il sale e gli pseudonimi, che sono caratteri a caso: «605» ci
+    # capitava dentro da solo, circa una volta su settanta (29 dic 2026)
+    memoria = {k: v for k, v in SRV._sbaratto_casse.items() if k != "sale"}
+    prova("...nemmeno in memoria", False,
+          "605" in re.sub(r"\b[0-9a-f]{20}\b", "", repr(memoria)))
     prova("...e senza dire chi", [], [x for x in ("601", "602", "605") if x in testo])
     for chi in (606, 607, 608):
         cassa(chi)
