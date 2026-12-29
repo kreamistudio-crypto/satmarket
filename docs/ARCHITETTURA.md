@@ -39047,7 +39047,11 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   della riga): l'UNICA strada che salda una hold. Da `saldando` si esce
   solo con `_p2p_onchain_cauzione_chiudi_saldando`, che scrive quel che
   dice LND; il giro guarda le `saldando` appese da più di
-  `P2P_ONCHAIN_CAUZIONE_SALDANDO_S`. La metà (`p2p_onchain_cauzione_meta`,
+  `P2P_ONCHAIN_CAUZIONE_SALDANDO_S`. Un settle senza un sì passa da
+  `_p2p_onchain_cauzione_dopo_salda` (29 dic 2026, #142): torna `tenuta`
+  solo se LND ha rifiutato e dice ancora ACCEPTED, se no resta `saldando`
+  e il giro, chiudendola, fa anche avvisi e metà
+  (`_p2p_onchain_cauzione_saldando_chiusa`). La metà (`p2p_onchain_cauzione_meta`,
   colonne `meta_sats`, `meta_a`) NON si paga dal server: la manda a mano
   un moderatore, e `…/cauzione/meta-mandata` è il timbro
   (`meta_mandata_il/da`). Nella scheda: `cauzione.meta` al moderatore,

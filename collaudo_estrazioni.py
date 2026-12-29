@@ -534,6 +534,12 @@ def main():
             h = base64.b64decode(corpo["hash"]).hex()
             nodo["stati"][h] = "OPEN"
             return {"payment_request": "lnbchold" + h[:16]}, ""
+        if percorso.startswith("/v1/invoice/"):
+            # (29 dic 2026, #142) la lettura cruda: un saldo partito e non
+            # confermato (LND 0.22) qui si distingue da uno incassato
+            s = nodo["stati"].get(percorso.rsplit("/", 1)[1], "")
+            return ({"state": "ACCEPTED", "preimage_released": True}
+                    if nodo.get("saldando") else {"state": s}), ""
         return None, "strada non prevista"
 
     async def finto_stato(h):
@@ -776,6 +782,85 @@ def main():
            len(nodo["pagati"]) - pagati_prima, n_inc_d))
     prova("...e chi aveva pagato sa che i sats tornano", True,
           any("ti tornano" in t for t in detti_a(111)))
+    # IL BIGLIETTO PAGATO A ESTRAZIONE FINITA (29 dic 2026, #142): la
+    # risposta del settle si e' persa, l'estrazione finisce, e solo dopo si
+    # scopre che i sats sono sul nodo. Il conto della chiusura e' passato:
+    # la riga la fa chi lo scopre, una volta sola
+    def finita(titolo, stato):
+        """Due biglietti a minimo raggiunto: uno saldato, uno «tenuta» che
+        LND ha saldato senza riuscire a dirlo. L'estrazione finisce."""
+        aid = annuncio(titolo)
+        banco.come(222)
+        e = apri(aid, {"modo": "link", "giorni": 5, "prezzo_sats": 300,
+                       "minimo": 2})["estrazione"]
+        pid = []
+        for chi in (111, 333):
+            banco.come(chi)
+            d = banco.chiama(SRV.partecipa_estrazione, None, "x", "",
+                             corpo={"annuncio": aid})["da_pagare"]
+            nodo["stati"][hash_di(d["id"])] = "ACCEPTED"
+            banco.chiama(SRV.esito_biglietto, d["id"], None, "x", "", corpo={})
+            pid.append(d["id"])
+        con = _db()
+        con.execute("UPDATE estrazioni_pagamenti SET stato='tenuta' WHERE "
+                    "id=?", (pid[1],))
+        con.execute("UPDATE annunci SET stato='revisione' WHERE id=?", (aid,))
+        con.execute("UPDATE estrazioni SET chiude_il=? WHERE id=?",
+                    (int(time.time()) - 5, e["id"]))
+        con.commit()
+        con.close()
+        # la chiusura vera, senza l'occhiata di prima (LND era muto)
+        chiusa = SRV._congela_estrazione(e["id"], 1)
+        con = _db()
+        con.execute("UPDATE estrazioni SET stato=? WHERE id=?", (stato, e["id"]))
+        con.commit()
+        con.close()
+        return aid, pid, chiusa
+
+    def righe_di(aid):
+        con = _db()
+        r = con.execute("SELECT tg_id, importo_sats, motivo FROM rimborsi_asta "
+                        "WHERE annuncio_id=? ORDER BY id", (aid,)).fetchall()
+        con.close()
+        return [tuple(x) for x in r]
+    reso = SRV.MOTIVO_ESTRAZIONE_RIMBORSO
+    tavolo, pt, chiusa = finita("Tavolo", "annullata")
+    prova("annullata: la chiusura rende il biglietto che sapeva saldato, "
+          "l'altro no", ([(111, 300, reso)], 1),
+          (righe_di(tavolo), len(chiusa["rimborsi"])))
+    nodo["saldando"] = True
+    prova("il saldo e' partito ma non confermato: i sats non escono, si "
+          "riguarda", ("tenuta", "tenuta", 1),
+          (asyncio.run(SRV._guarda_hold(pt[1])), stato_pag(pt[1]),
+           len(righe_di(tavolo))))
+    nodo["saldando"] = False
+    pagati_prima = len(nodo["pagati"])
+    banco.AVVISI.clear()
+    asyncio.run(SRV.giro_minimi_estrazioni())
+    asyncio.run(SRV.giro_minimi_estrazioni())
+    asyncio.run(SRV._guarda_hold(pt[1]))
+    asyncio.run(SRV._biglietto_saldato(pt[1], True))
+    prova("incassato davvero: 300 sats tornano a chi l'ha pagato, partiti, "
+          "UNA volta sola, e i moderatori sanno di non mandarli a mano",
+          ("pagata", [(111, 300, reso), (333, 300, reso)], 1, 1),
+          (stato_pag(pt[1]), righe_di(tavolo),
+           len(nodo["pagati"]) - pagati_prima,
+           sum("NON mandateli a mano" in str(a) for a in banco.AVVISI)))
+
+    async def cade(_rid):
+        raise RuntimeError("uscita ferma")
+    SRV._paga_rimborso = cade
+    mensola, pm, _c = finita("Mensola", "annullata")
+    asyncio.run(SRV.giro_minimi_estrazioni())
+    SRV._paga_rimborso = finto_rimborso
+    prova("...e se il pagamento non parte la riga resta «da riscuotere»",
+          ("pagata", (333, 300, reso)), (stato_pag(pm[1]), righe_di(mensola)[-1]))
+    specchio, ps, _c = finita("Specchio", "estratta")
+    asyncio.run(SRV.giro_minimi_estrazioni())
+    asyncio.run(SRV.giro_minimi_estrazioni())
+    prova("a sorteggio fatto invece il numero era in gioco: vanno a chi "
+          "regala, una volta sola", [(222, 300, SRV.MOTIVO_ESTRAZIONE_INCASSO)],
+          righe_di(specchio)[1:])
     SRV.ESTRAZIONI_BIGLIETTO_A_PAGAMENTO = False
 
     # ---- 10) «In palio»: il filtro, il riquadro e le soglie ----------
