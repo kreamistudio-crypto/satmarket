@@ -20200,6 +20200,30 @@ def _cassaforte_uscita(o) -> str:
     return _campo(o, "cassaforte_payout") or o["cassaforte"]
 
 
+def descrizione_fattura(testo) -> str:
+    """PURA: il testo che finisce dentro una fattura (29 dic 2026, #142).
+    LND dalla 0.22 non conia una fattura se la descrizione ha un a capo, una
+    tabulazione o un carattere invisibile, compreso quello che tiene unite
+    le emoji composte; e nella descrizione c'e' il titolo dell'annuncio. La
+    sua regola e' una lista di categorie ammesse (`ValidateBoltTextForWrite`:
+    L, M, N, P, S, e fra le Z solo Zs) e qui e' la stessa. Gli a capo e i
+    separatori diventano uno spazio, il resto si toglie: la famiglia
+    composta resta, a pezzi. Un testo gia' buono esce identico. Vale solo
+    per la fattura: il titolo che si vede non si tocca."""
+    testo = str(testo or "")
+    fuori = []
+    for c in testo:
+        cat = unicodedata.category(c)
+        if cat[0] in "LMNPS" or cat == "Zs":
+            fuori.append(c)
+        elif c.isspace():
+            fuori.append(" ")
+    pulito = "".join(fuori)
+    if pulito == testo:
+        return testo
+    return " ".join(pulito.split()) or "Barattolo"
+
+
 async def crea_invoice_escrow(sats: int, memo: str,
                               expiry: int = INVOICE_EXPIRY,
                               cassaforte: str = "",
@@ -20215,12 +20239,14 @@ async def crea_invoice_escrow(sats: int, memo: str,
     passano quella della puntata. La risposta porta `cassaforte`
     accanto a payment_hash e payment_request: e' quel che il chiamante
     scrive in colonna, e lo scrive SEMPRE (c'e' la sentinella).
+    Il `memo` passa QUI da `descrizione_fattura`, per tutti i chiamanti.
     `hold` (3 dic 2026, solo gli ordini del mercatino): con la leva
     MERCATINO_HOLD_ATTIVO la fattura e' una HOLD della stessa cassaforte
     — l'hash lo diamo noi, la preimage resta qui — e la risposta porta
     `hold` True; vedi «IL PAGAMENTO IN SOSPESO»."""
     cf = _chiavi_cassaforte(cassaforte)
-    corpo = {"out": False, "amount": sats, "memo": memo, "expiry": expiry}
+    corpo = {"out": False, "amount": sats, "memo": descrizione_fattura(memo),
+             "expiry": expiry}
     preimage = b""
     if hold and mercatino_hold_attivo(cf.nome):
         preimage = secrets.token_bytes(32)
@@ -20297,8 +20323,9 @@ async def invoice_pagata(payment_hash: str, cassaforte: str) -> bool:
 #     (HOLD_BOLT11_S). Il CLTV invece non lo passa.
 #   • il CLTV e' quello di serie del nodo (`bitcoin.timelockdelta`, 80
 #     blocchi se nessuno l'ha toccato), e LND scioglie da solo un HTLC
-#     fermo 12 blocchi prima della sua scadenza (`holdexpirydelta`):
-#     con 80 blocchi le ore sicure sono circa 6. Il conto lo fa
+#     fermo un po' prima della sua scadenza (`holdexpirydelta`: 12
+#     blocchi fino alla 0.20, 18 dalla 0.21; qui si conta sempre 18, #142):
+#     con 80 blocchi le ore sicure sono circa 5. Il conto lo fa
 #     `hold_salda_entro` sui blocchi VERI dell'HTLC, letti da LND:
 #     finche' il nodo non sale (DA-FARE di Andrea) il sospeso si accorcia
 #     da solo, mai oltre quel che regge. Il tetto e' 6 ore (HOLD_ORE_MAX,
@@ -20336,7 +20363,7 @@ except ImportError:
 HOLD_ORE_MAX = 6                  # 20 quando il nodo sale (DA-FARE 38)
 HOLD_BOLT11_S = 24 * 3600         # la vita della bolt11 di una hold
 HOLD_MARGINE_LNBITS_S = 2 * 3600  # si salda 2 ore prima della scadenza
-HOLD_LND_DELTA = 12               # `invoices.holdexpirydelta` di serie
+HOLD_LND_DELTA = 18               # `invoices.holdexpirydelta` di serie (LND 0.22)
 HOLD_MARGINE_BLOCCHI = 18         # piu' i nostri, per un giro saltato
 HOLD_MINUTI_BLOCCO = 7            # prudente: i blocchi a volte corrono
 HOLD_BLOCCHI_IGNOTI = 80          # se LND non dice i blocchi dell'HTLC
@@ -20376,7 +20403,7 @@ def hold_salda_entro(tenuta_il: int, ore, scade_bolt11: int,
     """PURA: quando si salda una hold tenuta. Il piu' presto fra: le ore
     della leva (al piu' HOLD_ORE_MAX), due ore prima che LNbits dia la
     fattura per scaduta, e i blocchi sicuri dell'HTLC (i suoi, meno i
-    12 di LND e i nostri 18, a 7 minuti l'uno)."""
+    18 di LND e i nostri 18, a 7 minuti l'uno)."""
     try:
         ore = float(ore)
     except (TypeError, ValueError):
@@ -20483,6 +20510,35 @@ def _mhold_cambia(h: str, da: tuple, a: str, **campi) -> bool:
         con.close()
 
 
+def lnd_stato_hold(d) -> str:
+    """PURA: a che punto e' una hold, dalla LookupInvoice (29 dic 2026,
+    #142). Fino alla 0.20 al settle LND diceva subito SETTLED. La 0.22
+    aspetta che il vicino di canale confermi, e intanto dice ancora
+    ACCEPTED: la riconosce `preimage_released`. Quella non si annulla piu'
+    e non e' ancora incassata, e qui si chiama SALDANDO. '' = LND muto.
+    La 0.19 quel campo non ce l'ha, e per lei non cambia niente."""
+    d = d if isinstance(d, dict) else {}
+    stato = str(d.get("state") or "").upper()
+    if stato == "PENDING_SETTLE" or (stato == "ACCEPTED"
+                                     and d.get("preimage_released") is True):
+        return "SALDANDO"
+    return stato
+
+
+def _mhold_perche_caduta(d: dict) -> str:
+    """PURA: perche' una hold risulta CANCELED. Con la 0.22 puo' succedere
+    anche a saldo partito (il canale chiuso prima dell'incasso), e allora
+    una parte dei sats puo' essere nostra: la si dice."""
+    if d.get("preimage_released") is not True:
+        return "LND l'ha sciolta prima del saldo"
+    try:
+        presi = int(d.get("amt_paid_sat") or 0)
+    except (TypeError, ValueError):
+        presi = 0
+    return ("il saldo era partito ma LND non l'ha incassato tutto "
+            f"(sul nodo: {_fmt_sats(presi)} sats)")
+
+
 async def _mhold_lnd(h: str) -> dict:
     """Quel che LND sa della hold (LookupInvoice), o {} se non risponde."""
     if not re.fullmatch(r"[0-9a-f]{64}", str(h or "")):
@@ -20516,9 +20572,9 @@ async def _mhold_tenuta(h: str) -> bool:
     if riga["stato"] != "aperta":
         return False
     d = await _mhold_lnd(riga["payment_hash"])
-    stato = str(d.get("state") or "").upper()
+    stato = lnd_stato_hold(d)
     adesso = int(time.time())
-    if stato == "ACCEPTED":
+    if stato in ("ACCEPTED", "SALDANDO"):
         # il sospeso si conta da quando LND ha preso l'HTLC, non da
         # quando ce ne siamo accorti
         presi = []
@@ -20630,9 +20686,14 @@ async def _mhold_caduta(h: str) -> None:
     annullo NOSTRO in corso non e' una caduta."""
     async with _mhold_lucchetti.setdefault(h, asyncio.Lock()):
         riga = _mhold_riga(h)
-        if (riga and riga["stato"] == "tenuta" and str(
-                (await _mhold_lnd(h)).get("state") or "").upper() == "CANCELED"):
-            await _mhold_persa(riga, "LND l'ha sciolta prima del saldo")
+        if riga and riga["stato"] == "tenuta":
+            d = await _mhold_lnd(h)
+            stato = lnd_stato_hold(d)
+            if stato == "CANCELED":
+                await _mhold_persa(riga, _mhold_perche_caduta(d))
+            elif stato == "SALDANDO":
+                # il settle era arrivato e la sua risposta no
+                _mhold_cambia(h, ("tenuta",), "saldando")
 
 
 async def _mhold_salda(h: str) -> bool:
@@ -20657,14 +20718,21 @@ async def _mhold_salda(h: str) -> bool:
                       f"#{riga['ordine_id']}) saldato", flush=True)
                 return True
             await asyncio.sleep(1.5)
-        stato = str((await _mhold_lnd(h)).get("state") or "").upper()
+        d = await _mhold_lnd(h)
+        stato = lnd_stato_hold(d)
         if stato == "SETTLED":
             # saldata davvero: LNbits la registrera' al prossimo sguardo
             _mhold_cambia(h, ("saldando", "tenuta"), "saldata",
                          chiusa_il=int(time.time()))
             return False
         if stato == "CANCELED":
-            await _mhold_persa(riga, "LND l'ha sciolta prima del saldo")
+            await _mhold_persa(riga, _mhold_perche_caduta(d))
+            return False
+        if stato == "SALDANDO":
+            # resta 'saldando': indietro non si torna, e i sats si contano
+            # solo quando il vicino di canale conferma. Ci ripassa il giro.
+            print(f"⏳ Pagamento in sospeso {h[:12]}…: saldo partito, manca "
+                  f"la conferma del vicino di canale", flush=True)
             return False
         _mhold_cambia(h, ("saldando",), "tenuta")
         print(f"⚠️ Pagamento in sospeso {h[:12]}…: saldo non riuscito "
@@ -20675,14 +20743,21 @@ async def _mhold_salda(h: str) -> bool:
 
 async def _mhold_annulla(h: str) -> bool:
     """Scioglie la hold: i sats tornano a chi ha pagato, senza fee. Vero
-    se LND dice che e' sciolta (o non era mai stata pagata)."""
+    se LND dice che e' sciolta (o non era mai stata pagata). A saldo
+    PARTITO e' sempre falso, anche se poi risulta CANCELED (#142): qui un
+    vero vale un rimborso fatto, e li' i sats possono essere arrivati a
+    noi, tutti o in parte."""
     async with _mhold_lucchetti.setdefault(h, asyncio.Lock()):
         riga = _mhold_riga(h)
         if not riga or riga["stato"] not in ("aperta", "tenuta"):
             return bool(riga and riga["stato"] == "annullata")
         _ok, perche = await _mhold_lnd_scrivi("cancel", {"payment_hash": base64.b64encode(
             bytes.fromhex(h)).decode()})
-        stato = str((await _mhold_lnd(h)).get("state") or "").upper()
+        d = await _mhold_lnd(h)
+        stato = lnd_stato_hold(d)
+        if stato == "CANCELED" and d.get("preimage_released") is True:
+            await _mhold_persa(riga, _mhold_perche_caduta(d))
+            return False
         if stato == "CANCELED":
             _mhold_cambia(h, ("aperta", "tenuta"), "annullata",
                          chiusa_il=int(time.time()))
@@ -20693,6 +20768,8 @@ async def _mhold_annulla(h: str) -> bool:
         if stato == "SETTLED":
             _mhold_cambia(h, ("aperta", "tenuta"), "saldata",
                          chiusa_il=int(time.time()))
+        if stato == "SALDANDO":
+            _mhold_cambia(h, ("aperta", "tenuta"), "saldando")
         print(f"⚠️ Pagamento in sospeso {h[:12]}…: annullo non riuscito "
               f"({perche or stato or 'senza risposta'})", flush=True)
         return False
@@ -117224,7 +117301,8 @@ async def avvia_conto_p2p():
 # nessuno: la racconta la 0012, dalla `-bar8`, vedi
 # `_disputa_evento_p2p`), e una disputa gia' aperta e non decisa la chiude LND a ~94
 # ore (`invoices.holdexpirydelta`, non impostato sul nodo: il default,
-# 12 blocchi), coi sats a chi vende anche se chi compra aveva ragione.
+# 12 blocchi fino alla 0.20 e 18 dalla 0.21, cioe' un'ora prima: dal
+# 29 dic 2026 qui si dice 93, buono per tutt'e due), coi sats a chi vende anche se chi compra aveva ragione.
 # Il server non tocca il nodo: GUARDA. Dall'ora in cui il coordinatore
 # gli ha detto «garanzia pagata» (`p2p_momenti`, fonte 'mostro'):
 #   • a 48 ore, UN avviso a ciascuna delle due parti, col testo giusto
@@ -117251,7 +117329,7 @@ P2P_GARANZIA_MOD1_S = 72 * 3600        # il primo avviso ai moderatori
 P2P_GARANZIA_MOD2_S = 88 * 3600        # il secondo, urgente
 P2P_GARANZIA_TARDI_S = 100 * 3600      # oltre, la garanzia non c'e' piu'
 P2P_GARANZIA_COORD_H = 92              # quando si muove il coordinatore
-P2P_GARANZIA_LND_H = 94                # quando la chiude LND (12 blocchi prima)
+P2P_GARANZIA_LND_H = 93                # quando la chiude LND (18 blocchi prima)
 P2P_GARANZIA_GUARDA_S = 7 * 86400      # piu' vecchie di cosi' non si guardano
 
 
@@ -156875,7 +156953,9 @@ async def _guarda_hold(pid: int) -> str:
         return "annullata"
     if lnd == "OPEN":
         if int(time.time()) > int(p["scade"] or 0) + 60:
-            await _p2p_onchain_cauzione_annulla(p["payment_hash"])
+            # (#142) «annullata» solo se LND l'ha annullata davvero
+            if not await _p2p_onchain_cauzione_annulla(p["payment_hash"]):
+                return p["stato"]
             _hold_cambia(pid, ("chiesta",), "annullata")
             return "annullata"
         return p["stato"]
@@ -156883,7 +156963,8 @@ async def _guarda_hold(pid: int) -> str:
         return p["stato"]          # LND muto: si riprova al giro dopo
     if p["stato"] == "chiesta":
         if not aperta:
-            await _p2p_onchain_cauzione_annulla(p["payment_hash"])
+            if not await _p2p_onchain_cauzione_annulla(p["payment_hash"]):
+                return p["stato"]
             _hold_cambia(pid, ("chiesta",), "annullata")
             return "annullata"
         _hold_cambia(pid, ("chiesta",), "tenuta", iscrivi=True)
@@ -156898,7 +156979,8 @@ async def _guarda_hold(pid: int) -> str:
             return ora["stato"] if ora else ""
     if p["minimo_raggiunto_il"] or _minimo_raggiunto(p["estrazione_id"]):
         if not viva:
-            await _p2p_onchain_cauzione_annulla(p["payment_hash"])
+            if not await _p2p_onchain_cauzione_annulla(p["payment_hash"]):
+                return p["stato"]
             _hold_cambia(pid, ("tenuta",), "annullata")
             return "annullata"
         ok, _perche = await _p2p_onchain_cauzione_salda(p["preimage"])
@@ -172470,12 +172552,16 @@ async def _p2p_onchain_cauzione_lnd(hash_hex: str) -> str:
     (pagata e ferma: e' TENUTA), 'CANCELED', 'SETTLED', o '' se LND non
     l'ha detto. E' LookupInvoice (`GET /v1/invoice/{hash}`), con l'hash
     in esadecimale nel percorso: la stessa lettura che il macaroon delle
-    hold di prova ha gia' nella sua ricetta."""
+    hold di prova ha gia' nella sua ricetta. Un saldo partito e non ancora
+    confermato dal vicino di canale (LND 0.22, `lnd_stato_hold`) qui e'
+    gia' 'SETTLED': non si annulla piu', ed e' quel che questi due giri
+    scrivono anche quando il settle risponde di si' (#142)."""
     h = str(hash_hex or "").strip().lower()
     if not re.fullmatch(r"[0-9a-f]{64}", h):
         return ""
     d, _perche = await _lnd_cauzione("GET", f"/v1/invoice/{h}")
-    return str((d or {}).get("state") or "").upper()
+    stato = lnd_stato_hold(d)
+    return "SETTLED" if stato == "SALDANDO" else stato
 
 
 async def _p2p_onchain_cauzione_annulla(hash_hex: str) -> bool:

@@ -31273,7 +31273,7 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   in `p2p_avvisi` (`garanzia48|72|88` per giro e persona) PRIMA che il
   giro mandi, e i salti (tardi, spento, superato) sono timbri anche loro,
   col journal una volta sola. Le soglie e i perché (92 ore del
-  coordinatore, 94 di LND, `holdexpirydelta` di default) stanno nel
+  coordinatore, 93 di LND, `holdexpirydelta` a 18 blocchi) stanno nel
   commento del blocco e in CANTIERI, «La garanzia lunga».
   IL PROMEMORIA DEL GESTO A TEMPO (10 ott 2026). Due gesti hanno un
   cronometro sul coordinatore — bloccare la garanzia (`waiting-payment`)
@@ -41143,7 +41143,10 @@ il foglio `estrazioneSheet`).
   solo per 15 minuti (`scadenza_fattura_hold`); `_rimborsa_compratore` scioglie
   (`_mhold_rimborso`), le uscite verso chi vende saldano prima
   (`_mhold_prima_di_pagare`). Settle e cancel su LND, mai con la chiave
-  admin di LNbits. Il perché: CANTIERI, «Il pagamento in sospeso del
+  admin di LNbits. Lo stato di LND si legge solo con `lnd_stato_hold`:
+  SALDANDO (LND 0.22, settle partito e non confermato dal vicino di
+  canale) lascia la riga 'saldando', e da lì non si scioglie e non si
+  rimborsa più dalla hold (#142). Il perché: CANTIERI, «Il pagamento in sospeso del
   mercatino». Finché la hold non si salda i suoi sats non stanno né nel
   saldo di LNbits né nei canali: `SENZA_SOSPESI` è la condizione SQL che
   la toglie da `_incassi_in_attesa` (il margine della guardia) e da
