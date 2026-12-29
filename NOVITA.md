@@ -2452,3 +2452,9 @@ frase: Ora puoi vendere codici e buoni con la consegna digitale anche alla tua p
 dove: In «Vendi», con la spunta «Invio del codice online».
 leva: DIGITALE_MIN_VENDITE (0 di serie)
 pubblico: no
+
+## 2026-12-29 · woo-copia-iban
+frase: Chi paga con $₿aratto su un sito WooCommerce ora copia IBAN, intestatario o numero di telefono con un tocco, e i dati si leggono uno per riga.
+dove: Sul sito del negozio, nella pagina dell'ordine. Serve il plugin 1.1.6: Profilo → «Carica prodotti» → WooCommerce → «⬇️ Scarica il plugin», poi in WordPress Plugin → Aggiungi nuovo → Carica plugin.
+leva: nessuna
+pubblico: no
