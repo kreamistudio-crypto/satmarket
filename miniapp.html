@@ -20719,20 +20719,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '7a80d119d3';
+const LINGUA_VER = '3fb7a9b1dd';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '9bbe143d83';
+const LINGUA_VER_ES = 'b6121f640a';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = 'f261337ede';
-const LINGUA_VER_FR = 'db21dd6336';
+const LINGUA_VER_DE = '8f606ddd5c';
+const LINGUA_VER_FR = '6e0f9fb76b';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -23092,6 +23092,19 @@ document.getElementById('cartello')?.remove();</script>
     </div>
   </div>
 
+  <!-- IL PLUGIN WOOCOMMERCE (29 dic 2026, #137): /plugin-woocommerce, il link
+       dei post. Si compra da soli, e la chiave compare qui -->
+  <div class="view" id="view-pluginwoo">
+    <button class="back" onclick="navIndietro()">← Torna</button>
+    <div class="sicu">
+      <div class="sicu-hero">
+        <h2>$₿aratto sul tuo sito</h2>
+        <p class="occhiello">I tuoi clienti pagano in euro, tu ricevi sats.</p>
+      </div>
+    </div>
+    <div id="pluginWooPagina" style="max-width:640px;margin:0 auto;padding:0 var(--pad) 30px"></div>
+  </div>
+
   <!-- ============ VISTA: VENDI ============ -->
   <div class="view" id="view-vendi">
     <div class="form">
@@ -24345,6 +24358,11 @@ document.getElementById('cartello')?.remove();</script>
            da qui se ne apre una. In DEMO e in vetrina sparisce. -->
       <div class="acc voce-porta" id="vocRaccolte" style="display:none">
         <button type="button" class="acc-h" onclick="apriRaccolte()"><span class="em">🎯</span>Raccolte fondi<span class="fr">›</span></button>
+      </div>
+      <!-- 🧩 IL PLUGIN WOOCOMMERCE (29 dic 2026, #137): la porta della sua
+           pagina, dove si compra da soli e si ritrova la chiave -->
+      <div class="acc voce-porta" id="vocPluginWoo" style="display:none">
+        <button type="button" class="acc-h" onclick="apriPluginWoo()"><span class="em">🧩</span>$₿aratto sul tuo sito<span class="fr">›</span></button>
       </div>
       <div class="acc voce-porta" id="vocWidgetNegozio" style="display:none">
         <button type="button" class="acc-h" onclick="apriWidget('negozio')"><span class="em em-testo">&lt;/&gt;</span>Mettilo sul tuo sito<span class="fr">›</span></button>
@@ -27103,6 +27121,9 @@ function percorsoDaStartapp(p){
   /* la pagina «Ordini» (23 dic 2026, #83): il tasto dei promemoria di un
      acquisto on-chain, che `apriOrdiniDaUrl` apre */
   if (p === 'ordini') return '/?ordini=1';
+  /* il plugin WooCommerce (29 dic 2026, #137): la pagina dove si compra da
+     soli, che `apriPluginWooDaUrl` apre */
+  if (p === 'plugin_woo') return '/plugin-woocommerce';
   /* GLI ORDINI DI GRUPPO (13 dic 2026): `gruppo_<id>`, il tasto «Apri» /
      «Paga ora» dei loro avvisi. Si rilegge in `/?gruppo=<id>`, che
      `apriGruppoDaUrl` sa aprire */
@@ -33937,6 +33958,8 @@ function voceNav(view){
      navRendiVista prima di rendere qualunque cosa. */
   if (['dettaglio','negozio','sicurezza','privacy','pacco',
        'acquisto','classifica','sezione','consigliati'].includes(view)) view = 'esplora';
+  // il plugin WooCommerce e' una voce del Profilo (29 dic 2026, #137)
+  else if (view === 'pluginwoo') view = 'profilo';
   else if (view === 'ordine') view = 'affari';
   // la stradina e' una pagina del Profilo: la nav lo dice (17 nov 2026)
   else if (view === 'stradina') view = 'profilo';
@@ -35923,6 +35946,8 @@ function go(view){
      arriva dalla card, dall'indirizzo, dal gesto indietro e dalla
      cronologia, e l'elenco lo dice la busta dell'ultimo giro */
   if (view==='consigliati') renderConsigliati();
+  /* il plugin WooCommerce (#137): prezzo e chiave si rileggono a ogni ingresso */
+  if (view==='pluginwoo') renderPluginWoo();
   /* la mappa unica (23 dic 2026, #71) */
   if (view==='mappa') renderMappaUnica();
   /* la pagina $₿aratto (8 dic 2026 sera): la valuta e i passi si
@@ -55363,6 +55388,8 @@ const INVITO_ONION = {
      si raggiunge — il foglio lo dice invece di promettere una chiave */
   estrazione:'Da qui, su Tor, alle estrazioni non si partecipa: si '
          + 'entra dall\'app di Barattolo.',
+  /* il plugin WooCommerce (29 dic 2026, #137) */
+  plugin:  'Entra, poi paghi e trovi qui la chiave.',
   compra:  'Per comprare in sicurezza serve un account: i tuoi sats '
          + 'restano al sicuro fino alla consegna.',
   carrello:'Per riempire il carrello serve un account: i tuoi sats '
@@ -65520,6 +65547,8 @@ function renderProfilo(){
     cassaAttiva&&negozioSola()&&!DEMO&&!VETRINA ? '' : 'none';
   if (el('vocRaccolte')) el('vocRaccolte').style.display =
     raccolteAttive&&!DEMO&&!VETRINA ? '' : 'none';
+  if (el('vocPluginWoo')) el('vocPluginWoo').style.display =
+    pluginWooVoce&&!DEMO&&!VETRINA ? '' : 'none';
   if (el('vocWidgetNegozio')) el('vocWidgetNegozio').style.display =
     (myNegozio)&&!DEMO&&!VETRINA ? '' : 'none';
   /* «Esci» dice cosa fa: con piu' account aperti esce da QUESTO e
@@ -73024,8 +73053,7 @@ async function pausaConnettore(id){
   try {
     await fetch(`${API_BASE}/me/connettori/${id}/pausa`, {method:'POST',
       headers:{'X-Tg-Init-Data':authHdr()}});
-    myConnettori = null;
-    await renderConnettori();
+    await rileggiPluginWoo();
   } catch(e) { toast('Rete assente: riprova'); }
 }
 
@@ -73050,7 +73078,10 @@ function pluginWooHTML(c){
     <button class="btn orange" style="margin-top:6px" onclick="provaPluginWoo(${c.id})">🔌 Prova il collegamento</button>`;
   /* le scelte servono quando il plugin c'e': prima sono solo rumore */
   const scelte = p.cassa && p.ultimo_ok ? scelteCassaWooHTML(c.id, p.cassa) : '';
-  const canone = canoneWooHTML(c.id, p.canone);
+  /* chi l'ha comprato da solo ha un tetto che cresce con gli ordini (#137) */
+  const t = p.tetto || [];
+  const canone = canoneWooHTML(c.id, p.canone) + (p.ultimo_ok && t.length
+    ? `<div style="font-size:12.5px;color:var(--ink-soft);font-weight:600;margin-top:4px;line-height:1.4">Pagamenti aperti e in garanzia: ${fmt(Math.round(t[0]))} € su ${fmt(Math.round(t[1]))} €. Il tetto cresce con gli ordini riusciti.</div>` : '');
   if (p.canone && !p.canone.vale) return `<div style="margin-top:12px;padding:16px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--card)">
     <div style="font-size:15px;font-weight:800;color:var(--ink)">${p.solo_cassa ? '🧩 $₿aratto sul tuo sito' : '🧩 Il plugin per il tuo sito'}</div>
     <div style="font-size:13px;color:var(--ink-soft);font-weight:600;line-height:1.45;margin-top:4px">${p.solo_cassa
@@ -73062,7 +73093,7 @@ function pluginWooHTML(c){
     const passi = `<ol style="font-size:13px;color:var(--ink-soft);font-weight:600;line-height:1.7;margin:12px 0 0 18px;padding:0">
       <li>Scarica il plugin e caricalo su WordPress</li>
       <li>Incolla la chiave in WooCommerce → Barattolo</li>
-      <li>Prova il collegamento</li>
+      <li>Tocca «Prova il collegamento»: da lì i tuoi clienti vedono $₿aratto</li>
     </ol>`;
     return `<div style="margin-top:12px;padding:16px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--card)">
     <div style="font-size:15px;font-weight:800;color:var(--ink)">🧩 $₿aratto sul tuo sito</div>
@@ -73095,8 +73126,10 @@ function pluginWooHTML(c){
 function canoneWooHTML(id, k){
   if (!k) return '';
   const euro = String(k.euro).replace('.', ',');
-  const giorno = ts => new Date(ts * 1000).toLocaleDateString('it-IT',
-    {day: 'numeric', month: 'long', year: 'numeric'});
+  /* il mese scritto in italiano, e lo traduce il dizionario: la data gia'
+     in tedesco («29. Dezember») col suo punto non entrava nella frase */
+  const giorno = ts => { const g = new Date(ts * 1000);
+    return `${g.getDate()} ${T_MESI[g.getMonth()]} ${g.getFullYear()}`; };
   const tasto = scritta => `<button class="btn orange" style="margin-top:10px" onclick="pagaCanoneWoo(${Number(id)})">${scritta}</button>`;
   if (k.vale) return `<div style="font-size:12.5px;color:var(--ink-soft);font-weight:700;margin-top:8px;line-height:1.4">Attivo fino al ${giorno(k.fino)}</div>
     ${k.rinnova ? tasto(`Rinnova per ${euro} €`) : ''}`;
@@ -73108,19 +73141,90 @@ function canoneWooHTML(id, k){
 }
 /* la fattura dell'anno: il calco di pagaSlugNegozio */
 let wooPagaPid = 0;
+/* LA PAGINA DEL PLUGIN (29 dic 2026, #137, Andrea: «uno deve essere in grado
+   di acquistarlo autonomamente, non chiedendo a noi»): il prezzo per chiunque,
+   i propri siti con la chiave per chi e' entrato. Il riquadro e' quello del
+   Profilo (`pluginWooHTML`): una cosa sola da tenere in pari. */
+function apriPluginWoo(){ go('pluginwoo'); }
+let pluginWooDati = null, pluginWooSito = '';
+async function renderPluginWoo(){
+  const box = el('pluginWooPagina');
+  if (!box) return;
+  if (pluginWooDati) box.innerHTML = pluginWooPaginaHTML(pluginWooDati);
+  try {
+    const r = await fetch(`${API_BASE}/woo/acquisto`, {headers:{'X-Tg-Init-Data':authHdr()}});
+    if (!r.ok) throw 0;
+    pluginWooDati = await r.json();
+  } catch(e) {
+    if (!pluginWooDati) box.innerHTML = '<div class="cons-vuoto">Rete assente: riprova</div>';
+    return;
+  }
+  box.innerHTML = pluginWooPaginaHTML(pluginWooDati);
+}
+function pluginWooPaginaHTML(d){
+  const siti = (d.siti || []).map(c => `<div style="margin-top:18px">
+      <div class="mono" translate="no" style="font-size:13px;font-weight:700;color:var(--ink-soft);overflow-wrap:anywhere">${esc(c.url_negozio)}</div>
+      ${pluginWooHTML(c)}</div>`).join('');
+  if (!d.vendita) return siti || '<div class="cons-vuoto">Il plugin adesso non è in vendita.</div>';
+  const euro = String(d.euro).replace('.', ',');
+  const righe = ['I clienti restano sul tuo sito e pagano con bonifico, Satispay o Revolut',
+    `I sats arrivano nel tuo salvadanaio dopo ${Number(d.giorni)} giorni di garanzia`];
+  if (d.nuovo_max > 0) righe.push(`All'inizio fino a ${fmt(d.nuovo_max)} € aperti insieme: il tetto cresce con gli ordini riusciti`);
+  const compra = `<div style="margin-top:18px;padding:20px 18px;border-radius:18px;border:1.5px solid var(--line);background:var(--card)">
+    <div style="font-size:15px;font-weight:800;color:var(--ink)">Il plugin per WooCommerce</div>
+    <div style="font-size:30px;font-weight:800;color:var(--ink);margin-top:6px;line-height:1.2">${euro} € l'anno</div>
+    ${d.sats ? `<div class="mono" style="font-size:13.5px;color:var(--sats);font-weight:700">≈ ${fmt(d.sats)} sats</div>` : ''}
+    ${siti ? '' : `<ul style="font-size:14px;color:var(--ink-soft);font-weight:600;line-height:1.5;margin:14px 0 0 18px;padding:0">
+      ${righe.map(x => `<li style="margin-top:4px">${x}</li>`).join('')}</ul>`}
+    <div class="field" style="margin-top:16px"><label for="pluginWooSito">Indirizzo del tuo sito</label>
+      <input id="pluginWooSito" type="url" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="https://iltuosito.it"
+        value="${esc(pluginWooSito)}" oninput="pluginWooSito=this.value"></div>
+    <button type="button" class="btn orange" onclick="compraPluginWoo(this)">Attiva per ${euro} €</button>
+    <div style="font-size:13px;color:var(--ink-soft);font-weight:600;line-height:1.4;margin-top:10px;text-align:center">Si paga in sats. Subito dopo trovi qui la chiave e il plugin.</div>
+  </div>`;
+  return siti ? siti + `<details style="margin-top:22px"><summary style="font-size:14px;font-weight:800;color:var(--ink-soft);cursor:pointer">Attivalo su un altro sito</summary>${compra}</details>` : compra;
+}
+async function compraPluginWoo(btn){
+  haptic();
+  if (DEMO) return;
+  if (VETRINA) {
+    invitoTelegram('Entra, poi paghi e trovi qui la chiave.', 'plugin');
+    if (!suOnion() && !invitoInAttesa() && /^https:\/\/t\.me\//.test(tgMiniappLink))
+      el('invitoTg').href = `${tgMiniappLink}?startapp=plugin_woo`;
+    return;
+  }
+  if (!pluginWooSito.trim()) { toast('Scrivi l\'indirizzo del tuo sito'); el('pluginWooSito')?.focus(); return; }
+  const fine = attesaP2P('Guardo il tuo sito…', btn);
+  try { await fatturaPluginWoo('/woo/acquista', {sito: pluginWooSito.trim()}); }
+  finally { fine(); }
+}
+/* dopo un pagamento o una prova: si rilegge la pagina che si guarda */
+async function rileggiPluginWoo(){
+  myConnettori = null;
+  pluginWooSito = '';
+  if (el('view-pluginwoo')?.classList.contains('active')) return renderPluginWoo();
+  await renderConnettori();
+}
 async function pagaCanoneWoo(id){
   haptic();
+  await fatturaPluginWoo(`/woo/canone/${id}`);
+}
+/* La fattura del plugin: il rinnovo (`/woo/canone/<id>`) e l'acquisto dalla
+   pagina (`/woo/acquista`, col sito). `attivo` = quell'anno e' gia' pagato */
+async function fatturaPluginWoo(strada, corpo){
   rilancioCorrente = null;
   currentOrderId = null;
   pagamentoCorrente = null;
   promoInCorso = null;
   let d = {};
   try {
-    const r = await fetch(`${API_BASE}/woo/canone/${id}`,
-      {method:'POST', headers:{'X-Tg-Init-Data':authHdr()}});
+    const r = await fetch(API_BASE + strada, {method:'POST',
+      headers:{'X-Tg-Init-Data':authHdr(), ...(corpo ? {'Content-Type':'application/json'} : {})},
+      ...(corpo ? {body: JSON.stringify(corpo)} : {})});
     d = await r.json().catch(()=>({}));
     if (!r.ok) { toast(d.detail || 'Non ci sono riuscito, riprova', 6000); return; }
   } catch(e) { toast('Rete assente: riprova'); return; }
+  if (d.attivo) { await rileggiPluginWoo(); toast('🧩 Il plugin è già attivo: la chiave è qui sotto', 6000); return; }
   pagamentoCorrente = wooPagaPid = d.pagamento_id;
   sbloccoPieno = 0; sbloccoPct = 0;
   el('payAmount').textContent = fmt(d.importo_sats);
@@ -73150,8 +73254,7 @@ async function verificaCanoneWoo(pid){
     wooPagaPid = 0;
     closeSheet();
     if (d.stato === 'pagato'){
-      myConnettori = null;
-      await renderConnettori();
+      await rileggiPluginWoo();
       toast('🧩 Fatto! Il plugin è attivo: la chiave è qui sotto', 6000);
       return;
     }
@@ -73192,7 +73295,8 @@ async function scegliCassaWoo(id, cosa, valore){
     if (!r.ok) { toast(d.detail || 'Non ci sono riuscito', 6000); return; }
     const c = (myConnettori || []).find(x => x.id === id);
     if (c && c.plugin) c.plugin.cassa = d.cassa;
-    await renderConnettori();
+    if (el('view-pluginwoo')?.classList.contains('active')) await renderPluginWoo();
+    else await renderConnettori();
   } catch(e) { toast('Rete assente: riprova'); }
 }
 
@@ -73204,8 +73308,7 @@ async function provaPluginWoo(id){
     const d = await r.json().catch(()=>({}));
     if (!r.ok) { toast(d.detail || 'Non ci sono riuscito', 6000); return; }
     toast(d.ok ? 'Il plugin risponde ✅' : 'Il plugin non risponde: ' + (d.errore || ''), 7000);
-    myConnettori = null;
-    await renderConnettori();
+    await rileggiPluginWoo();
   } catch(e) { toast('Rete assente: riprova'); }
 }
 
@@ -93117,6 +93220,7 @@ let accountAperti = [], accountAttivo = null, accountMax = 0;
 let accountAttivoId = '', accountTelegramId = '';
 /* la leva viva, da /api/me (un server di ieri non la manda: spenta) */
 let piuAccount = false;
+let pluginWooVoce = false; /* «$₿aratto sul tuo sito» nel Profilo (29 dic 2026, #137), da /api/me */
 let cassaAttiva = false;   /* la cassa in negozio (15 nov 2026), da /api/me */
 /* ============ L'ASSISTENZA IN APP (3 nov 2026) =====================
    La richiesta di Andrea: una chat con lo staff dentro Barattolo, nelle
@@ -164466,6 +164570,14 @@ function apriP2PDaUrl(){
    sorelle. */
 const CONSIGLIATI_URL = location.pathname.match(/^\/consigliati\/?$/);
 let consigliatiApertiDaUrl = false;
+/* ...e la pagina del plugin WooCommerce (29 dic 2026, #137) */
+const PLUGIN_WOO_URL = location.pathname.match(/^\/plugin-woocommerce\/?$/);
+let pluginWooApertoDaUrl = false;
+function apriPluginWooDaUrl(){
+  if (!PLUGIN_WOO_URL || pluginWooApertoDaUrl) return;
+  pluginWooApertoDaUrl = true;
+  apriPluginWoo();
+}
 function apriConsigliatiDaUrl(){
   if (!CONSIGLIATI_URL || consigliatiApertiDaUrl) return;
   consigliatiApertiDaUrl = true;
@@ -166403,6 +166515,7 @@ function spegniLinkDaUrl(){
   gruppoUrlAperto = true;   /* gli ordini di gruppo (13 dic 2026): «Apri» / «Paga ora» */
   brumUrlAperto = true;   /* ₿rum ₿rum (13 dic 2026): «🚗 Apri ₿rum ₿rum» del bot */
   magazzinoUrlAperto = true;   /* il magazzino (21 dic 2026): «🏬 Il mio magazzino» del bot */
+  pluginWooApertoDaUrl = true;   /* il plugin WooCommerce (29 dic 2026): /plugin-woocommerce */
   mappaApertaDaUrl = true;   /* la mappa unica (23 dic 2026): /map e /?mappa=1 */
   /* ...e la porta del P2P non si aprira': il velo d'apertura non la
      aspetta (vedi IL LINK DEL P2P SENZA IL LAMPO DELLA HOME) */
@@ -166484,6 +166597,7 @@ async function avviaVetrina(){
     apriP2PDaUrl();
     apriConsigliatiDaUrl();
     apriSezioneDaUrl();
+    apriPluginWooDaUrl();
     apriMappaDaUrl();
     apriOffertaDaUrl();
     apriOrdineDaUrl();
@@ -166998,6 +167112,8 @@ async function avvia(){
     /* LA CASSA IN NEGOZIO (15 nov 2026): la leva viva (un server di ieri
        non la manda, e la voce resta spenta) */
     cassaAttiva = !!me.cassa_attiva;
+    /* il plugin WooCommerce in vendita (#137): un server di ieri tace */
+    pluginWooVoce = !!me.plugin_woo;
     /* LE RACCOLTE (17 nov 2026): la leva viva e quante sono in vetrina
        (la tessera c'e' solo con almeno una); un server di ieri tace */
     raccolteAttive = !!me.raccolte;
@@ -167239,6 +167355,7 @@ async function avvia(){
     apriP2PDaUrl();
     apriConsigliatiDaUrl();
     apriSezioneDaUrl();
+    apriPluginWooDaUrl();
     apriMappaDaUrl();
     apriOffertaDaUrl();
     apriOrdineDaUrl();

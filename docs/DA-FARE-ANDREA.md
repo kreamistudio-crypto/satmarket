@@ -2042,3 +2042,14 @@ grep -n "^DIGITALE_MIN_VENDITE" /srv/barattolo/config.py
 ```
 **Se non dice 0:** dal pannello si mette 0 (vale subito). Se la riga è nel
 config, si può anche toglierla e riavviare.
+
+## 58. $₿aratto sui siti senza limite di 250 €: controllare che non resti una riga vecchia (29 dic 2026, #137)
+**Perché.** Il massimo per ordine ora è spento di serie. Se nel config del
+VPS c'è una riga di prima, vince lei e il limite resta.
+Va fatto DOPO la promozione su main e il deploy.
+
+**Sola lettura, VPS root:**
+```
+grep -n "^WOO_CASSA_MAX_EURO" /srv/barattolo/config.py
+```
+**Se non stampa niente, è a posto.** Se stampa una riga, si toglie e si riavvia.

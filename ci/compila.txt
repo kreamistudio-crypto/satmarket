@@ -287,3 +287,4 @@ collaudo_avvisi_simplex.py
 simplex_bot.py
 collaudo_compra_ospite.py
 collaudo_riparte_con_utenti.py
+collaudo_woo_acquisto.py

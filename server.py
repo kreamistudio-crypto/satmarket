@@ -4038,6 +4038,7 @@ FRENI = {
     "p2p_onchain_recapito": (30, 3600),  # scrivere o cambiare il recapito, per persona
     "swap_p2p_presa": (30, 3600),     # il biglietto del cambio di una presa, per persona
     "woo_prova": (20, 3600),          # «Prova il collegamento», per persona
+    "woo_acquista": (30, 3600),       # (#137) i siti guardati prima di comprare il plugin, per IP
     "revisione_staff": (10, 3600),    # banner e profilo proposti ai moderatori, per persona
     # la mancia al venditore (14 nov 2026): ogni fattura e' una GET al
     # wallet di chi vende; il battito del foglio chiede a LUD-21 ogni 5 s
@@ -7430,7 +7431,7 @@ SLUG_NEGOZIO_RISERVATI = frozenset((
     "annuncio", "api", "assets", "barattolo", "categoria", "consigliati",
     "e", "foto",
     "manifest.json", "miniapp.html", "negozio", "offerta",
-    "offline.html", "p2p", "privacy", "robots.txt", "sicurezza",
+    "offline.html", "p2p", "plugin-woocommerce", "privacy", "robots.txt", "sicurezza",
     "sitemap.xml", "sw.js", "vendor", "widget", "admin"))
 
 
@@ -34745,6 +34746,10 @@ def _startapp_da_link(url) -> str:
     # `magazzino`, il tasto «🏬 Il mio magazzino» dei suoi avvisi
     if u == URL_PUBBLICO + "/?magazzino=1":
         return "magazzino"
+    # IL PLUGIN WOOCOMMERCE (29 dic 2026, #137): `/plugin-woocommerce` →
+    # `plugin_woo`, la pagina dove si compra da soli
+    if u == URL_PUBBLICO + "/plugin-woocommerce":
+        return "plugin_woo"
     # «💬 CONTATTA» (3 dic 2026): `/?contatta=<numero>` → `contatta_<numero>`,
     # il tasto dell'avviso di un messaggio nuovo, dritti alla conversazione
     testa = URL_PUBBLICO + "/?contatta="
@@ -89277,6 +89282,9 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # LA CASSA IN NEGOZIO (15 nov 2026): la voce nel Profilo solo a leva
     # accesa. Il FATTO, dalla leva viva.
     profilo["cassa_attiva"] = bool(CASSA_ATTIVA)
+    # IL PLUGIN WOOCOMMERCE (29 dic 2026, #137): la voce del Profilo che apre
+    # la sua pagina, a leva accesa
+    profilo["plugin_woo"] = bool(WOO_PLUGIN and WOO_ACQUISTO_LIBERO)
     # IL NOME VERIFICATO SU NOSTR (17 nov 2026): la riga del Profilo solo
     # a leva accesa; null = il client non disegna niente
     profilo["nip05"] = nip05_stato(u) if (NIP05_UTENTI_ATTIVO and u) \
@@ -151434,7 +151442,8 @@ FETTA_RISPOSTA_API = 65_536
 
 
 def chiama_api_negozio(metodo: str, url: str, intestazioni: dict,
-                       corpo: bytes = None) -> tuple[int, dict, dict]:
+                       corpo: bytes = None,
+                       entro_s: float = None) -> tuple[int, dict, dict]:
     """L'UNICO tubo verso il negozio di un venditore. Torna
     `(stato, json, intestazioni)`; ALZA su rete morta, redirect,
     risposta illeggibile o indirizzo non ammesso.
@@ -151452,6 +151461,8 @@ def chiama_api_negozio(metodo: str, url: str, intestazioni: dict,
     `corpo` (14 dic 2026, cantiere woo-plugin): i byte di un POST, oggi
     solo il messaggio firmato per il plugin WooCommerce; le letture del
     catalogo non lo passano.
+    `entro_s` (#137): un tetto piu' corto di CHIAMATA_NEGOZIO_MAX_S, per
+    chi ha una persona che aspetta.
     E GUARDA `_SI_CHIUDE` PRIMA DI BUSSARE: e' qui, nell'unico tubo,
     che una lettura di mille pagine si ferma allo spegnimento."""
     if _SI_CHIUDE.is_set():
@@ -151461,11 +151472,12 @@ def chiama_api_negozio(metodo: str, url: str, intestazioni: dict,
     req = urllib.request.Request(url, data=corpo, method=metodo, headers={
         "User-Agent": "Barattolo/1.0", "Accept": "application/json",
         **(intestazioni or {})})
-    entro = time.monotonic() + CHIAMATA_NEGOZIO_MAX_S
+    massimo = min(entro_s or CHIAMATA_NEGOZIO_MAX_S, CHIAMATA_NEGOZIO_MAX_S)
+    entro = time.monotonic() + massimo
     # (24 dic 2026) lo stesso tetto vale anche per collegamento e intestazioni
-    req.limite = _LimiteScarico(CHIAMATA_NEGOZIO_MAX_S, TETTO_RISPOSTA_API)
+    req.limite = _LimiteScarico(massimo, TETTO_RISPOSTA_API)
     try:
-        with _APRITORE_API.open(req, timeout=15) as r:
+        with _APRITORE_API.open(req, timeout=min(15, massimo)) as r:
             # a fette, guardando l'orologio fra l'una e l'altra: il
             # tetto e' sulla chiamata intera (vedi CHIAMATA_NEGOZIO_MAX_S)
             fette, letti = [], 0
@@ -152561,7 +152573,9 @@ def _connettori_visibile(con, tg_id: int) -> bool:
     risposta personale."""
     if CONNETTORI_NEGOZIO_PER_TUTTI or e_admin(tg_id):
         return True
-    return con.execute("SELECT 1 FROM connettori WHERE tg_id=? LIMIT 1",
+    # (#137) un sito col solo plugin comprato non e' un catalogo
+    return con.execute("SELECT 1 FROM connettori WHERE tg_id=? AND "
+                       "COALESCE(stato,'')<>'plugin' LIMIT 1",
                        (tg_id,)).fetchone() is not None
 
 
@@ -153310,7 +153324,9 @@ async def lista_connettori(x_tg_init_data: str = Header(""),
                            barattolo_sessione: str = Cookie("")):
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     con = db()
-    righe = con.execute("SELECT * FROM connettori WHERE tg_id=? ORDER BY id",
+    # (#137) i siti col solo plugin comprato stanno nella loro pagina
+    righe = con.execute("SELECT * FROM connettori WHERE tg_id=? AND "
+                        "COALESCE(stato,'')<>'plugin' ORDER BY id",
                         (user["id"],)).fetchall()
     fuori = [_connettore_pubblico(con, r) for r in righe]
     # il plugin WooCommerce del negozio, se un moderatore l'ha dato (14 dic
@@ -153375,7 +153391,8 @@ async def salva_connettore(req: Request,
         # stessa risposta a «non e' tuo» e «non esiste», che chi
         # enumera non impari niente
         vecchio = con.execute("SELECT * FROM connettori WHERE id=? AND "
-                              "tg_id=?", (cid, user["id"])).fetchone()
+                              "tg_id=? AND COALESCE(stato,'')<>'plugin'",
+                              (cid, user["id"])).fetchone()
         if not vecchio:
             con.close()
             raise HTTPException(400, "Collegamento non trovato")
@@ -153391,7 +153408,8 @@ async def salva_connettore(req: Request,
                                      "per ora non è aperto a tutti: se ti "
                                      "serve, scrivici")
         quanti = con.execute("SELECT COUNT(*) AS n FROM connettori "
-                             "WHERE tg_id=?", (user["id"],)).fetchone()["n"]
+                             "WHERE tg_id=? AND COALESCE(stato,'')<>'plugin'",
+                             (user["id"],)).fetchone()["n"]
         if quanti >= MAX_CONNETTORI_VENDITORE:
             con.close()
             raise HTTPException(400, f"Hai già "
@@ -153469,11 +153487,27 @@ async def salva_connettore(req: Request,
     # potuto nascere perche' un doppione c'era gia' (vedi `init_db`). Si
     # fa sulle righe nuove e su un indirizzo cambiato: chi ritocca le
     # tariffe di un doppione di ieri non si sente dire di no.
+    # (#137) IL SITO COL SOLO PLUGIN COMPRATO DIVENTA UN CATALOGO: la riga e'
+    # la stessa (la chiave e i pagamenti della cassa sono suoi)
+    guscio = None if cid else next(
+        (r["id"] for r in con.execute(
+            "SELECT id, url_negozio FROM connettori WHERE tg_id=? AND fonte=? "
+            "AND stato='plugin'", (user["id"], fonte)).fetchall()
+         if _host_negozio(r["url_negozio"]) == _host_negozio(url)), None)
+    # ...e se il sito l'ha comprato un ALTRO senza mai provarlo, vince chi ne
+    # ha le chiavi. Cambiato dominio, la fiducia data al vecchio non segue
+    _libera = globals().get("woo_libera_sito")
+    if fonte == "woo" and _libera:
+        _libera(con, url, user["id"])
+        if vecchio and _host_negozio(vecchio["url_negozio"]) != _host_negozio(url) \
+                and "fidato" in _colonne_di(con, "woo_plugin"):
+            con.execute("UPDATE woo_plugin SET fidato=0, ultimo_ok=0 WHERE "
+                        "connettore_id=?", (cid,))
     if not vecchio or vecchio["url_negozio"].lower() != url.lower():
         gemello = con.execute(
-            "SELECT 1 FROM connettori WHERE fonte=? AND id!=? "
+            "SELECT 1 FROM connettori WHERE fonte=? AND id NOT IN (?,?) "
             "AND lower(url_negozio)=lower(?)",
-            (fonte, cid or 0, url)).fetchone()
+            (fonte, cid or 0, guscio or 0, url)).fetchone()
         if gemello:
             con.close()
             raise HTTPException(400, "Questo negozio è già collegato a un "
@@ -153491,6 +153525,8 @@ async def salva_connettore(req: Request,
                 (fonte, url, blob, consegna, *tariffe, zona, da_dire,
                  categoria, cid, user["id"]))
         else:
+            if guscio:
+                con.execute("DELETE FROM connettori WHERE id=?", (guscio,))
             cur = con.execute(
                 "INSERT INTO connettori(tg_id,fonte,url_negozio,"
                 "credenziali,consegna,spedizione_eur,spedizione_sats,"
@@ -153508,6 +153544,11 @@ async def salva_connettore(req: Request,
                  # tutto com'e' sempre stato.
                  0 if d.get("scegli_prima") else 1, adesso))
             cid = cur.lastrowid
+            if guscio:
+                # la riga nuova prende il posto della vecchia, col suo id
+                con.execute("UPDATE connettori SET id=? WHERE id=?",
+                            (guscio, cid))
+                cid = guscio
     except sqlite3.IntegrityError:
         con.close()
         # la UNIQUE(fonte, url_negozio) e' il giudice, non una SELECT
@@ -153572,7 +153613,8 @@ async def pausa_connettore(conn_id: int, x_tg_init_data: str = Header(""),
     ridichiarerebbe rotto al primo giro che va storto."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     con = db()
-    c = con.execute("SELECT stato FROM connettori WHERE id=? AND tg_id=?",
+    c = con.execute("SELECT stato FROM connettori WHERE id=? AND tg_id=? "
+                    "AND COALESCE(stato,'')<>'plugin'",
                     (conn_id, user["id"])).fetchone()
     if not c:
         con.close()
@@ -160468,6 +160510,12 @@ META_TESTO_CONSIGLIATI = (
     "I negozi che ci piacciono, raccontati da chi li fa: la loro storia "
     "e quello che vendono, in sats.")
 
+# Il plugin WooCommerce (#137): il link che si mette nei post
+TITOLO_PLUGIN_WOO = "$₿aratto sul tuo sito WooCommerce — Barattolo"
+META_TESTO_PLUGIN_WOO = (
+    "I tuoi clienti pagano in euro, tu ricevi sats. Il plugin lo attivi da "
+    "solo, e la chiave è subito tua.")
+
 # La mappa unica (#77): l'indirizzo corto `/map`, da mandare a qualcuno.
 TITOLO_MAPPA = "Mappa — Barattolo"
 META_TESTO_MAPPA = (
@@ -161517,6 +161565,11 @@ def _seo_ordine_p2p(oid: str):
 TESTA_CONSIGLIATI = _testa_seo(TITOLO_CONSIGLIATI, META_TESTO_CONSIGLIATI,
                                f"{URL_PUBBLICO}/consigliati",
                                indicizza=False)
+
+# IL PLUGIN WOOCOMMERCE (#137): noindex come le sorelle, l'indirizzo si MANDA
+TESTA_PLUGIN_WOO = _testa_seo(TITOLO_PLUGIN_WOO, META_TESTO_PLUGIN_WOO,
+                              f"{URL_PUBBLICO}/plugin-woocommerce",
+                              indicizza=False)
 
 # LA MAPPA UNICA (#77): noindex come le sorelle — e' una pagina che vive di
 # quel che c'e' adesso, e a leva spenta e' la home.
@@ -162748,6 +162801,15 @@ def pagina_consigliati():
     Nessun `{parametro}`: la pagina e' UNA, e la sua testa e' una
     costante. Che sia NOINDEX lo dice la voce di TESTA_CONSIGLIATI."""
     return _pagina_con_meta(TESTA_CONSIGLIATI, TITOLO_CONSIGLIATI)
+
+
+@app.get("/plugin-woocommerce")
+def pagina_plugin_woo():
+    """IL LINK CHE VENDE IL PLUGIN (29 dic 2026, #137), sorella di
+    /consigliati: stessa Mini App, il JS legge l'indirizzo e apre la pagina.
+    La testa e' una costante e non dice il prezzo, che e' una leva: lo dice
+    la pagina, da `/api/woo/acquisto`."""
+    return _pagina_con_meta(TESTA_PLUGIN_WOO, TITOLO_PLUGIN_WOO)
 
 
 @app.get("/map")
@@ -188084,9 +188146,12 @@ async def giro_salvadanaio_oc(adesso=None) -> None:
                 continue
             if i["stato"] == "inviato":
                 passati = adesso - int(i["inviato_il"] or adesso)
-                if passati > SALVADANAIO_MODERATORI_S:
+                # un ordine grande di un sito non aspetta un giorno (29 dic 2026)
+                _woo = globals().get("woo_oc_moderatori_s")
+                attesa = _woo(i) if _woo else SALVADANAIO_MODERATORI_S
+                if passati > attesa:
                     await _salvadanaio_oc_disputa(i["id"], "chi vende i bitcoin non ha "
-                                                  "confermato in 24 ore.")
+                                                  f"confermato in {attesa // 3600} ore.")
                     continue
                 dovuti = sum(1 for s in SALVADANAIO_PROMEMORIA_S if passati >= s)
                 if dovuti > int(i["promemoria"] or 0):
@@ -200917,6 +200982,14 @@ except ImportError:
 WOO_CANONE_GIORNI = 365
 WOO_CANONE_AVVISO_GIORNI = 7       # quanto prima della scadenza lo si dice
 WOO_CANONE_RINNOVO_GIORNI = 30     # da quando si puo' rinnovare (i giorni si sommano)
+# SI COMPRA DA SOLI (29 dic 2026, #137, Andrea: «uno deve essere in grado di
+# acquistarlo autonomamente, non chiedendo a noi»): la pagina
+# /plugin-woocommerce. Falsa = si torna a chiederlo a un moderatore (`/woo`);
+# i rinnovi e chi ce l'ha gia' non cambiano.
+try:
+    from config import WOO_ACQUISTO_LIBERO
+except ImportError:
+    WOO_ACQUISTO_LIBERO = True
 
 # i passi della coda: subito, poi sempre piu' larghi; dopo un giorno si
 # smette e lo si dice
@@ -200956,8 +201029,8 @@ MSG_WOO_CASSA_TOLTO = ("🧩 $₿aratto per il tuo sito WooCommerce è stato "
 
 MSG_WOO_SCADUTO = ("🧩 Il plugin WooCommerce è scaduto: sul tuo sito non "
                    "arrivano più ordini e pagamenti nuovi, quelli in corso "
-                   "finiscono. Lo riaccendi dal Profilo, in «Carica "
-                   "prodotti» → WooCommerce.")
+                   "finiscono. Lo riaccendi dal Profilo, in «$₿aratto sul "
+                   "tuo sito».")
 
 
 def woo_euro(euro) -> str:
@@ -200974,14 +201047,14 @@ def msg_woo_da_pagare(euro) -> str:
 
 def msg_woo_pagato(fino: int) -> str:
     return ("🧩 <b>Fatto!</b> Il plugin WooCommerce è attivo fino al "
-            f"{_data_sponsor(fino)}. La chiave è nel Profilo, in «Carica "
-            "prodotti» → WooCommerce.")
+            f"{_data_sponsor(fino)}. La chiave è nel Profilo, in «$₿aratto "
+            "sul tuo sito».")
 
 
 def msg_woo_scade(fino: int, euro) -> str:
     return (f"🧩 Il plugin WooCommerce scade il {_data_sponsor(fino)}. Per "
-            "tenerlo acceso rinnovalo dal Profilo, in «Carica prodotti» → "
-            f"WooCommerce: {woo_euro(euro)} € l'anno, in sats.")
+            "tenerlo acceso rinnovalo dal Profilo, in «$₿aratto sul tuo "
+            f"sito»: {woo_euro(euro)} € l'anno, in sats.")
 
 
 def msg_woo_creato(numero: str, consegnato: bool,
@@ -201095,8 +201168,26 @@ def _tabelle_woo(con) -> None:
             "PRAGMA table_info(woo_plugin)")}:
         con.execute("ALTER TABLE woo_plugin ADD COLUMN solo_cassa "
                     "INTEGER DEFAULT 0")
+    # FERMO (#137): 1 = `/woo … ferma`, niente pagamenti nuovi e i sats in
+    # garanzia non partono da soli (`_woo_cassa_accredita`)
+    if "fermo" not in _colonne_di(con, "woo_plugin"):
+        con.execute("ALTER TABLE woo_plugin ADD COLUMN fermo "
+                    "INTEGER DEFAULT 0")
     if not _colonne_di(con, "woo_canone"):
         _nasce_woo_canone(con)
+    # CHIUSO (#137): il sito che un moderatore ha spento non se la ricompra
+    # e non se la riprende da solo; lo riapre un `/woo` qualunque
+    if "chiuso" not in _colonne_di(con, "woo_canone"):
+        con.execute("ALTER TABLE woo_canone ADD COLUMN chiuso "
+                    "INTEGER DEFAULT 0")
+    con.execute(
+        """CREATE TABLE IF NOT EXISTS woo_acquisti(
+            -- L'INDIRIZZO INTERO del sito di un acquisto (#137): il
+            -- `riferimento` del pagamento e' solo il dominio, e il plugin
+            -- puo' stare su «www.» o in una sottocartella
+            pagamento_id INTEGER PRIMARY KEY,
+            url TEXT NOT NULL
+        )""")
 
 
 def _nasce_woo_canone(con) -> None:
@@ -201123,7 +201214,8 @@ def _nasce_woo_canone(con) -> None:
                     gratis INTEGER DEFAULT 0,       -- 1 = /woo … gratis
                     fino INTEGER DEFAULT 0,         -- pagato fino a
                     avvisato INTEGER DEFAULT 0,     -- il `fino` del preavviso detto
-                    scaduto_detto INTEGER DEFAULT 0 -- il `fino` di «è scaduto» detto
+                    scaduto_detto INTEGER DEFAULT 0, -- il `fino` di «è scaduto» detto
+                    chiuso INTEGER DEFAULT 0        -- 1 = spento da un moderatore
                 )""")
             # CHI AVEVA GIA' LA CHIAVE RESTA GRATIS (Andrea, 28 dic 2026): la
             # tabella nasce una volta sola, e questa e' quella volta
@@ -201734,6 +201826,7 @@ def woo_plugin_vista(con, c) -> dict | None:
         return None
     # LE SCELTE DELLA CASSA (#110), solo se la cassa vale per lui
     _scelte = globals().get("woo_cassa_scelte_vista")
+    _tetto = globals().get("woo_nuovo_tetto")
     k = woo_canone(con, c["id"])
     # LA CHIAVE SI VEDE SOLO AD ANNO PAGATO (#130)
     return {"chiave": _decifra_contenuto(w["segreto"]) if k["vale"] else "",
@@ -201746,6 +201839,7 @@ def woo_plugin_vista(con, c) -> dict | None:
             "attivo": bool(WOO_PLUGIN),
             "solo_cassa": bool(w["solo_cassa"]),
             "cassa": _scelte(con, c) if _scelte else None,
+            "tetto": list(_tetto(con, c["id"])) if _tetto else [],
             "ultimo_ok": int(w["ultimo_ok"] or 0),
             "ultimo_errore": w["ultimo_errore"] or ""}
 
@@ -201812,10 +201906,25 @@ async def woo_canone_paga(connettore_id: int, x_tg_init_data: str = Header(""),
         k = woo_canone(con, connettore_id, adesso)
         if not r or not WOO_PLUGIN or k["gratis"]:
             raise HTTPException(400, "Operazione non permessa")
+        if _woo_chiuso(con, user["id"], _host_negozio(r["url_negozio"])):
+            raise HTTPException(400, "Questo sito non si può attivare da qui: "
+                                     "scrivici dall'assistenza.")
         if k["fino"] - adesso > WOO_CANONE_RINNOVO_GIORNI * 86400:
             raise HTTPException(400, f"Il plugin è già pagato fino al "
                                      f"{_data_sponsor(k['fino'])}.")
-        sito = _host_negozio(r["url_negozio"])
+        con.commit()
+    finally:
+        con.close()
+    return await _woo_fattura(user, _host_negozio(r["url_negozio"]))
+
+
+async def _woo_fattura(user: dict, sito: str, url: str = "") -> dict:
+    """La fattura dell'anno per un sito, o quella ancora viva. `url` (#137):
+    chi compra da solo, l'indirizzo dove l'incasso accende la chiave. Le
+    guardie sono gia' passate: qui resta il cambio."""
+    adesso = int(time.time())
+    con = db()
+    try:
         prezzo = woo_prezzo_sats(cambio_noto_ora("eur"))
         if prezzo <= 0:
             raise HTTPException(503, "Il cambio non è disponibile in questo "
@@ -201826,6 +201935,7 @@ async def woo_canone_paga(connettore_id: int, x_tg_init_data: str = Header(""),
             "DESC", (user["id"], sito, adesso - INVOICE_EXPIRY + 60)).fetchall()
         if vive and vive[0]["invoice"]:
             v = vive[0]
+            _woo_segna_acquisto(con, v["id"], url)
             return {"pagamento_id": v["id"], "invoice": v["invoice"],
                     "payment_hash": v["payment_hash"],
                     "importo_sats": v["importo_sats"],
@@ -201846,12 +201956,245 @@ async def woo_canone_paga(connettore_id: int, x_tg_init_data: str = Header(""),
             "VALUES(?,'woo_plugin',?,?,?,?,'creato',?,?,?)",
             (user["id"], sito, prezzo, inv["payment_hash"],
              inv["payment_request"], adesso, adesso, cf)).lastrowid
+        _woo_segna_acquisto(con, pid, url)
         con.commit()
     finally:
         con.close()
     return {"pagamento_id": pid, "invoice": inv["payment_request"],
             "payment_hash": inv["payment_hash"], "importo_sats": prezzo,
             "scadenza_invoice": INVOICE_EXPIRY}
+
+
+# ---- SI COMPRA DA SOLI (#137) ----
+# Chi compra dalla pagina non ha collegato nessun catalogo: il suo sito e'
+# una riga di `connettori` con lo stato 'plugin' e senza credenziali, che il
+# giro del catalogo, la lista del Profilo e la pausa non guardano. Se un
+# giorno collega il catalogo, `salva_connettore` riusa la stessa riga.
+# AL POSTO DEL MODERATORE, tre cose: il sito deve avere WooCommerce (si
+# guarda PRIMA della fattura), la cassa si apre solo dopo che il plugin di
+# quel sito ha risposto (`_woo_da_provare`), e lo staff puo' fermare tutto
+# (`/woo … ferma`).
+
+def _woo_segna_acquisto(con, pagamento_id: int, url: str) -> None:
+    if url:
+        con.execute("INSERT INTO woo_acquisti(pagamento_id, url) VALUES(?,?) "
+                    "ON CONFLICT(pagamento_id) DO UPDATE SET url=excluded.url",
+                    (int(pagamento_id), url))
+
+
+def _woo_riga_sito(con, sito: str):
+    """La riga di `connettori` di questo dominio, di chiunque sia."""
+    for c in con.execute("SELECT * FROM connettori WHERE fonte='woo' "
+                         "ORDER BY id").fetchall():
+        if _host_negozio(c["url_negozio"]) == sito:
+            return c
+    return None
+
+
+def _woo_da_provare(con, connettore_id) -> bool:
+    """Comprato da solo (`da_admin` 0) e il plugin non ha mai risposto: non
+    si sa ancora che quel sito e' davvero di chi ha pagato."""
+    w = con.execute("SELECT da_admin, ultimo_ok FROM woo_plugin WHERE "
+                    "connettore_id=?", (int(connettore_id or 0),)).fetchone()
+    return bool(w) and not int(w["da_admin"] or 0) \
+        and not int(w["ultimo_ok"] or 0)
+
+
+def _woo_togli_non_provato(con, cid: int, url: str) -> None:
+    """Un acquisto da soli su un sito che non ha mai risposto: via la chiave,
+    l'anno e, se era solo quello, la riga. Non committa."""
+    woo_togli(con, [cid])
+    con.execute("UPDATE woo_canone SET fino=0 WHERE sito=?",
+                (_host_negozio(url),))
+    con.execute("DELETE FROM connettori WHERE id=? AND stato='plugin'", (cid,))
+
+
+def woo_libera_sito(con, url: str, tg_id: int) -> None:
+    """Chi collega il catalogo ha dato le chiavi WooCommerce del sito: e'
+    suo. Se un altro account l'aveva comprato senza mai provarlo, si toglie
+    di mezzo. Non committa."""
+    _tabelle_woo(con)
+    c = _woo_riga_sito(con, _host_negozio(url))
+    if c and int(c["tg_id"]) != int(tg_id) and c["stato"] == "plugin" \
+            and _woo_da_provare(con, c["id"]):
+        _woo_togli_non_provato(con, c["id"], c["url_negozio"])
+
+
+def _woo_chiuso(con, tg_id: int, sito: str) -> bool:
+    """Lo staff ha chiuso questo sito, o un altro di questo account (fermo, o
+    pagato da lui e poi chiuso): da solo non compra e non riattiva niente."""
+    return con.execute(
+        "SELECT 1 FROM woo_canone WHERE COALESCE(chiuso,0)=1 AND (sito=? OR "
+        "sito IN (SELECT riferimento FROM pagamenti WHERE tg_id=? AND "
+        "motivo='woo_plugin' AND stato='pagato')) UNION SELECT 1 FROM "
+        "woo_plugin w JOIN connettori c ON c.id=w.connettore_id WHERE "
+        "c.tg_id=? AND COALESCE(w.fermo,0)=1 LIMIT 1",
+        (sito, int(tg_id), int(tg_id))).fetchone() is not None
+
+
+def _woo_segna_chiuso(con, siti, chiuso: int) -> None:
+    con.executemany("INSERT INTO woo_canone(sito, chiuso) VALUES(?,?) ON "
+                    "CONFLICT(sito) DO UPDATE SET chiuso=excluded.chiuso",
+                    [(s, int(chiuso)) for s in siti])
+
+
+def _woo_attiva(con, tg_id: int, url: str, adesso: int) -> int:
+    """La chiave a chi ha pagato da solo, «solo $₿aratto». Torna l'id della
+    riga, 0 se il sito e' di un altro account o chiuso dallo staff (anche a
+    fattura gia' aperta). Chi la chiave l'ha gia' tiene la sua, con le sue
+    scelte. Non committa."""
+    c = _woo_riga_sito(con, _host_negozio(url))
+    if (c and int(c["tg_id"]) != int(tg_id)) \
+            or _woo_chiuso(con, tg_id, _host_negozio(url)):
+        return 0
+    cid = c["id"] if c else con.execute(
+        "INSERT INTO connettori(tg_id, fonte, url_negozio, credenziali, "
+        "stato, creato) VALUES(?,'woo',?,'','plugin',?)",
+        (int(tg_id), url, adesso)).lastrowid
+    chiave = woo_nuova_chiave()
+    con.execute("INSERT OR IGNORE INTO woo_plugin(connettore_id, segreto, "
+                "creato, da_admin, solo_cassa) VALUES(?,?,?,0,1)",
+                (cid, _cifra_contenuto(chiave), adesso))
+    return cid
+
+
+def _woo_indirizzo(grezzo) -> str:
+    """L'indirizzo come lo scrive una persona («iltuosito.it», «http://…»)
+    nella forma dei negozi collegati."""
+    t = str(grezzo or "").strip()[:300]
+    t = re.sub(r"^http://", "https://", t, flags=re.I)
+    if t and "://" not in t:
+        t = "https://" + t
+    return _url_connettore("woo", t)
+
+
+WOO_GUARDA_S = 20            # secondi in tutto per guardare un sito
+_POOL_WOO_GUARDA = None
+
+
+async def _woo_guarda(url: str) -> str:
+    """`_woo_risponde` su due fili suoi: un sito lento non tiene occupati
+    quelli del resto del server. Chi resta in fila troppo riprova dopo."""
+    global _POOL_WOO_GUARDA
+    if _POOL_WOO_GUARDA is None:
+        from concurrent.futures import ThreadPoolExecutor
+        _POOL_WOO_GUARDA = ThreadPoolExecutor(
+            max_workers=2, thread_name_prefix="woo-guarda")
+    try:
+        return await asyncio.wait_for(asyncio.get_running_loop().run_in_executor(
+            _POOL_WOO_GUARDA, _woo_risponde, url), WOO_GUARDA_S * 2 + 5)
+    except asyncio.TimeoutError:
+        raise HTTPException(429, MSG_FRENO)
+
+
+def _woo_risponde(url: str) -> str:
+    """Il primo indirizzo del sito dove WooCommerce risponde, '' se nessuno:
+    la radice, il percorso scritto, e la radice con o senza «www.» (il tubo
+    non segue i rimandi). Sincrona. E' la strada che poi usa il plugin: dove
+    non risponde, l'acquisto non servirebbe a niente."""
+    import importa_negozio
+    radice = importa_negozio.radice_woo(url)
+    host = urlparse(radice).netloc
+    altro = host[4:] if host.lower().startswith("www.") else "www." + host
+    entro = time.monotonic() + WOO_GUARDA_S
+    for u in dict.fromkeys((radice, url, radice.replace(host, altro, 1))):
+        resta = entro - time.monotonic()
+        if resta < 1:
+            break
+        try:
+            stato, letto, _ = chiama_api_negozio(
+                "GET", u + "/wp-json/?_fields=namespaces", {}, entro_s=resta)
+        except Exception:
+            continue
+        nomi = letto.get("namespaces")
+        if stato == 200 and isinstance(nomi, list) and any(
+                str(n).startswith("wc/") for n in nomi):
+            return u
+    return ""
+
+
+@app.get("/api/woo/acquisto")
+def woo_acquisto(x_tg_init_data: str = Header(""),
+                 barattolo_sessione: str = Cookie("")):
+    """La pagina /plugin-woocommerce: il prezzo per tutti, e a chi e' entrato
+    i SUOI siti col plugin."""
+    user = utente_se_autenticato(x_tg_init_data, barattolo_sessione)
+    siti = []
+    if user:
+        con = db()
+        try:
+            _tabelle_woo(con)
+            con.commit()
+            for c in con.execute(
+                    "SELECT c.* FROM connettori c JOIN woo_plugin w ON "
+                    "w.connettore_id=c.id WHERE c.tg_id=? AND c.fonte='woo' "
+                    "ORDER BY c.id", (user["id"],)).fetchall():
+                siti.append({"id": c["id"], "url_negozio": c["url_negozio"],
+                             "plugin": woo_plugin_vista(con, c)})
+        finally:
+            con.close()
+    return {"vendita": _woo_si_vende(), "euro": float(WOO_PREZZO_EURO or 0),
+            "sats": woo_prezzo_sats(cambio_noto_ora("eur")),
+            "nuovo_max": int(globals().get("WOO_NUOVO_MAX_EURO") or 0),
+            "giorni": int(globals().get("WOO_CASSA_GARANZIA_GIORNI") or 0),
+            "siti": siti}
+
+
+def _woo_si_vende() -> bool:
+    """La pagina vende solo quel che poi funziona: la cassa accesa, il
+    salvadanaio vero e il posto dove cifrare la chiave."""
+    return bool(WOO_ACQUISTO_LIBERO and WOO_PLUGIN
+                and globals().get("WOO_CASSA")
+                and globals()["salvadanaio_attivo"]()
+                and ((CHIAVE_CONTENUTI_DIGITALI and Fernet is not None)
+                     or MODALITA_COLLAUDO))
+
+
+@app.post("/api/woo/acquista")
+async def woo_acquista(req: Request, x_tg_init_data: str = Header(""),
+                       barattolo_sessione: str = Cookie("")):
+    """«Acquista»: si guarda il sito, si dice di no PRIMA della fattura, e la
+    chiave nasce all'incasso. Chi l'anno di quel sito l'ha gia' pagato la
+    ritrova senza pagare di nuovo (`attivo`)."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    _frena("woo_prova", user["id"])
+    _frena("woo_acquista", _ip_di(req))
+    _frena("pagamento", user["id"])
+    if not _woo_si_vende() or e_ospite(user["id"]):
+        raise HTTPException(400, "Il plugin adesso non è in vendita: "
+                                 "scrivici dall'assistenza.")
+    d = await leggi_json(req)
+    url = await _woo_guarda(_woo_indirizzo(d.get("sito")))
+    if not url:
+        raise HTTPException(400, "Su questo indirizzo non trovo WooCommerce. "
+                                 "Scrivi l'indirizzo principale del sito.")
+    sito, adesso = _host_negozio(url), int(time.time())
+    con = db()
+    try:
+        _tabelle_woo(con)
+        c = _woo_riga_sito(con, sito)
+        k = con.execute("SELECT * FROM woo_canone WHERE sito=?",
+                        (sito,)).fetchone()
+        mio = c is not None and int(c["tg_id"]) == int(user["id"])
+        vale = bool(k) and (bool(k["gratis"]) or int(k["fino"] or 0) > adesso)
+        # l'anno e' di chi l'ha pagato (o del padrone della riga): un altro
+        # account non lo eredita scrivendo l'indirizzo
+        suo = mio or con.execute(
+            "SELECT 1 FROM pagamenti WHERE tg_id=? AND motivo='woo_plugin' "
+            "AND riferimento=? AND stato='pagato' LIMIT 1",
+            (user["id"], sito)).fetchone() is not None
+        if (c is not None and not mio) or (vale and not suo) \
+                or _woo_chiuso(con, user["id"], sito):
+            raise HTTPException(400, "Questo sito non si può attivare da qui: "
+                                     "scrivici dall'assistenza.")
+        if vale or float(WOO_PREZZO_EURO or 0) <= 0:
+            _woo_attiva(con, user["id"], url, adesso)
+            con.commit()
+            return {"attivo": True}
+        con.commit()
+    finally:
+        con.close()
+    return await _woo_fattura(user, sito, url)
 
 
 async def _incassa_woo_plugin(pagamento_id: int) -> dict:
@@ -201879,6 +202222,10 @@ async def _incassa_woo_plugin(pagamento_id: int) -> dict:
                     "CONFLICT(sito) DO UPDATE SET fino=excluded.fino",
                     (sito, fino))
         gratis = bool(r and r["gratis"])
+        # comprato da solo (#137): la chiave nasce adesso, con l'anno
+        a = con.execute("SELECT url FROM woo_acquisti WHERE pagamento_id=?",
+                        (pagamento_id,)).fetchone()
+        altrui = bool(a) and not _woo_attiva(con, p["tg_id"], a["url"], adesso)
         chi = _chi_ha_pagato(con, p["tg_id"])
     finally:
         con.commit()
@@ -201890,6 +202237,10 @@ async def _incassa_woo_plugin(pagamento_id: int) -> dict:
         await notifica_admin(avviso_incasso_staff(
             "🧩 <b>Plugin WooCommerce pagato:</b> un anno"
             + (" (ma questo sito è gratis: valuta il rimborso)" if gratis
+               else " (ma questo sito è di un altro account, o è chiuso: "
+                    "valuta il rimborso)" if altrui
+               else f". Comprato da solo: guarda il sito, e se non va "
+                    f"<code>/woo {int(p['tg_id'])} ferma</code>" if a
                else ""), chi, p["tg_id"], p["importo_sats"], pagamento_id,
             cosa=sito, link="https://" + sito, fino=fino,
             cambio=cambio_noto_ora()), argomento="riepiloghi")
@@ -202036,7 +202387,9 @@ async def comando_woo(mittente: dict, testo: str):
     anche con WOO_CASSA_SOLO_ADMIN. `/woo @utente` torna al plugin intero.
     IL CANONE (#130): `gratis` in fondo (`/woo @utente gratis`, `/woo @utente
     cassa gratis`) non fa pagare quel sito, e a chi la chiave l'ha gia' non
-    cambia altro; `/woo @utente paga` lo riporta a pagamento."""
+    cambia altro; `/woo @utente paga` lo riporta a pagamento.
+    IL FRENO (#137, da quando si compra da soli): `/woo @utente ferma` blocca
+    i pagamenti nuovi e i sats in garanzia, `riparti` li riapre."""
     chat = mittente["id"]
     if not e_admin_bot(mittente):
         return await _comando_sconosciuto(chat)
@@ -202049,9 +202402,11 @@ async def comando_woo(mittente: dict, testo: str):
              "fidato</code>, e <code>normale</code> per tornare alla garanzia "
              "· senza pagare il plugin: <code>/woo @username gratis</code> (o "
              "<code>/woo @username cassa gratis</code>), e <code>/woo "
-             "@username paga</code> per farlo pagare come gli altri "
-             "(vanno bene anche la npub, il numero dell'account o il codice "
-             "del negozio)")
+             "@username paga</code> per farlo pagare come gli altri · se "
+             "qualcosa non va: <code>/woo @username ferma</code> blocca i "
+             "pagamenti nuovi e i sats in garanzia, <code>/woo @username "
+             "riparti</code> li riapre (vanno bene anche la npub, il numero "
+             "dell'account o il codice del negozio)")
     con = db()
     try:
         _tabelle_woo(con)
@@ -202062,10 +202417,12 @@ async def comando_woo(mittente: dict, testo: str):
             righe = [f"• {html.escape(r['url_negozio'])} (tg "
                      f"{int(r['tg_id'])}) — dal {_data_sponsor(r['creato'])}"
                      f"{' · solo $₿aratto' if r['solo_cassa'] else ''}"
+                     f"{'' if r['da_admin'] else ' · comprato da solo'}"
+                     f"{' · FERMO' if r['fermo'] else ''}"
                      f"{_woo_canone_riga(woo_canone(con, r['id']))}"
                      for r in con.execute(
                          "SELECT c.id, c.url_negozio, c.tg_id, w.creato, "
-                         "w.solo_cassa FROM "
+                         "w.solo_cassa, w.da_admin, w.fermo FROM "
                          "woo_plugin w JOIN connettori c ON c.id = "
                          "w.connettore_id ORDER BY w.creato").fetchall()]
             testo_r = ("🧩 <b>Negozi WooCommerce col plugin</b>\n"
@@ -202081,10 +202438,13 @@ async def comando_woo(mittente: dict, testo: str):
         spegni = len(pezzi) == 2 and pezzi[1].lower() in ("spento", "off", "-")
         fiducia = pezzi[1].lower() if len(pezzi) == 2 and pezzi[1].lower() in (
             "fidato", "normale") else ""
+        # (#137) il freno d'emergenza: `ferma` / `riparti`
+        freno = pezzi[1].lower() if len(pezzi) == 2 and pezzi[1].lower() in (
+            "ferma", "riparti") else ""
         solo_cassa = len(pezzi) == 2 and pezzi[1].lower() == "cassa"
         if len(pezzi) > 2 or (len(pezzi) == 2 and not spegni and not fiducia
-                              and not solo_cassa) \
-                or (canone and (spegni or fiducia)):
+                              and not solo_cassa and not freno) \
+                or (canone and (spegni or fiducia or freno)):
             return await bot_api("sendMessage", {"chat_id": chat,
                 "text": aiuto, "parse_mode": "HTML"})
         r, perche = _trova_per_digitale(con, pezzi[0])
@@ -202095,12 +202455,41 @@ async def comando_woo(mittente: dict, testo: str):
         negozi = con.execute("SELECT id, url_negozio FROM connettori WHERE "
                              "tg_id=? AND fonte='woo' ORDER BY id",
                              (r["tg_id"],)).fetchall()
-        if not negozi:
+        # `riparti` riapre anche chi nel frattempo ha scollegato il sito
+        chiusi = [k["sito"] for k in con.execute(
+            "SELECT DISTINCT k.sito FROM woo_canone k JOIN pagamenti p ON "
+            "p.riferimento=k.sito WHERE k.chiuso=1 AND p.tg_id=? AND "
+            "p.motivo='woo_plugin' AND p.stato='pagato'",
+            (r["tg_id"],)).fetchall()] if freno == "riparti" else []
+        if not negozi and not chiusi:
             return await bot_api("sendMessage", {"chat_id": chat,
                 "text": "❌ Questo account non ha un negozio WooCommerce "
                         "collegato: prima lo collega dal Profilo.",
                 "parse_mode": "HTML"})
         adesso = int(time.time())
+        if freno:
+            fermo = int(freno == "ferma")
+            con.executemany("UPDATE woo_plugin SET fermo=? WHERE "
+                            "connettore_id=?", [(fermo, n["id"]) for n in negozi])
+            if fermo and _cassa:          # un fidato salterebbe la garanzia
+                con.executemany("UPDATE woo_plugin SET fidato=0 WHERE "
+                                "connettore_id=?", [(n["id"],) for n in negozi])
+            # il segno sta anche sul SITO: scollegare e ricomprare non lo toglie
+            _woo_segna_chiuso(con, chiusi + [_host_negozio(n["url_negozio"])
+                                             for n in negozi], fermo)
+            con.commit()
+            siti = ", ".join(html.escape(u) for u in [
+                n["url_negozio"] for n in negozi] or chiusi)
+            await notifica_admin(f"🧩 Cassa WooCommerce: {siti} "
+                                 f"{'FERMATA' if fermo else 'riaperta'} "
+                                 f"(da tg {chat})", argomento="riepiloghi")
+            return await bot_api("sendMessage", {"chat_id": chat,
+                "text": (f"⛔ {siti}: niente pagamenti nuovi, e i sats in "
+                         f"garanzia restano fermi finché non scrivi "
+                         f"<code>riparti</code>." if fermo else
+                         f"✅ {siti}: la cassa riparte, e i sats con la garanzia "
+                         f"finita arrivano al negozio."),
+                "parse_mode": "HTML", "reply_markup": tastiera_bot()})
         if fiducia:
             cambiati = sum(con.execute(
                 "UPDATE woo_plugin SET fidato=? WHERE connettore_id=?",
@@ -202145,12 +202534,21 @@ async def comando_woo(mittente: dict, testo: str):
                     "SELECT solo_cassa FROM woo_plugin WHERE connettore_id=?",
                     (n["id"],)).fetchall())
             for n in negozi:
+                # COMPRATO DA SOLO E MAI PROVATO (#137): puo' essere
+                # l'indirizzo di un altro. Se ne va tutto, anche l'anno, e il
+                # padrone vero lo puo' comprare
+                finto = _woo_da_provare(con, n["id"])
+                if finto:
+                    _woo_togli_non_provato(con, n["id"], n["url_negozio"])
+                    continue
                 con.execute("DELETE FROM woo_plugin WHERE connettore_id=?",
                             (n["id"],))
                 con.execute("UPDATE woo_invii SET stato='annullato', "
                             "aggiornato=? WHERE connettore_id=? AND "
                             "stato='coda'", (adesso, n["id"]))
                 woo_domande_negozio(con, n["id"], togli=True)
+                # spento da un moderatore: da solo non se la riprende (#137)
+                _woo_segna_chiuso(con, [_host_negozio(n["url_negozio"])], 1)
         else:
             if (not CHIAVE_CONTENUTI_DIGITALI or Fernet is None) \
                     and not MODALITA_COLLAUDO:
@@ -202165,6 +202563,8 @@ async def comando_woo(mittente: dict, testo: str):
                     "SELECT 1 FROM woo_plugin WHERE connettore_id=? AND "
                     "solo_cassa=1", (n["id"],)).fetchone() for n in negozi)
             for n in negozi:
+                con.execute("UPDATE woo_canone SET chiuso=0 WHERE sito=?",
+                            (_host_negozio(n["url_negozio"]),))
                 if canone:
                     _woo_segna_gratis(con, n["url_negozio"],
                                       1 if canone == "gratis" else 0)
@@ -202175,6 +202575,10 @@ async def comando_woo(mittente: dict, testo: str):
                     (n["id"], _cifra_contenuto(nuova), adesso, chat)).rowcount
                 con.execute("UPDATE woo_plugin SET solo_cassa=? WHERE "
                             "connettore_id=?", (1 if solo_cassa else 0, n["id"]))
+                # il moderatore garantisce anche per chi l'aveva comprata da
+                # solo (#137): niente prova obbligata
+                con.execute("UPDATE woo_plugin SET da_admin=? WHERE "
+                            "connettore_id=? AND da_admin=0", (chat, n["id"]))
                 if solo_cassa:
                     fermati += woo_ferma_ordini(con, n["id"], adesso)
                 if WOO_PLUGIN:
@@ -202305,12 +202709,13 @@ try:
     from config import WOO_CASSA_GARANZIA_GIORNI
 except ImportError:
     WOO_CASSA_GARANZIA_GIORNI = 10
-# IL TETTO PER PAGAMENTO (seconda revisione, 14 dic 2026; la cifra la sceglie
-# Andrea): un ordine finto grande ferma tanti sats a chi li vende per un'ora
+# IL TETTO PER PAGAMENTO (14 dic 2026: 250 €) NON C'E' PIU' (Andrea, 29 dic
+# 2026: «Non deve esserci sto limite»): 0 = nessuno, e decide quanti sats
+# sono in vendita. La leva resta per un'emergenza.
 try:
     from config import WOO_CASSA_MAX_EURO
 except ImportError:
-    WOO_CASSA_MAX_EURO = 250    # scelta di Andrea (card del 14 dic 2026 sera)
+    WOO_CASSA_MAX_EURO = 0
 
 try:
     from config import WOO_CASSA_ONCHAIN
@@ -202329,6 +202734,14 @@ WOO_CASSA_OC_RETE_PERCENTO = 3
 WOO_CASSA_METODI = ("SEPA Instant", "Satispay", "Revolut")
 WOO_CASSA_VIVI = ("attesa", "inviato", "disputa")      # sats bloccati da chi vende
 WOO_CASSA_IN_GARANZIA = ("garanzia", "problema")       # sats dovuti al negozio
+# CHI HA COMPRATO DA SOLO (#137) non l'ha guardato nessuno: fra pagamenti
+# aperti e in garanzia non passa questa cifra, che cresce di quel che si e'
+# gia' chiuso bene. Un moderatore la toglie con `/woo @utente cassa`; 0 =
+# nessun tetto per nessuno.
+try:
+    from config import WOO_NUOVO_MAX_EURO
+except ImportError:
+    WOO_NUOVO_MAX_EURO = 500
 WOO_CASSA_ATTESA_MAX = 5       # pagamenti APERTI per negozio (attesa, inviato,
                                # disputa: revisione del 14 dic, un «Ho inviato»
                                # finto non libera il posto): i recapiti di chi
@@ -202342,6 +202755,14 @@ WOO_CASSA_SCADUTI_GIORNO = 6   # (19 dic 2026, audit 12, punto 8) e in un
                                # Sorella del «3 in 24 ore» della app: senza,
                                # un visitatore anonimo pescava ~60 recapiti al
                                # giorno (5 aperti, un'ora, pausa, di nuovo)
+# GLI ORDINI GRANDI (29 dic 2026, da quando non c'e' un massimo): nessun
+# tetto alla cifra, ma sopra questa ne va avanti uno alla volta, per negozio e
+# per chi vende i sats; un grande annullato ferma i grandi di quel negozio
+# per un'ora, due per un giorno; e i moderatori lo sanno dopo due ore
+WOO_CASSA_GRANDE_CENT = 25_000
+WOO_CASSA_GRANDI_ORA = 1
+WOO_CASSA_GRANDI_GIORNO = 2
+WOO_CASSA_GRANDE_MODERATORI_S = 7200
 WOO_CASSA_EURO_MIN_CENT = 100
 WOO_CASSA_CAUSALE = "Pagamento"   # la stessa di $₿aratto (12 dic 2026)
 WOO_CASSA_FINESTRA_S = 300
@@ -202503,6 +202924,52 @@ def woo_cassa_conviene(euro, cent: int) -> bool:
     return 0 < round(float(euro or 0) * 100) <= int(cent) + 1
 
 
+WOO_NUOVO_CRESCE_MAX = 2500.0   # da solo il tetto non sale oltre: poi un moderatore
+
+
+def woo_nuovo_tetto(con, connettore_id) -> tuple:
+    """(euro in giro, tetto) di un negozio che si e' comprato la chiave da
+    solo; () se gliel'ha data un moderatore, che non ha tetto. In giro =
+    aperti e in garanzia, sul totale dell'ordine. Solo lettura."""
+    if not WOO_NUOVO_MAX_EURO or not con.execute(
+            "SELECT 1 FROM woo_plugin WHERE connettore_id=? AND "
+            "COALESCE(da_admin,0)=0", (int(connettore_id or 0),)).fetchone():
+        return ()
+    vivi = WOO_CASSA_VIVI + WOO_CASSA_IN_GARANZIA
+    segni = ",".join("?" * len(vivi))
+    try:
+        giro, chiusi = con.execute(
+            f"SELECT COALESCE(SUM(CASE WHEN stato IN ({segni}) THEN "
+            f"totale_cent END),0), COALESCE(SUM(CASE WHEN stato='rilasciato' "
+            f"THEN totale_cent END),0) FROM woo_pagamenti WHERE "
+            f"connettore_id=?", vivi + (int(connettore_id),)).fetchone()
+    except sqlite3.OperationalError:
+        giro = chiusi = 0
+    base = float(WOO_NUOVO_MAX_EURO)
+    return giro / 100, max(base, min(base + chiusi / 100, WOO_NUOVO_CRESCE_MAX))
+
+
+def woo_cassa_troppo(cent: int) -> bool:
+    """PURA: l'ordine supera WOO_CASSA_MAX_EURO, quando c'e' (0 = nessuno)."""
+    return 0 < int(WOO_CASSA_MAX_EURO or 0) * 100 < int(cent)
+
+
+def _woo_nuovo_pieno(con, connettore_id, cent: int) -> bool:
+    t = woo_nuovo_tetto(con, connettore_id)
+    return bool(t) and t[0] + int(cent) / 100 > t[1]
+
+
+def _woo_fermo(con, connettore_id, negozio_tg) -> bool:
+    """`/woo … ferma` (#137), o il negozio di un account bandito: niente
+    pagamenti nuovi, e i sats in garanzia li sblocca solo una persona."""
+    if int(negozio_tg) in ids_banditi():
+        return True
+    w = "fermo" in _colonne_di(con, "woo_plugin") and con.execute(
+        "SELECT fermo FROM woo_plugin WHERE connettore_id=?",
+        (int(connettore_id),)).fetchone()
+    return bool(w) and bool(int(w["fermo"] or 0))
+
+
 def woo_cassa_per(con, c) -> bool:
     """La cassa vale per QUESTO negozio collegato? Leva, salvadanaio vero,
     una chiave del moderatore e, finche' WOO_CASSA_SOLO_ADMIN lo dice,
@@ -202513,6 +202980,9 @@ def woo_cassa_per(con, c) -> bool:
     if "chiusura" in c.keys() and int(c["chiusura"] or 0):
         return False
     if not woo_canone(con, c["id"])["vale"]:      # l'anno del plugin (#130)
+        return False
+    # fermato dallo staff, o comprato da solo e mai provato (#137)
+    if _woo_fermo(con, c["id"], c["tg_id"]) or _woo_da_provare(con, c["id"]):
         return False
     if "solo_cassa" in c.keys() and int(c["solo_cassa"] or 0):
         return True
@@ -202544,6 +203014,55 @@ def woo_cassa_scaduti_ora(con, connettore_id, adesso: int, finestra: int = 3600)
             (int(connettore_id), int(adesso) - int(finestra))).fetchone()[0])
     except sqlite3.OperationalError:
         return 0
+
+
+def woo_cassa_grandi_vivi(con, connettore_id: int = 0, venditore_tg: int = 0) -> int:
+    """Gli ordini grandi ancora aperti di un negozio, o coi sats di `venditore_tg`."""
+    colonna, chi = (("connettore_id", connettore_id) if connettore_id
+                    else ("venditore_tg", venditore_tg))
+    try:
+        return int(con.execute(
+            f"SELECT COUNT(*) FROM woo_pagamenti WHERE {colonna}=? AND "
+            f"totale_cent>? AND stato IN (?,?,?)",
+            (int(chi), WOO_CASSA_GRANDE_CENT) + WOO_CASSA_VIVI).fetchone()[0])
+    except sqlite3.OperationalError:
+        return 0
+
+
+def woo_cassa_grandi_fermi(con, connettore_id, adesso: int) -> bool:
+    """Questo negozio adesso non apre un altro ordine grande: ne ha uno
+    aperto, o quelli di prima sono finiti annullati (da chiunque)."""
+    if woo_cassa_grandi_vivi(con, connettore_id):
+        return True
+    try:
+        ora, giorno = con.execute(
+            "SELECT COALESCE(SUM(chiuso_il>?),0), COUNT(*) FROM woo_pagamenti WHERE "
+            "connettore_id=? AND totale_cent>? AND stato='annullato' AND chiuso_il>?",
+            (int(adesso) - 3600, int(connettore_id), WOO_CASSA_GRANDE_CENT,
+             int(adesso) - 86400)).fetchone()
+    except sqlite3.OperationalError:
+        return False
+    return ora >= WOO_CASSA_GRANDI_ORA or giorno >= WOO_CASSA_GRANDI_GIORNO
+
+
+def woo_cassa_moderatori_s(totale_cent) -> int:
+    """Dopo quanto, da «Ho pagato», un pagamento non confermato va ai moderatori."""
+    return (WOO_CASSA_GRANDE_MODERATORI_S if int(totale_cent or 0) > WOO_CASSA_GRANDE_CENT
+            else SALVADANAIO_MODERATORI_S)
+
+
+def woo_oc_moderatori_s(imp) -> int:
+    """La stessa attesa per un impegno on-chain (`oc_ordine` negativo = cassa
+    WooCommerce)."""
+    if int(imp["oc_ordine"] or 0) >= 0:
+        return SALVADANAIO_MODERATORI_S
+    con = db()
+    try:
+        p = con.execute("SELECT totale_cent FROM woo_pagamenti WHERE id=?",
+                        (-int(imp["oc_ordine"]),)).fetchone()
+    finally:
+        con.close()
+    return woo_cassa_moderatori_s(p["totale_cent"] if p else 0)
 
 
 def woo_cassa_in_corso(con, connettore_id) -> int:
@@ -202711,6 +203230,8 @@ def woo_cassa_proposte(con, sats: int, fee: float, cambio: float,
         if sats * cambio / 1e8 > woo_oc_min_euro(tariffa, cambio) - 0.01:
             offerte += [(True, o) for o in salvadanaio_oc_offerte(
                 con, negozio_tg, fee, tariffa)]
+    # il centesimo in piu': senza `cent` i sats sono arrotondati in su
+    grande = (cent or sats * cambio / 1e6 - 1) > WOO_CASSA_GRANDE_CENT
     for oc, o in offerte:
         if o.get("fiat") != "EUR":
             continue
@@ -202722,6 +203243,8 @@ def woo_cassa_proposte(con, sats: int, fee: float, cambio: float,
         # ne prende altri: i sats e i recapiti di uno solo non si fermano
         # tutti dietro «Ho inviato» finti
         if woo_cassa_aperti_di(con, c["tg_id"]) >= WOO_CASSA_PER_VENDITORE:
+            continue
+        if grande and woo_cassa_grandi_vivi(con, venditore_tg=c["tg_id"]):
             continue
 
         def euro_di(n, c=c):
@@ -202749,14 +203272,27 @@ def woo_cassa_fasce(con, c, fee: float, cambio: float, adesso: int) -> list:
             or woo_cassa_scaduti_ora(con, c["id"], adesso, 86400) >= WOO_CASSA_SCADUTI_GIORNO):
         return []
 
+    # il piu' grande che la cassa accetterebbe, venditori a parte: la leva, e
+    # il tetto di chi ha comprato da solo meno quel che ha gia' in giro
+    nuovo = woo_nuovo_tetto(con, c["id"])
+    massimo = min(int(WOO_CASSA_MAX_EURO or 0) or 1_000_000,
+                  max(0, int(nuovo[1] - nuovo[0])) if nuovo else 1_000_000,
+                  WOO_CASSA_GRANDE_CENT // 100
+                  if woo_cassa_grandi_fermi(con, c["id"], adesso) else 1_000_000)
+
+    def ce(tasca, euro):
+        return bool(woo_cassa_proposte(
+            con, salvadanaio_euro_in_sats(euro, cambio), fee, cambio, int(c["tg_id"]),
+            euro * 100, int(c["sconto_cassa"] or 0), (tasca,)))
+
     def fino_a(tasca, da):
         """L'ordine piu' grande da `da` in su per questa tasca; `da`-1 = niente."""
-        basso, alto = da - 1, int(WOO_CASSA_MAX_EURO)
+        basso, alto = da - 1, min(massimo, max(da, 256))
+        while alto < massimo and ce(tasca, alto):     # si raddoppia finche' c'e'
+            basso, alto = alto, min(massimo, alto * 2)
         while basso < alto:
             meta = (basso + alto + 1) // 2
-            if woo_cassa_proposte(con, salvadanaio_euro_in_sats(meta, cambio), fee, cambio,
-                                  int(c["tg_id"]), meta * 100, int(c["sconto_cassa"] or 0),
-                                  (tasca,)):
+            if ce(tasca, meta):
                 basso = meta
             else:
                 alto = meta - 1
@@ -202920,7 +203456,11 @@ def _woo_cassa_accredita(con, p, adesso: int, chi: int = 0) -> bool:
     """La garanzia finisce: i sats entrano nel salvadanaio del negozio.
     Una volta sola (CAS + `rif` UNIQUE). Non committa. Coi sats on-chain
     entrano in quello on-chain, e mai prima che la rete li confermi: chi
-    decide prima lascia l'ordine scritto, e lo finisce il giro."""
+    decide prima lascia l'ordine scritto, e lo finisce il giro.
+    A NEGOZIO FERMO (#137) il giro (`chi` 0) non libera niente: resta in
+    garanzia finche' lo staff non lo fa ripartire o non decide lui."""
+    if not chi and _woo_fermo(con, p["connettore_id"], p["negozio_tg"]):
+        return False
     if int(p["oc_impegno"] or 0) and not int(p["oc_arrivato"] or 0):
         con.execute("UPDATE woo_pagamenti SET stato='garanzia', rilascio_il=?, deciso_da=? "
                     "WHERE id=? AND (stato='problema' OR (stato='garanzia' AND "
@@ -202996,12 +203536,15 @@ def woo_cassa_crea(con, c, woo_ordine: str, cent: int, fee: float,
         return woo_cassa_vista(gia)
     if con.execute("SELECT COUNT(*) FROM woo_pagamenti WHERE connettore_id=? "
                    "AND stato IN (?,?,?)", (int(c["id"]),) + WOO_CASSA_VIVI
-                   ).fetchone()[0] >= WOO_CASSA_ATTESA_MAX:
+                   ).fetchone()[0] >= WOO_CASSA_ATTESA_MAX \
+            or _woo_nuovo_pieno(con, c["id"], cent) \
+            or (cent > WOO_CASSA_GRANDE_CENT
+                and woo_cassa_grandi_fermi(con, c["id"], adesso)):
         raise HTTPException(429, "Troppi pagamenti in attesa: riprova fra poco")
     sats = salvadanaio_euro_in_sats(cent / 100, cambio)
     if cent < WOO_CASSA_EURO_MIN_CENT or sats <= 0:
         raise HTTPException(409, "Importo non valido per $₿aratto")
-    if cent > int(WOO_CASSA_MAX_EURO) * 100:
+    if woo_cassa_troppo(cent):
         raise HTTPException(409, f"il massimo è {int(WOO_CASSA_MAX_EURO)} € per ordine")
     # (19 dic 2026, audit 12) il tetto del giorno dice la frase di sempre:
     # niente testo nuovo
@@ -203161,7 +203704,10 @@ async def woo_cassa(req: Request):
             cent = woo_cassa_cent(d.get("totale"))
             sats = salvadanaio_euro_in_sats(cent / 100, cambio) if cent else 0
             if fee <= 0 or cambio <= 0 or sats <= 0 or cent < WOO_CASSA_EURO_MIN_CENT \
-                    or cent > int(WOO_CASSA_MAX_EURO) * 100 \
+                    or woo_cassa_troppo(cent) \
+                    or _woo_nuovo_pieno(con, c["id"], cent) \
+                    or (cent > WOO_CASSA_GRANDE_CENT
+                        and woo_cassa_grandi_fermi(con, c["id"], adesso)) \
                     or woo_cassa_scaduti_ora(con, c["id"], adesso) >= WOO_CASSA_SCADUTI_ORA \
                     or woo_cassa_scaduti_ora(con, c["id"], adesso, 86400) >= WOO_CASSA_SCADUTI_GIORNO:
                 return {"ok": True, "attiva": True, "disponibile": False}
@@ -203393,7 +203939,8 @@ async def woo_cassa_giro(adesso: int = None) -> None:
                              "AND oc_impegno=0").fetchall():
             passati = adesso - int(p["inviato_il"] or adesso)
             fatti = int(p["promemoria"] or 0)
-            if passati >= SALVADANAIO_MODERATORI_S and fatti <= len(SALVADANAIO_PROMEMORIA_S):
+            if passati >= woo_cassa_moderatori_s(p["totale_cent"]) \
+                    and fatti <= len(SALVADANAIO_PROMEMORIA_S):
                 con.execute("UPDATE woo_pagamenti SET promemoria=? WHERE id=?",
                             (len(SALVADANAIO_PROMEMORIA_S) + 1, p["id"]))
                 moderatori.append(p)
@@ -203413,7 +203960,8 @@ async def woo_cassa_giro(adesso: int = None) -> None:
         con.close()
     for p in moderatori:
         await _woo_cassa_ai_moderatori(
-            p["id"], f"chi vende i sats non conferma da un giorno i "
+            p["id"], f"chi vende i sats non conferma da "
+            f"{'due ore' if woo_cassa_moderatori_s(p['totale_cent']) < 86400 else 'un giorno'} i "
             f"{salvadanaio_euro_detti(p['euro'])} €.", (("✅ Euro arrivati: paga", "paga"),
                                      ("↩️ Non arrivati: annulla", "libera")))
     await _woo_cassa_dopo(avvisi)

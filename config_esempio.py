@@ -781,6 +781,10 @@ WOO_PLUGIN = True
 # intero e per «solo $₿aratto». `/woo @utente gratis` = quel sito non paga;
 # chi aveva gia' la chiave quel giorno non paga. 0 = gratis per tutti.
 WOO_PREZZO_EURO = 49
+# SI COMPRA DA SOLI (29 dic 2026, #137): la pagina /plugin-woocommerce vende
+# il plugin senza passare da un moderatore («solo $₿aratto»). False = si
+# torna a chiederlo; chi l'ha gia' comprato e i rinnovi non cambiano.
+WOO_ACQUISTO_LIBERO = True
 # LA CASSA WOOCOMMERCE (14 dic 2026, tappa 2 del plugin): chi compra sul sito
 # del negozio paga in euro con $₿aratto senza uscire dal sito; i sats escono
 # dal salvadanaio di chi vende sats e restano nel deposito di garanzia per
@@ -790,7 +794,10 @@ WOO_PREZZO_EURO = 49
 WOO_CASSA = True
 WOO_CASSA_SOLO_ADMIN = True
 WOO_CASSA_GARANZIA_GIORNI = 10
-WOO_CASSA_MAX_EURO = 250     # il massimo per un pagamento (scelta di Andrea)
+WOO_CASSA_MAX_EURO = 0       # il massimo per un ordine; 0 = nessuno (Andrea, 29 dic 2026)
+WOO_NUOVO_MAX_EURO = 500     # (#137) chi ha comprato la chiave da solo: fra
+                             # aperti e in garanzia; cresce con gli ordini
+                             # riusciti. 0 = nessun tetto
 # Dai 10 € (di piu' se la rete e' cara, mai oltre 50: `woo_oc_min_euro`) la
 # cassa guarda anche i sats ON-CHAIN dei salvadanai (#110): chi
 # vende conferma e firma nell'app, il negozio li riceve nel suo salvadanaio

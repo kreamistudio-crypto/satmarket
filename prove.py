@@ -47452,7 +47452,9 @@ def prove_onion():
     # «Paga con Satispay» sull'abbonamento al canale, chiave 'compra')
     # (13 dic 2026, prenotazioni-bnb: il sedicesimo, «📅 Scegli le date»
     # di una casa nella vetrina senza account, chiave 'compra')
-    prova("...e i chiamanti sono i sedici di sempre", 16, len(_ch))
+    # (29 dic 2026, #137: il diciassettesimo, «Attiva per 49 €» del plugin
+    # WooCommerce, chiave 'plugin')
+    prova("...e i chiamanti sono i diciassette di sempre", 17, len(_ch))
     # ⚠️ E LA CHIAVE DEV'ESSERE UNA DI QUELLE DICHIARATE, o un refuso
     # («carrelli» per «carrello») passa il censimento e su onion quel
     # gesto cade sul generico — perdendo IN SILENZIO il testo scritto
@@ -48780,6 +48782,7 @@ def prove_anteprime():
                     '@app.get("/privacy")',
                     '@app.get("/p2p")',
                     '@app.get("/consigliati")',
+                    '@app.get("/plugin-woocommerce")',
                     '@app.get("/map")',
                     '@app.get("/sezione/{nome}")',
                     '@app.get("/offerta/{oid}")',
@@ -65995,6 +65998,8 @@ LEVE_NEL_LIBRO = {
     # il plugin WooCommerce che crea l'ordine sul sito (14 dic 2026)
     "WOO_PLUGIN": "Il plugin per WooCommerce (dal 14 dicembre 2026)",
     "WOO_PREZZO_EURO": "Quanto costa il plugin per WooCommerce? (dal 28 dicembre 2026) 49 €",
+    "WOO_ACQUISTO_LIBERO": "Come compro il plugin per WooCommerce? (dal 29 dicembre 2026) Da soli",
+    "WOO_NUOVO_MAX_EURO": "all'inizio può avere al massimo 500 €",
     "CANALI_ABBONAMENTO": "Gli abbonamenti ai canali Telegram",
     "SATISPAY_ABBONAMENTO": "«Paga con Satispay»",
     "ABBONAMENTO_GIORNI": "Abbonamento di 30 giorni",
@@ -108318,7 +108323,8 @@ def prove_ricarica_resta():
     # `/?mappa=1` (e, dalla #77, `/map`)
     # (23 dic 2026, #83) la ventiseiesima: `apriOrdiniDaUrl`, il tasto del
     # promemoria a chi compra on-chain (`/?ordini=1`)
-    prova("le porte dei link d'arrivo sono ventisei, ognuna con la sua bandierina", [26, []],
+    # (29 dic 2026, #137) la ventisettesima: `apriPluginWooDaUrl`
+    prova("le porte dei link d'arrivo sono ventisette, ognuna con la sua bandierina", [27, []],
           [len(porte), [p for p, b in bandiere.items() if not b]])
     prova("...e spegniLinkDaUrl le alza tutte", [],
           [b for b in bandiere.values() if not re.search(r"\b%s = " % b, sp)])
@@ -122315,7 +122321,7 @@ def prove_connettori_sync():
     prova("il trasporto non segue i redirect", True,
           "_APRITORE_API" in tra and "raise urllib.error.HTTPError" in classe)
     prova("...ha un timeout e un tetto sulla risposta", True,
-          "timeout=15" in tra and "TETTO_RISPOSTA_API" in tra)
+          "timeout=min(15, massimo)" in tra and "TETTO_RISPOSTA_API" in tra)
     # UN TOKEN IN UN JOURNAL E' UN TOKEN PUBBLICO. Si guarda il GESTO
     # e non la parola: `credenziali` vive in due righe sole — la
     # decifratura e il passaggio al lettore — e non entra mai in una
@@ -137577,7 +137583,8 @@ def prove_profilo_elegante():
         "grpNegozio": ["accNumeriNegozio", "vocMioNegozio", "accLinkLingua", "accBanner",
                        "accSlugNegozio", "accFerie", "vocCassa",
                        # (17 nov 2026) le raccolte fondi, subito dopo la cassa
-                       "vocRaccolte", "vocWidgetNegozio",
+                       # (29 dic 2026, #137) «$₿aratto sul tuo sito»
+                       "vocRaccolte", "vocPluginWoo", "vocWidgetNegozio",
                        "accPunto",
                        # (21 dic 2026) «🏬 Il mio magazzino» di chi tiene
                        # la merce degli altri
@@ -170654,6 +170661,7 @@ def prove_freni():
            "p2p_onchain_recapito": (30, 3600),
            "swap_p2p_presa": (30, 3600),
            "woo_prova": (20, 3600),
+           "woo_acquista": (30, 3600),   # (29 dic 2026, #137)
            "revisione_staff": (10, 3600)}, F)
     for _rotta, _secchio, _prima_di in (
             ("p2p_onchain_recapito", "p2p_onchain_recapito", "leggi_json("),
@@ -206494,8 +206502,9 @@ def prove_canale_admin():
           # che costano di rete piu' del solito
           # (28 dic 2026, #130) uno nei riepiloghi: l'anno del plugin
           # WooCommerce pagato
+          # (29 dic 2026, #137) uno nei riepiloghi: `/woo ... ferma|riparti`
           {"assistenza": 1, "dispute": 20, "dm": 1, "errori": 64,
-           "liquidita": 12, "moderazione": 46, "riepiloghi": 43}, per_stanza)
+           "liquidita": 12, "moderazione": 46, "riepiloghi": 44}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
           [s for s in stanze_scritte if s not in NOMI])
@@ -206619,7 +206628,7 @@ def prove_canale_admin():
           "rimborso di uno sblocco non riuscito detto a verifica fatta, e i "
           "ritiri dal salvadanaio che costano di rete piu' del solito; dal 26 "
           "dic il bot di SimpleX che tace e che torna; dal 28 dic l'anno del "
-          "plugin WooCommerce pagato)", 198,
+          "plugin WooCommerce pagato; dal 29 dic `/woo … ferma` e `riparti`)", 199,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -255781,6 +255790,7 @@ def _prove_woo_cassa_onchain(banco, gira, CONTI, CONTO_R2, _HTTPExc, blocco,
                    _ONCHAIN_TARIFFA={"sat_vb": 2.0, "quando": 0},
                    salvadanaio_attivo=lambda: True)
         exec(pezzo("_colonne_di"), amb)
+        amb.setdefault("ids_banditi", lambda: frozenset())
         con.execute("CREATE TABLE connettori(id INTEGER PRIMARY KEY, tg_id INTEGER, "
                     "fonte TEXT, url_negozio TEXT)")
         con.execute("INSERT INTO connettori VALUES(7, ?, 'woo', 'https://yoga.example')",
@@ -255794,7 +255804,7 @@ def _prove_woo_cassa_onchain(banco, gira, CONTI, CONTO_R2, _HTTPExc, blocco,
         amb["WOO_PREZZO_EURO"] = 0     # il canone lo prova prove_woo_canone
         amb["_tabelle_woo_cassa"](con)
         con.execute("INSERT INTO woo_plugin(connettore_id, segreto, creato, impronta, "
-                    "solo_cassa) VALUES(7,'plain:brt_yoga',1,?,1)",
+                    "solo_cassa, da_admin) VALUES(7,'plain:brt_yoga',1,?,1,999)",
                     (amb["woo_impronta"]("brt_yoga"),))
         con.commit()
         b.chiave()
@@ -255841,12 +255851,12 @@ def _prove_woo_cassa_onchain(banco, gira, CONTI, CONTO_R2, _HTTPExc, blocco,
           "con la rete, mai oltre 50; senza cambio il minimo alto",
           [10, 10, 12, 39, 50, 50], [minimo(2, 45_530), minimo(1, 100_000), minimo(3, 45_530),
                                      minimo(10, 45_530), minimo(60, 45_530), minimo(2, None)])
-    prova("...il riquadro del negozio: dal minimo al tetto, e la cassa dice lo stesso",
-          ([[17, 250]], [False, True, True]),
+    prova("...il riquadro del negozio: dal minimo a quel che c'e', e la cassa dice lo stesso",
+          ([[17, 889]], [False, True, True]),
           (b.fasce(), [b.chiama("preventivo", totale=t)["disponibile"]
                        for t in ("16.98", "17", "250")]))
     b.amb["_ONCHAIN_TARIFFA"]["sat_vb"] = 20.0
-    prova("...con la rete cara riparte da 50 €", ([[50, 250]], False),
+    prova("...con la rete cara riparte da 50 €", ([[50, 872]], False),
           (b.fasce(), b.chiama("preventivo", totale="49.98")["disponibile"]))
     b.amb["_ONCHAIN_TARIFFA"]["sat_vb"] = 2.0
     prova("...in Lightning (dal cassetto di chi vende) niente: e' un altro portafoglio",
@@ -255855,13 +255865,13 @@ def _prove_woo_cassa_onchain(banco, gira, CONTI, CONTO_R2, _HTTPExc, blocco,
     b.con.commit()
     f = b.fasce()
     prova("con qualche sat Lightning le fasce sono due, e il buco e' vero",
-          (True, [17, 250], True, False),
+          (True, [17, 889], True, False),
           (len(f) == 2 and f[0][0] == 1 and 5 < f[0][1] < 11, f[1],
            b.chiama("preventivo", totale=str(f[0][1]))["disponibile"],
            b.chiama("preventivo", totale=str(f[0][1] + 1))["disponibile"]))
     b.amb["_salvadanaio_movimento"](b.con, VEND, 90_000, "versamento", "ln2")
     b.con.commit()
-    prova("...e una sola quando i due si toccano", [[1, 250]], b.fasce())
+    prova("...e una sola quando i due si toccano", [[1, 889]], b.fasce())
     prova("dove bastano i Lightning si usano quelli (stesso prezzo): niente rete",
           0, (b.chiama("crea", "ln", "60"), b.pag(1)["oc_impegno"])[1])
     senza = sito(wallet=False)
@@ -280371,7 +280381,7 @@ def prove_woo_plugin():
             lambda u: str(u).rstrip("/"))})
         amb = {"app": _App(), "Header": lambda *a, **k: "",
                "Cookie": lambda *a, **k: "", "HTTPException": _Errore,
-               "Response": lambda *a, **k: None, "html": __import__("html"),
+               "Response": lambda *a, **k: None, "Request": object, "html": __import__("html"),
                "json": json, "time": type("T", (), {"time": staticmethod(
                    lambda: ADESSO)}), "hmac": _hm, "hashlib": _hl,
                "secrets": _se, "asyncio": asyncio, "os": os,
@@ -280392,8 +280402,9 @@ def prove_woo_plugin():
                "re": re, "__file__": os.path.join(QUI, "server.py")}
         amb["sqlite3"] = _sq
         for nome in ("_campo", "origine_annuncio", "_righe_ordine",
-                     "risposte_lette", "_colonne_di"):
+                     "risposte_lette", "_colonne_di", "_host_negozio"):
             exec(pezzo(nome), amb)
+        amb["urlparse"] = __import__("urllib.parse", fromlist=["urlparse"]).urlparse
         exec(sorgente.replace("    import importa_negozio\n", ""), amb)
         amb["WOO_PLUGIN"] = leva
         amb["WOO_PREZZO_EURO"] = 0     # il canone lo prova prove_woo_canone
@@ -281236,7 +281247,7 @@ def prove_woo_canone():
             return {"payment_hash": f"h{n}", "payment_request": f"lnbc{n}"}
 
         amb = {"app": _App(), "Header": lambda *a, **k: "", "Cookie": lambda *a, **k: "",
-               "HTTPException": _Errore, "Response": lambda *a, **k: None,
+               "HTTPException": _Errore, "Response": lambda *a, **k: None, "Request": object,
                "html": __import__("html"), "json": json, "re": re, "os": os,
                "time": type("T", (), {"time": staticmethod(lambda: ora[0])}),
                "hmac": __import__("hmac"), "hashlib": __import__("hashlib"), "secrets": _se,
@@ -281364,6 +281375,8 @@ def prove_woo_canone():
         c.execute("UPDATE woo_plugin SET solo_cassa=1, ultimo_ok=5")
         a.update({"WOO_CASSA": True, "WOO_CASSA_SOLO_ADMIN": True,
                   "salvadanaio_attivo": lambda: True, "e_admin": lambda t: False})
+        a["ids_banditi"] = lambda: frozenset()
+        exec(pezzo("_woo_fermo"), a)
         exec(pezzo("woo_cassa_per"), a)
         dd["chi"] = 222
         cassa = lambda: a["woo_cassa_per"](c, c.execute(
@@ -281533,6 +281546,7 @@ def prove_woo_canone():
     banco_js = """
 const fmt = n => String(n);
 const esc = s => String(s), escAttr = esc, bottoneCopiaPiccolo = () => '';
+const T_MESI = ['gennaio'];
 %s
 const K = o => canoneWooHTML(8, Object.assign({vale:false, fino:0, euro:49, sats:98000,
                                               rinnova:false}, o));
@@ -281679,6 +281693,9 @@ def prove_woo_cassa():
             exec(_SORGENTE[i:_SORGENTE.index("\n", i + 1)], amb)
         exec(plugin.replace("    import importa_negozio\n", ""), amb)
         exec(cassa.replace("    import decimal\n", "    import decimal\n"), amb)
+        amb["ids_banditi"] = lambda: set()
+        amb["urlparse"] = __import__("urllib.parse", fromlist=["urlparse"]).urlparse
+        exec(pezzo("_host_negozio"), amb)
         amb["WOO_CASSA_SOLO_ADMIN"] = solo_admin
 
         async def _giro_finto(*a):
@@ -281688,7 +281705,7 @@ def prove_woo_cassa():
         amb["_tabelle_woo_cassa"](con)
         for cid, chiave in ((7, "brt_negozio7"), (8, "brt_negozio8")):
             con.execute("INSERT INTO woo_plugin(connettore_id, segreto, creato, "
-                        "impronta) VALUES(?,?,1,?)",
+                        "impronta, da_admin) VALUES(?,?,1,?,999)",
                         (cid, "plain:" + chiave, amb["woo_impronta"](chiave)))
         for tg in (333, 444):
             amb["_salvadanaio_movimento"](con, tg, 1_000_000, "versamento", f"v{tg}")
@@ -281838,8 +281855,48 @@ def prove_woo_cassa():
            chiama(amb, {"azione": "crea", "woo_ordine": "6001", "totale": "100.01"}
                   ).get("errore"),
            chiama(amb, {"azione": "preventivo", "totale": "100"}).get("disponibile")))
-    prova("il tetto di serie e' la cifra di Andrea, 250 euro (card del 14 dic)",
-          True, "    WOO_CASSA_MAX_EURO = 250 " in _SORGENTE)
+    con, amb, detto = banco()
+    prova("di serie non c'e' nessun tetto (Andrea, 29 dic 2026: «Non deve esserci sto "
+          "limite»): un ordine da 1.500 € passa, se qualcuno ha i sats", (True, True),
+          ("    WOO_CASSA_MAX_EURO = 0\n" in _SORGENTE,
+           chiama(amb, {"azione": "preventivo", "totale": "1500"}).get("disponibile")))
+    for o_ in detto["offerte"]:
+        o_["sats_max"] = 2_000_000              # 1.000 euro al cambio del banco
+    prova("...e se li ha solo fino a 1.000 €, il riquadro lo dice e il metodo sparisce oltre",
+          ([[1, 1000]], True, False),
+          (amb["woo_cassa_fasce"](con, con.execute(
+              "SELECT c.*, w.sconto_cassa FROM connettori c JOIN woo_plugin w ON "
+              "w.connettore_id=c.id WHERE c.id=7").fetchone(), 0.01, 50_000.0, ADESSO),
+           chiama(amb, {"azione": "preventivo", "totale": "1000"}).get("disponibile"),
+           chiama(amb, {"azione": "preventivo", "totale": "1001"}).get("disponibile")))
+    # GLI ORDINI GRANDI (29 dic 2026): uno alla volta per chi vende i sats, e il
+    # secondo negozio passa al conto dopo
+    con, amb, detto = banco(solo_admin=False)
+    for tg in (333, 444):
+        amb["_salvadanaio_movimento"](con, tg, 9_000_000, "versamento", f"g{tg}")
+    grande = lambda n, chiave: chiama(amb, {"azione": "crea", "woo_ordine": n, "totale": "300"},
+                                      chiave=chiave)
+    grande("1", "brt_negozio7")
+    grande("2", "brt_negozio8")
+    chi_ = [r[0] for r in con.execute("SELECT venditore_tg FROM woo_pagamenti ORDER BY id")]
+    prova("due ordini grandi di due negozi vanno a due venditori diversi, e il secondo dello "
+          "stesso negozio aspetta", ([333, 444], 429),
+          (chi_, grande("3", "brt_negozio7").get("errore")))
+    con.execute("UPDATE woo_pagamenti SET stato='inviato', inviato_il=?", (ADESSO,))
+    asyncio.run(amb["woo_cassa_giro"](ADESSO + 7000))
+    prima_ = len(detto["admin"])
+    asyncio.run(amb["woo_cassa_giro"](ADESSO + 7300))
+    prova("...e se chi vende non conferma, i moderatori lo sanno dopo due ore", (0, 2, True),
+          (prima_, len(detto["admin"]), "da due ore" in detto["admin"][-1][0]))
+    rotto = b2.replace("        if grande and woo_cassa_grandi_vivi(con, venditore_tg=c[\"tg_id\"]):\n"
+                       "            continue\n", "")
+    con, amb, detto = banco(rotto, solo_admin=False)
+    amb["_salvadanaio_movimento"](con, 333, 9_000_000, "versamento", "g333")
+    grande("1", "brt_negozio7")
+    grande("2", "brt_negozio8")
+    prova("controprova: senza quel giro i due grandi starebbero sullo stesso venditore",
+          (True, [333, 333]), (rotto != b2, [r[0] for r in con.execute(
+              "SELECT venditore_tg FROM woo_pagamenti ORDER BY id")]))
     # GLI SCADUTI DI FILA: al terzo in un'ora la cassa del negozio si ferma
     con, amb, detto = banco()
     for n in range(3):
@@ -282287,8 +282344,8 @@ def prove_woo_cassa():
                         con.execute("SELECT tg_id FROM connettori WHERE tg_id=?",
                                     (int(a.lstrip("@")),)).fetchone(), "")})
         con.execute("INSERT INTO connettori VALUES(9, 556, 'woo', 'https://terzo.example')")
-        con.execute("INSERT INTO woo_plugin(connettore_id, segreto, creato, impronta) "
-                    "VALUES(9, 'plain:brt_negozio9', 1, ?)",
+        con.execute("INSERT INTO woo_plugin(connettore_id, segreto, creato, impronta, "
+                    "da_admin) VALUES(9, 'plain:brt_negozio9', 1, ?, 999)",
                     (amb["woo_impronta"]("brt_negozio9"),))
         return con, amb, detto
     attiva = lambda amb, n: bool(chiama(amb, {"azione": "preventivo", "totale": "50"},
@@ -282371,7 +282428,7 @@ def prove_woo_cassa():
           "sconti": [3, 5, 10, 15]}, {k: v for k, v in fino(amb, con).items() if k != "fasce"})
     # IL PRIMO SITO VERO (27 dic 2026): «Sempre», un corso da 79 €, e niente
     # $₿aratto perche' nessuno vendeva tanti sats. Il riquadro dice fin dove
-    prova("coi salvadanai pieni si arriva al tetto per ordine", [[1, 250]], fino(amb, con)["fasce"])
+    prova("coi salvadanai pieni si arriva fin dove bastano i sats (10 BTC a testa), senza un massimo", [[1, 500_000]], fino(amb, con)["fasce"])
     con.execute("DELETE FROM salvadanaio_movimenti")
     con.execute("INSERT INTO salvadanaio_movimenti(tg_id, sats, tipo, rif, creato) "
                 "VALUES(333, 100000, 'versamento', 'v:fino', 1)")
@@ -282607,9 +282664,10 @@ def prove_woo_cassa():
     con.execute("DELETE FROM woo_plugin WHERE connettore_id=7")
     prova("controprova: senza guardare la chiave l'evento resterebbe in coda "
           "per sempre", 1, amb["woo_accoda"](con, 1, "pagato", ADESSO))
-    rotto = b2.replace("    if cent > int(WOO_CASSA_MAX_EURO) * 100:\n", "    if False:\n")
+    rotto = b2.replace("    if woo_cassa_troppo(cent):\n", "    if False:\n")
     prova("controprova: il blocco rotto e' davvero diverso (tetto euro)", True, rotto != b2)
     con, amb, detto = banco(rotto)
+    amb["WOO_CASSA_MAX_EURO"] = 100
     prova("controprova: senza il tetto in euro un ordine da 300 € blocca i sats",
           "attesa", chiama(amb, {"azione": "crea", "woo_ordine": "7001",
                                  "totale": "300"}).get("stato"))
