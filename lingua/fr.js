@@ -15507,7 +15507,7 @@
   "Fuori da Subito Crypto": "Hors de Subito Crypto",
   "🚪 Nessuno fuori da Subito Crypto.": "🚪 Personne hors de Subito Crypto.",
   "✅ {} e i suoi invitati tornano a uscire su Subito Crypto, dal prossimo post. Quelli tolti non tornano.": "✅ {} et ses invités sortent de nouveau sur Subito Crypto, dès le prochain post. Les annonces retirées ne reviennent pas.",
-  "✅ {} non è più sbloccato: per pubblicare nuovi annunci digitali serve di nuovo una vendita conclusa. Quelli già pubblicati restano.": "✅ {} n'est plus débloqué : pour publier de nouvelles annonces numériques, il faut à nouveau une vente conclue. Celles déjà publiées restent.",
+  "✅ {} non è più sbloccato. Gli annunci digitali già pubblicati restano.": "✅ {} n'est plus débloqué. Les annonces numériques déjà publiées restent.",
   "Troppi accessi in corso: riprova fra un minuto": "Trop de connexions en cours : réessaie dans une minute",
   "Troppi accessi in corso da questa rete: chiudi gli altri o riprova fra qualche minuto": "Trop de connexions en cours depuis ce réseau : ferme les autres ou réessaie dans quelques minutes",
   "Hai confermato: i sats vanno al venditore, ci pensa Barattolo.": "Tu as confirmé : les sats vont au vendeur, Barattolo s'en occupe.",

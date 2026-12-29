@@ -15515,7 +15515,7 @@
   "Fuori da Subito Crypto": "Out of Subito Crypto",
   "🚪 Nessuno fuori da Subito Crypto.": "🚪 Nobody out of Subito Crypto.",
   "✅ {} e i suoi invitati tornano a uscire su Subito Crypto, dal prossimo post. Quelli tolti non tornano.": "✅ {} and their invitees appear on Subito Crypto again, from the next post. Those removed do not come back.",
-  "✅ {} non è più sbloccato: per pubblicare nuovi annunci digitali serve di nuovo una vendita conclusa. Quelli già pubblicati restano.": "✅ {} is no longer unlocked: to publish new digital listings a completed sale is needed again. Those already published remain.",
+  "✅ {} non è più sbloccato. Gli annunci digitali già pubblicati restano.": "✅ {} is no longer unlocked. The digital listings already published stay.",
   "Troppi accessi in corso: riprova fra un minuto": "Too many logins in progress: try again in a minute",
   "Troppi accessi in corso da questa rete: chiudi gli altri o riprova fra qualche minuto": "Too many logins in progress from this network: close the others or try again in a few minutes",
   "Hai confermato: i sats vanno al venditore, ci pensa Barattolo.": "You confirmed: the sats go to the seller, Barattolo takes care of it.",
