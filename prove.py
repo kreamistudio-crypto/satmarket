@@ -269916,10 +269916,10 @@ console.log(JSON.stringify(fuori));
            "Bitworker" in src[src.index("BITPOST_AVVISI = {"):src.index("async def _bitpost_avvisa")]])
     prova("...«Vendi gift card»: l'annuncio di chi vende, e il comprare da un annuncio",
           [True, True, True, True],
-          ["gcApi('/offerte', 'POST', {massimo, quota, durata_ore, xpub, indice})" in mini,
+          ["gcApi('/offerte', 'POST', {minimo, massimo, quota, durata_ore, xpub, indice})" in mini,
            "gcApi(`/offerte/${id}/compra`, 'POST', {taglio, quanti, xpub, indice, carta: gcCartaDaMandare()})" in mini,
            "gcModo = tipo === 'richiesta' ? 'prendi' : mio ? 'mia-offerta' : 'compra';" in mini,
-           'return {"id": riga["id"], "massimo": riga["massimo"], "quota": riga["quota"],'
+           'return {"id": riga["id"], "minimo": riga["minimo"],'
            in pezzo("bitpost_offerta_per_chi")])
     prova("...la quota: fra 0 e il totale di Bitpost, interi", ["", "", True, True, True],
           [_quota(0, 500), _quota(500, 500), bool(_quota(501, 500)), bool(_quota(-1, 500)),
@@ -269990,7 +269990,7 @@ console.log(JSON.stringify(fuori));
            "image/svg" in _amb_s["SHOPPY_FOTO_TIPI"]])
     prova("...la forma dell'id respinge i percorsi", [True, False, False, False],
           [bool(_amb_s["SHOPPY_ID_CARTA"].match(x)) for x in ("9011748897091", "../a", "1a", "")])
-    gn = pezzo_js(mini, "function gcCarteHTML(massimo){", "\n}\n")
+    gn = pezzo_js(mini, "function gcCarteHTML(annuncio){", "\n}\n")
     prova("...il negozio ha il vestito della vetrina: griglia, card, foto, "
           "cartellino «da», e i tagli come varianti",
           [True, True, True, True, True],

@@ -194254,7 +194254,13 @@ def _bitpost_prepara(con):
         stato TEXT DEFAULT 'aperta',
         ordine_id INTEGER DEFAULT 0,
         scade INTEGER DEFAULT 0,
-        creato INTEGER DEFAULT 0)""")
+        creato INTEGER DEFAULT 0,
+        minimo INTEGER DEFAULT 0)""")
+    # il «da» dell'annuncio (#135): 0 = non scelto, vale il minimo di Bitpost
+    try:
+        con.execute("ALTER TABLE bitpost_offerte ADD COLUMN minimo INTEGER DEFAULT 0")
+    except sqlite3.OperationalError:
+        pass
     # la scadenza della richiesta (21 nov 2026): 0 = nessuna
     try:
         con.execute("ALTER TABLE bitpost_ordini ADD COLUMN scade INTEGER DEFAULT 0")
@@ -195134,15 +195140,16 @@ async def bitpost_webhook(req: Request):
 def bitpost_offerta_per_chi(riga) -> dict:
     """L'annuncio come lo vede l'app: MAI la xpub (direbbe gli indirizzi di
     quell'ordine prima che nasca) e mai chi l'ha pubblicato."""
-    return {"id": riga["id"], "massimo": riga["massimo"], "quota": riga["quota"],
+    return {"id": riga["id"], "minimo": riga["minimo"],
+            "massimo": riga["massimo"], "quota": riga["quota"],
             "scade": riga["scade"], "creato": riga["creato"]}
 
 
 @app.post("/api/bitpost/offerte")
 async def bitpost_offerta_nuova(req: Request, x_tg_init_data: str = Header(""),
                                 barattolo_sessione: str = Cookie("")):
-    """«Vendi gift card»: chi vende pubblica fino a quanto vende, la SUA
-    parte di commissione e la durata, e lascia la xpub del conto con cui
+    """«Vendi gift card»: chi vende pubblica da quanto (facoltativo) a
+    quanto vende, la SUA parte di commissione e la durata, e lascia la xpub del conto con cui
     incasserà (numero riservato da adesso)."""
     user = _bitpost_porta(x_tg_init_data, barattolo_sessione)
     _frena("bitpost", user["id"])
@@ -195164,6 +195171,18 @@ async def bitpost_offerta_nuova(req: Request, x_tg_init_data: str = Header(""),
     tetto = BITPOST_MAX_EURO * 100 if BITPOST_MAX_EURO else 90000
     if massimo <= 0 or massimo > tetto:
         raise HTTPException(400, f"Al massimo {_fmt_eur(tetto / 100)} per ordine")
+    # il «da» (#135): intero in centesimi; assente, vuoto o 0 = nessuno
+    minimo = d.get("minimo")
+    if minimo in (None, ""):
+        minimo = 0
+    if type(minimo) is not int or minimo < 0:
+        raise HTTPException(400, "Il «da» non è valido")
+    if minimo:
+        rete = bitpost_minimo_bitcoin(await _bitpost_catalogo())
+        if minimo < rete:
+            raise HTTPException(400, f"Il «da» parte almeno da {_fmt_eur(rete / 100)} €")
+        if minimo > massimo:
+            raise HTTPException(400, "Il «da» non può superare il «fino a»")
     adesso = int(time.time())
     con = _bitpost_db()
     try:
@@ -195176,9 +195195,9 @@ async def bitpost_offerta_nuova(req: Request, x_tg_init_data: str = Header(""),
             raise HTTPException(409, "Hai già 3 annunci aperti: ritirane uno")
         cur = con.execute(
             "INSERT INTO bitpost_offerte(venditore_id, venditore_indice, xpub, "
-            "massimo, quota, scade, creato) VALUES (?,?,?,?,?,?,?)",
+            "massimo, quota, scade, creato, minimo) VALUES (?,?,?,?,?,?,?,?)",
             (user["id"], int(d["indice"]), xpub, massimo, int(d["quota"]),
-             adesso + int(ore) * 3600, adesso))
+             adesso + int(ore) * 3600, adesso, minimo))
         con.commit()
         oid = cur.lastrowid
     finally:
@@ -195234,6 +195253,8 @@ async def bitpost_offerta_compra(fid: int, req: Request,
             raise HTTPException(409, "Questo annuncio non c'è più")
         if f["venditore_id"] == user["id"]:
             raise HTTPException(400, "È un tuo annuncio")
+        if valore < f["minimo"]:
+            raise HTTPException(400, f"Chi vende parte da {_fmt_eur(f['minimo'] / 100)} €")
         if valore > f["massimo"]:
             raise HTTPException(400, f"Chi vende arriva a {_fmt_eur(f['massimo'] / 100)}")
         if not _bitpost_indice_libero(con, user["id"], d.get("indice")):

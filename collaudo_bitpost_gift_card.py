@@ -452,7 +452,7 @@ def main():
     s1 = c.get("/api/bitpost/stato").json()
     viste = {f["id"]: f for f in s1["offerte"]}
     prova("chi compra lo vede, senza la xpub e senza chi l'ha pubblicato",
-          (True, ["creato", "id", "massimo", "quota", "scade"]),
+          (True, ["creato", "id", "massimo", "minimo", "quota", "scade"]),
           (fid in viste, sorted(viste.get(fid, {}))))
     ib = s1["prossimo_indice"]
     prova("oltre il massimo dell'annuncio: no", 400,
@@ -488,6 +488,62 @@ def main():
     banco.come(111, admin=True)
     prova("...e non si ritira quello di un altro", 404,
           c.post(f"/api/bitpost/offerte/{f2}/ritira").status_code)
+
+    print("\n[il «da» dell'annuncio (#135)]")
+    banco.come(222, admin=True)
+    iv = c.get("/api/bitpost/stato").json()["prossimo_indice"]
+    av = {"massimo": 10000, "quota": 100, "durata_ore": 6, "xpub": XPUB_B, "indice": iv}
+    nuovo = lambda m: c.post("/api/bitpost/offerte", json=dict(av, minimo=m))
+    for che, m, parola in (("sotto il minimo di Bitcoin", 4199, "almeno"),
+                           ("sopra il massimo", 10100, "superare"),
+                           ("negativo", -5000, "valido"), ("con la virgola", 5000.5, "valido"),
+                           ("un testo", "abc", "valido"), ("un sì/no", True, "valido"),
+                           ("una lista", [5000], "valido")):
+        r = nuovo(m)
+        prova(f"un «da» {che}: no, col perché", (400, True),
+              (r.status_code, parola in r.json().get("detail", "")))
+    r = nuovo(6000)
+    fm = r.json().get("id")
+    prova("«da 60 € a 100 €»: l'annuncio nasce", 200, r.status_code)
+    banco.come(111, admin=True)
+    st = c.get("/api/bitpost/stato").json()
+    prova("...chi compra legge la fascia", (6000, 10000),
+          next(((f.get("minimo"), f["massimo"]) for f in st["offerte"] if f["id"] == fm), None))
+    ib = st["prossimo_indice"]
+    compra = lambda f, t, q, i: c.post(f"/api/bitpost/offerte/{f}/compra",
+                                       json={"taglio": t, "quanti": q, "xpub": XPUB_A, "indice": i})
+    r = compra(fm, 5000, 1, ib)
+    prova("...comprare sotto il «da»: no, e lo dice", (400, "Chi vende parte da 60,00 €"),
+          (r.status_code, r.json().get("detail")))
+    prova("...e l'annuncio resta aperto", True,
+          fm in [f["id"] for f in c.get("/api/bitpost/stato").json()["offerte"]])
+    r = compra(fm, 2500, 3, ib)
+    prova("...dentro la fascia si compra", 200, r.status_code)
+    banco.come(222, admin=True)
+    ind = c.get("/api/bitpost/stato").json()["prossimo_indice"]
+    vuoti = []
+    for i, m in enumerate((None, "", 0)):
+        r = c.post("/api/bitpost/offerte", json=dict(av, minimo=m, indice=ind + i))
+        vuoti.append(r.json().get("id"))
+    st = SRV._bitpost_db()
+    prova("«da» vuoto: si salva 0 (vale il minimo di Bitpost)", [0, 0, 0],
+          [st.execute("SELECT minimo FROM bitpost_offerte WHERE id=?", (f,)).fetchone()[0] for f in vuoti])
+    st.close()
+
+    # un database di prima: la tabella senza la colonna, con un annuncio aperto
+    st = sqlite3.connect(db)
+    st.execute("ALTER TABLE bitpost_offerte DROP COLUMN minimo")
+    st.commit()
+    st.close()
+    banco.come(111, admin=True)
+    d = c.get("/api/bitpost/stato").json()
+    prova("annunci di prima: la colonna arriva da sé e valgono 0", [0, 0, 0],
+          [f.get("minimo") for f in d["offerte"] if f["id"] in vuoti])
+    prova("...e si comprano come prima", 200,
+          compra(vuoti[0], 5000, 1, d["prossimo_indice"]).status_code)
+    banco.come(222, admin=True)
+    for f in vuoti[1:]:
+        c.post(f"/api/bitpost/offerte/{f}/ritira")
 
     print("\n[i due segreti dal pannello (21 nov 2026)]")
     avvisi = []

@@ -2465,6 +2465,12 @@ dove: barattolo.store/plugin-woocommerce, oppure Profilo → «Quando vendi» �
 leva: WOO_ACQUISTO_LIBERO accesa di serie
 pubblico: no
 
+## 2026-12-29 · giftcard-da-a
+frase: Chi pubblica un annuncio di gift card sceglie la fascia da due menu, «Da» (di serie 5 €, o il primo taglio che Bitpost accetta) e «Fino a», e chi compra vede solo i tagli e le quantità che ci stanno.
+dove: P2P → «Pubblica» → «🎁 Gift card Shoppy Code»; la card dell'annuncio nel libro.
+leva: BITPOST_SOLO_ADMIN accesa di serie
+pubblico: no
+
 ## 2026-12-29 · plugin-woo-si-aggiorna
 frase: Il plugin di Barattolo per WooCommerce ora si aggiorna da WordPress, come gli altri: quando c'è una versione nuova lo vedi in Plugin, tocchi «Aggiorna ora» e la chiave resta al suo posto.
 dove: Sul tuo sito, in Plugin. Per averlo si carica lo zip a mano un'ultima volta (versione 1.2.0): Profilo → «Quando vendi» → «🧩 $₿aratto sul tuo sito» → «⬇️ Scarica il plugin».

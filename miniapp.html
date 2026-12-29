@@ -6638,6 +6638,10 @@ body.ospite #view-profilo .grp:not(#grpSupporto),body.ospite #profiloTestata,bod
   /* (la tessera della carta nella riga di testa e' uscita il 17 dic 2026: la card e' un biglietto, vedi
      «LA GIFT CARD NEL LIBRO VESTE IL BIGLIETTO») */
   .p2p-voce-gift small{color:var(--muted);font-weight:600}
+  /* «Da» e «Fino a» dell'annuncio di gift card (#135) */
+  .gc-fascia{display:flex;gap:10px}
+  .gc-fascia label{flex:1;min-width:0;font-size:13px;font-weight:700}
+  .gc-fascia input{width:100%;box-sizing:border-box;margin-top:4px}
   /* il negozio delle carte (23 nov 2026): la griglia del mercatino, la
      carta scelta col bordo arancio, i marchi non ancora ordinabili spenti */
   /* la GiftBox (13 dic 2026): la scheda della carta scelta e il logo sul buono */
@@ -6653,10 +6657,12 @@ body.ospite #view-profilo .grp:not(#grpSupporto),body.ospite #profiloTestata,bod
   .bp-con img{height:24px;width:auto;display:block}
   /* (21 dic, Andrea: «metti pure in maggiore risalto Bitpost piuttosto di shoppycode»): il logo
      pesa piu' del nome della carta; Shoppy Code si vede gia' sulla carta stessa */
-  .sz-bp-firma{position:relative;z-index:2;display:flex;align-items:center;gap:8px;margin:-4px 20px 10px;
-    font:800 14px/1 'Nunito',sans-serif;color:#f3e6f7}
-  .sz-bp-firma img{height:34px;width:auto;display:block}
-  .sz-bp-firma .x{opacity:.7}
+  /* (#135) la targhetta scura sotto la riga: sulla foto il logo si legge sempre. L'SVG ha molto
+     bianco attorno: i margini negativi lo recuperano, il disegno resta intero e nelle sue proporzioni */
+  .sz-bp-firma{position:relative;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;
+    width:fit-content;max-width:calc(100% - 32px);box-sizing:border-box;margin:-4px 16px 12px;padding:10px 16px;
+    border-radius:16px;background:rgba(20,10,26,.78);font:800 14px/1.2 'Nunito',sans-serif;color:#f3e6f7}
+  .sz-bp-firma img{height:64px;width:auto;max-width:none;display:block;margin:-12px -14px}
   .sz-gcoro .testa{display:flex;align-items:center;justify-content:space-between;gap:8px}
   .sz-gcoro .bp-con{color:#e9d6f0}
   .gb-scheda .bp-con{margin:6px 0 2px;color:var(--ink-soft)}
@@ -20368,6 +20374,7 @@ body.ospite #view-profilo .grp:not(#grpSupporto),body.ospite #profiloTestata,bod
     html:root #sezPagina .sz-gc-cerca,html:root #sezPagina .sz-lv-foglio,html:root #sezCruscotto{max-width:min(var(--sz-leggibile),100% - 28px);margin-left:auto;margin-right:auto}
     /* (22 dic: sotto i 816 px la ricerca resta dentro i bordi del riquadro della foto, 14 px per lato) */
     html:root #sezPagina .sz-tit{text-align:center}
+    html:root #sezPagina .sz-bp-firma{margin-left:auto;margin-right:auto}
     html:root #sezPagina .sz-esp-riga{justify-content:center}
     html:root #sezLista.sz-lista:not(.sz-fila),html:root #sezShoppy.sz-lista{display:grid;
       /* due per riga anche quando 340 non ci stanno (768-1023: 337 l'una), poi auto-fill */
@@ -20719,20 +20726,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '3fb7a9b1dd';
+const LINGUA_VER = '7965ac9c0c';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'b6121f640a';
+const LINGUA_VER_ES = '6829ebff69';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '8f606ddd5c';
-const LINGUA_VER_FR = '6e0f9fb76b';
+const LINGUA_VER_DE = 'c99507a901';
+const LINGUA_VER_FR = '68e3e38c33';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -31206,7 +31213,7 @@ function renderSezione(){
   if (k === 'gift') {
     testa = `<div class="sz-fondo"><div class="ft" style="background-image:url(${SZ_IC('gift')})"></div><div class="vl"></div></div>
     <div class="sz-tit">${P.titolo}<span>${P.sotto}</span></div>
-    ${giftVistoP2P() ? `<div class="sz-bp-firma"><span class="x">in collaborazione con</span> <img src="/assets/bitpost/logo-bianco.svg" alt="Bitpost" width="94" height="34"></div>` : ''}
+    ${giftVistoP2P() ? `<div class="sz-bp-firma"><span>in collaborazione con</span> <img src="/assets/bitpost/logo-bianco.svg" alt="Bitpost" width="176" height="64"></div>` : ''}
     <div class="sz-gc-cerca">${cerca}</div><div class="sz-ventaglio" id="sezVentaglio"></div>`;
     coda = `<div class="sz-gratta"><div class="gr-strip"><div class="gr-sotto">₿ARATTOLO</div><span>Gratta qui</span></div>
       <div><b>Il codice arriva coperto</b><span>Lo scopri tu, dentro l'ordine, solo dopo aver pagato.</span></div></div>`;
@@ -168121,7 +168128,7 @@ function rigaGiftP2P(r){
   const tot = Number(gcStato?.quota_totale || 0);
   const invii = richiesta;
   const valore = richiesta ? Number(x.denomination) * Number(x.quantity) : Number(x.massimo);
-  const minimo = richiesta ? 0 : Math.min(gcMinimo(), valore);
+  const minimo = richiesta ? 0 : Math.min(Math.max(gcMinimo(), Number(x.minimo) || 0), valore);
   /* la commissione di chi prende, e la mia sulla mia */
   const perChiPrende = richiesta ? Number(x.bitworker_fee || 0) : tot - Number(x.quota || 0);
   const mia = richiesta ? Number(x.buyer_fee || 0) : Number(x.quota || 0);
@@ -168199,7 +168206,8 @@ function gbAnnunciPer(carta){
   const ora = Date.now() / 1000, tot = Number(gcStato.quota_totale || 0);
   const minimo = Math.max(gcMinimo(), Number((carta.tagli || [])[0] || 0));
   return (gcStato.offerte || [])
-    .filter(f => (!Number(f.scade) || Number(f.scade) > ora) && Number(f.massimo) >= minimo)
+    .filter(f => (!Number(f.scade) || Number(f.scade) > ora) && Number(f.massimo) >= minimo
+      && (carta.tagli || []).some(d => gcQuante(d, ...gcFascia(f))))
     .sort((a, b) => (tot - Number(a.quota)) - (tot - Number(b.quota)) || Number(b.massimo) - Number(a.massimo));
 }
 
@@ -168212,7 +168220,7 @@ function gbVenditoriHTML(carta){
     `<button type="button" class="gb-ven" onclick="gbCompraDa(${Number(f.id)})">
       <span class="gb-av" aria-hidden="true">🎁</span>
       <span><b>${i ? 'Venditore' : 'Il più conveniente'}</b>
-        <small>fino a ${esc(gcEuro(f.massimo))}${esc(gcScadeTesto({scade: f.scade, status: {id: 1}}))}</small></span>
+        <small>${esc(gcFasciaTesto(f))}${esc(gcScadeTesto({scade: f.scade, status: {id: 1}}))}</small></span>
       <span class="gb-pct">commissione per te ${esc(gcParte(tot - Number(f.quota), tot))}</span></button>`).join('') + '</div>';
 }
 
@@ -168333,6 +168341,24 @@ function gcTetto(){
 
 function gcMinimo(){
   return ((gcStato?.catalogo || {}).networks || []).find(n => n.network === 'Bitcoin')?.min_order_price || 0;
+}
+
+/* LA FASCIA DI UN ANNUNCIO (#135): [da, fino a] in centesimi. Il «da» e'
+   quello scelto da chi vende, mai sotto il minimo di Bitcoin di adesso */
+function gcFascia(f){
+  return [Math.max(gcMinimo(), Number(f.minimo) || 0), Math.min(gcTetto(), Number(f.massimo))];
+}
+
+/* PURA: quante carte da `d` stanno fra `da` e `a` centesimi, [meno, piu']
+   fra 1 e 50; null se nessuna quantita' ci sta */
+function gcQuante(d, da, a){
+  const meno = Math.max(1, Math.ceil(da / d)), piu = Math.min(50, Math.floor(a / d));
+  return meno <= piu ? [meno, piu] : null;
+}
+
+/* «da X a Y» quando chi vende ha scelto il «da», se no «fino a Y» */
+function gcFasciaTesto(f){
+  return Number(f.minimo) ? `da ${gcEuro(f.minimo)} a ${gcEuro(f.massimo)}` : `fino a ${gcEuro(f.massimo)}`;
 }
 
 /* ---- lo slider della commissione, col vestito del Premio ---- */
@@ -168487,8 +168513,8 @@ function gcCartaAttuale(){
   return carte.find(k => k.id === gcCartaId) || carte[0] || null;
 }
 
-function gcCarteHTML(massimo){
-  const tetto = Math.min(gcTetto(), massimo || Infinity), minimo = gcMinimo();
+function gcCarteHTML(annuncio){
+  const [minimo, tetto] = annuncio ? gcFascia(annuncio) : [gcMinimo(), gcTetto()];
   const carta = gcCartaAttuale();
   /* una carta della GiftBox (13 dic 2026) si apre da sola, come la scheda
      di un articolo: foto, cosa e', i tagli e le condizioni; la griglia
@@ -168513,19 +168539,22 @@ function gcCarteHTML(massimo){
         <div class="gc-carta-tipo">${esc(k.presto ? 'Arriva col riscatto automatico' : (k.tipo || 'Gift card'))}</div></div>
     </button>`;
   }).join('');
-  const tagli = carta ? (carta.tagli || []).filter(d => d <= tetto) : [];
+  /* comprando da un annuncio si propone solo cio' che sta nella sua fascia (#135) */
+  const tagli = carta ? (carta.tagli || []).filter(d => annuncio ? gcQuante(d, minimo, tetto) : d <= tetto) : [];
   if (!tagli.includes(gcTaglioScelto)) gcTaglioScelto = tagli.length ? gcTaglioDiSerie(tagli, minimo) : 0;
   const chips = tagli.map(d => `<button type="button" class="var-chip${d === gcTaglioScelto ? ' on' : ''}" aria-pressed="${d === gcTaglioScelto}"
       onclick="gcScegliTaglio(${Number(d)})">${esc(gcEuro(d))}</button>`).join('');
+  const [meno, piu] = (annuncio && gcTaglioScelto && gcQuante(gcTaglioScelto, minimo, tetto)) || [1, 50];
+  const quante = Math.min(piu, Math.max(meno, Number(el('gcQuanti')?.value || 1)));
   return `${scheda || `<div class="grid gc-negozio">${vetrina}</div>
 `}
     <div class="varianti gc-varianti">
       <div><div class="var-nome">${carta && carta.giftbox ? 'Valore' : 'Taglio'}${carta ? ' · ' + esc(carta.titolo) : ''}</div>
-        <div class="var-chips" role="group" aria-label="Taglio">${chips || '<span class="hint">Nessun taglio sotto il tetto.</span>'}</div></div>
+        <div class="var-chips" role="group" aria-label="Taglio">${chips || (annuncio ? '<span class="hint">Nessun taglio sta nella fascia di questo annuncio.</span>' : '<span class="hint">Nessun taglio sotto il tetto.</span>')}</div></div>
       <div><div class="var-nome">Quante</div>
         <div class="gc-quanti"><button type="button" class="var-chip" onclick="gcPiuMeno(-1)" aria-label="Una in meno">−</button>
-          <input id="gcQuanti" type="number" min="1" max="50" value="${Math.max(1, Number(el('gcQuanti')?.value || 1))}" inputmode="numeric"
-            oninput="gcContoDetta()" aria-label="Quante carte">
+          <input id="gcQuanti" type="number" min="${meno}" max="${piu}" value="${quante}" inputmode="numeric"
+            oninput="gcContoDetta()" onchange="gcPiuMeno(0)" aria-label="Quante carte">
           <button type="button" class="var-chip" onclick="gcPiuMeno(1)" aria-label="Una in più">+</button></div></div>
     </div>
     <input type="hidden" id="gcTaglio" value="${Number(gcTaglioScelto)}">
@@ -168536,7 +168565,7 @@ function gcRidisegnaCarte(){
   const box = el('gcNegozio');
   if (!box) return;
   const f = gcModo === 'compra' ? (gcStato.offerte || []).find(x => x.id === gcModoId) : null;
-  box.innerHTML = gcCarteHTML(f ? f.massimo : 0);
+  box.innerHTML = gcCarteHTML(f);
   gcContoDetta();
 }
 
@@ -168555,7 +168584,7 @@ function gcScegliTaglio(d){
 function gcPiuMeno(n){
   const i = el('gcQuanti');
   if (!i) return;
-  i.value = Math.min(50, Math.max(1, Number(i.value || 1) + n));
+  i.value = Math.min(Number(i.max) || 50, Math.max(Number(i.min) || 1, Number(i.value || 1) + n));
   gcContoDetta();
 }
 
@@ -168611,8 +168640,12 @@ function gcModuloHTML(){
     const tetto = gcTetto();
     h = '<h4 class="gc-modo-tit">Compra BTC, paghi con una gift card</h4>'
       + '<p class="hint">Pubblichi che vendi carte <b>Shoppy Code</b>: chi tocca il tuo annuncio paga il deposito on-chain, tu compri le carte coi tuoi euro e incassi i suoi sats.</p>'
-      + sez('Fino a quanto vendi (€)', `<input id="gcMassimo" type="number" min="${Math.ceil(gcMinimo() / 100)}" max="${Math.floor(tetto / 100)}"
-          value="${Math.floor(Math.min(tetto, 10000) / 100)}" inputmode="numeric" oninput="gcContoDetta()">`)
+      + sez('Quanto vendi (€)', `<div class="gc-fascia">
+          <label>Da<input id="gcMinimo" type="number" min="${Math.ceil(gcMinimo() / 100)}" max="${Math.floor(tetto / 100)}"
+            placeholder="${Math.ceil(gcMinimo() / 100)}" inputmode="numeric"></label>
+          <label>Fino a<input id="gcMassimo" type="number" min="${Math.ceil(gcMinimo() / 100)}" max="${Math.floor(tetto / 100)}"
+            value="${Math.floor(Math.min(tetto, 10000) / 100)}" inputmode="numeric" oninput="gcContoDetta()"></label></div>
+        <div class="hint">«Da» è facoltativo: se lo lasci vuoto vale il minimo di Bitpost.</div>`)
       + sez('La tua parte della commissione', gcSliderHTML('chi compra'))
       + sez('Resta aperto', gcDurateHTML())
       + '<div id="gcConto"></div>'
@@ -168623,14 +168656,14 @@ function gcModuloHTML(){
       + '<button type="button" class="btn ghost" onclick="gbAltriVenditori()">Vedi gli altri</button>' + viaGb : sparito;
     if (gb) {
       /* dalla GiftBox: stessa scheda, il venditore scelto e il conto */
-      return sez('La carta', '<div id="gcNegozio">' + gcCarteHTML(f.massimo) + '</div>')
-        + `<p class="hint">Te la procura chi vende, fino a ${esc(gcEuro(f.massimo))}${gcScadeTesto({scade: f.scade, status: {id: 1}})}. <button type="button" class="gb-cambia" onclick="gbAltriVenditori()">Cambia venditore</button></p>`
+      return sez('La carta', '<div id="gcNegozio">' + gcCarteHTML(f) + '</div>')
+        + `<p class="hint">Te la procura chi vende, ${esc(gcFasciaTesto(f))}${gcScadeTesto({scade: f.scade, status: {id: 1}})}. <button type="button" class="gb-cambia" onclick="gbAltriVenditori()">Cambia venditore</button></p>`
         + '<div id="gcConto"></div>'
         + `<button type="button" class="btn orange" onclick="gcCompraOfferta(${Number(f.id)}, this)">🔒 Compra in sicurezza</button>` + viaGb;
     }
     h = '<h4 class="gc-modo-tit">Vendi BTC, ricevi una gift card</h4>'
-      + `<p class="hint">Chi vende ti compra carte <b>Shoppy Code</b> fino a ${esc(gcEuro(f.massimo))}${gcScadeTesto({scade: f.scade, status: {id: 1}})}.</p>`
-      + sez('Scegli la carta', '<div id="gcNegozio">' + gcCarteHTML(f.massimo) + '</div>')
+      + `<p class="hint">Chi vende ti compra carte <b>Shoppy Code</b> ${esc(gcFasciaTesto(f))}${gcScadeTesto({scade: f.scade, status: {id: 1}})}.</p>`
+      + sez('Scegli la carta', '<div id="gcNegozio">' + gcCarteHTML(f) + '</div>')
       + '<div id="gcConto"></div>'
       + `<button type="button" class="btn orange" onclick="gcCompraOfferta(${Number(f.id)}, this)">🎁 Compra</button>`;
   } else if (gcModo === 'prendi') {
@@ -168644,7 +168677,7 @@ function gcModuloHTML(){
     const f = (gcStato.mie_offerte || []).find(x => x.id === gcModoId);
     if (!f) return sparito;
     h = '<h4 class="gc-modo-tit">Il tuo annuncio</h4>'
-      + `<p class="hint">Vendi carte Shoppy Code fino a ${esc(gcEuro(f.massimo))}${gcScadeTesto({scade: f.scade, status: {id: 1}})}.</p>`
+      + `<p class="hint">Vendi carte Shoppy Code ${esc(gcFasciaTesto(f))}${gcScadeTesto({scade: f.scade, status: {id: 1}})}.</p>`
       + '<div id="gcConto"></div>'
       + `<button type="button" class="btn ghost" onclick="gcRitiraOfferta(${Number(f.id)})">Ritira l'annuncio</button>`;
   }
@@ -168657,15 +168690,19 @@ async function gcPubblicaOfferta(btn){
   const quota = gcQuotaAttuale(), durata_ore = gcDurata;
   const tot = Number(gcStato.quota_totale || 0);
   if (!(massimo > 0)) { toast('Scrivi fino a quanto vendi'); return; }
+  const da = el('gcMinimo'), minimo = Math.round(Number(da?.value || 0) * 100);
+  if (da?.validity?.badInput || minimo < 0) { toast('Il «da» non è valido'); return; }
+  if (minimo && minimo < gcMinimo()) { toast(`Il «da» parte almeno da ${gcEuro(gcMinimo())}`, 5000); return; }
+  if (minimo > massimo) { toast('Il «da» non può superare il «fino a»'); return; }
   const ricevi = gcSatsDa(massimo, -quota);
   chiediConferma({titolo: 'Pubblichi l\'annuncio?', soldi: true,
-    corpo: `Tu paghi: carte Shoppy Code fino a ${gcEuro(massimo)}, comprate coi tuoi euro.\nRicevi: ${ricevi ? '≈ ' + fmt(ricevi) + ' sats' : 'i sats'} per una vendita da ${gcEuro(massimo)}.\nCommissione: paghi tu ${gcParte(quota, tot)}, chi compra ${gcParte(tot - quota, tot)}.\nResta aperto ${gcDurataTesto(durata_ore)}.\n\nQuando qualcuno compra, dopo il suo deposito hai 5 giorni per comprare le carte.`,
+    corpo: `Tu paghi: carte Shoppy Code ${gcFasciaTesto({minimo, massimo})}, comprate coi tuoi euro.\nRicevi: ${ricevi ? '≈ ' + fmt(ricevi) + ' sats' : 'i sats'} per una vendita da ${gcEuro(massimo)}.\nCommissione: paghi tu ${gcParte(quota, tot)}, chi compra ${gcParte(tot - quota, tot)}.\nResta aperto ${gcDurataTesto(durata_ore)}.\n\nQuando qualcuno compra, dopo il suo deposito hai 5 giorni per comprare le carte.`,
     etichetta: 'Pubblica', poi: async () => {
       gcOccupato = true;
       try {
         const indice = gcStato.prossimo_indice;
         const xpub = await gcXpub(indice);
-        await gcApi('/offerte', 'POST', {massimo, quota, durata_ore, xpub, indice});
+        await gcApi('/offerte', 'POST', {minimo, massimo, quota, durata_ore, xpub, indice});
         toast('🎁 Annuncio pubblicato');
         gcModo = '';
         gcStatoAt = 0;
@@ -168688,6 +168725,8 @@ async function gcCompraOfferta(id, btn){
   const f = (gcStato.offerte || []).find(x => x.id === id);
   if (!f) return;
   const taglio = Number(el('gcTaglio')?.value), quanti = Number(el('gcQuanti')?.value);
+  const [da, a] = gcFascia(f);
+  if (!(taglio * quanti >= da && taglio * quanti <= a)) { toast(`Con questo annuncio si compra da ${gcEuro(da)} a ${gcEuro(a)}`, 5000); return; }
   const tot = Number(gcStato.quota_totale || 0), mia = tot - Number(f.quota);
   const invii = gcSatsDa(taglio * quanti, mia);
   chiediConferma({titolo: 'Compri queste gift card?', soldi: true,

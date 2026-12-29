@@ -1174,7 +1174,7 @@ Monete nuove nel P2P (dal 7 dicembre 2026; se nei NUMERI DI OGGI «Monete nuove 
 <!-- pezzo libro-183 | libro -->
 ## Libro · Lo scambio P2P: comprare e vendere bitcoin per euro (40/55)
 
-- Le gift card nel P2P (dal 24 dicembre 2026 anche in «I miei scambi»; solo se nelle REGOLAZIONI del pannello «Gift card Shoppy Code via Bitpost» è accesa, e finché le provano i moderatori le vedono solo loro: chi non ha le gift card non le vede nemmeno nel P2P). Chi vende una gift card riceve sats, quindi di fatto li compra: per questo gli ordini di gift card stanno nel P2P. Una richiesta ancora aperta è una card viola nel libro, in «Compra BTC», col titolo «Compra BTC, paghi con una gift card»: chi la prende compra la carta coi suoi euro e riceve i sats. L'annuncio di chi vende gift card sta in «Vendi BTC», col titolo «Vendi BTC, ricevi una gift card». Nel Filtro del libro, in fondo ai «Metodi di pagamento», c'è «Gift card». Se l'ordine è sotto il minimo che Bitpost accetta in bitcoin on-chain (cambia nel tempo, è scritto sotto i tagli: «Minimo per ordine …») la richiesta non nasce: servono più carte o un taglio più grande. Chi l'ha pubblicata la trova anche in «I miei scambi», scheda «I tuoi ordini»; quando qualcuno la prende o scade esce dal libro. Da lì in poi chi compra e chi vende la gift card la trovano in «I miei scambi»: in «In corso» con lo stato e «👉 tocca a te» o «✋ Aspetta», poi in «Conclusi» (gli annullati sotto «Mostra gli annullati»). Toccandola si apre lo stesso ordine della pagina «🎁 Gift card», non una copia: pagamento, carte e incasso si fanno lì, come prima. Queste card non hanno la ✕ né la chat.
+- Le gift card nel P2P (dal 24 dicembre 2026 anche in «I miei scambi»; solo se nelle REGOLAZIONI del pannello «Gift card Shoppy Code via Bitpost» è accesa, e finché le provano i moderatori le vedono solo loro: chi non ha le gift card non le vede nemmeno nel P2P). Chi vende una gift card riceve sats, quindi di fatto li compra: per questo gli ordini di gift card stanno nel P2P. Una richiesta ancora aperta è una card viola nel libro, in «Compra BTC», col titolo «Compra BTC, paghi con una gift card»: chi la prende compra la carta coi suoi euro e riceve i sats. L'annuncio di chi vende gift card sta in «Vendi BTC», col titolo «Vendi BTC, ricevi una gift card». Dal 29 dicembre 2026 chi pubblica sceglie la fascia da due menu a tendina, «Da» e «Fino a» (in euro): non si scrive una cifra a mano, i valori sono quelli che si compongono coi tagli delle carte, fino al tetto per ordine. «Da» parte di serie da 5 €; se il minimo che Bitpost accetta in bitcoin on-chain è più alto, parte dal primo taglio che lo supera. Il «Da» non può stare sopra il «Fino a». Sulla card del libro c'è scritto «con BitPost». La card e il modulo di chi compra mostrano la fascia («da … a …»; gli annunci vecchi senza «Da» dicono «fino a …») e propongono solo tagli e quantità che ci stanno; sotto il «Da» non si compra. Gli annunci pubblicati prima restano com'erano. Nel Filtro del libro, in fondo ai «Metodi di pagamento», c'è «Gift card». Se l'ordine è sotto il minimo che Bitpost accetta in bitcoin on-chain (cambia nel tempo, è scritto sotto i tagli: «Minimo per ordine …») la richiesta non nasce: servono più carte o un taglio più grande. Chi l'ha pubblicata la trova anche in «I miei scambi», scheda «I tuoi ordini»; quando qualcuno la prende o scade esce dal libro. Da lì in poi chi compra e chi vende la gift card la trovano in «I miei scambi»: in «In corso» con lo stato e «👉 tocca a te» o «✋ Aspetta», poi in «Conclusi» (gli annullati sotto «Mostra gli annullati»). Toccandola si apre lo stesso ordine della pagina «🎁 Gift card», non una copia: pagamento, carte e incasso si fanno lì, come prima. Queste card non hanno la ✕ né la chat.
 
 <!-- pezzo libro-184 | libro -->
 ## Libro · Lo scambio P2P: comprare e vendere bitcoin per euro (41/55)
@@ -5992,6 +5992,14 @@ leva: WOO_ACQUISTO_LIBERO accesa di serie
 pubblico: no
 
 <!-- pezzo novita-405 | novita -->
+## Novità · 2026-12-29 · giftcard-da-a
+
+frase: Chi pubblica un annuncio di gift card sceglie la fascia da due menu, «Da» (di serie 5 €, o il primo taglio che Bitpost accetta) e «Fino a», e chi compra vede solo i tagli e le quantità che ci stanno.
+dove: P2P → «Pubblica» → «🎁 Gift card Shoppy Code»; la card dell'annuncio nel libro.
+leva: BITPOST_SOLO_ADMIN accesa di serie
+pubblico: no
+
+<!-- pezzo novita-406 | novita -->
 ## Novità · 2026-12-29 · plugin-woo-si-aggiorna
 
 frase: Il plugin di Barattolo per WooCommerce ora si aggiorna da WordPress, come gli altri: quando c'è una versione nuova lo vedi in Plugin, tocchi «Aggiorna ora» e la chiave resta al suo posto.
