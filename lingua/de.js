@@ -20435,5 +20435,14 @@
   "Il «da» non può superare il «fino a»": "„Von“ darf nicht über „Bis“ liegen",
   "Con questo annuncio si compra da {} a {}": "Mit diesem Angebot kauft man von {} bis {}",
   "Chi vende parte da {}": "Der Verkäufer beginnt ab {}",
+  "Confermato in rete: aspettiamo Bitpost": "Im Netzwerk bestätigt: Wir warten auf Bitpost",
+  "⏳ Pagamento in arrivo": "⏳ Zahlung unterwegs",
+  "⏳ Pagamento inviato: in attesa di 1 conferma": "⏳ Zahlung gesendet: wartet auf 1 Bestätigung",
+  "La rete ha confermato il deposito: aspettiamo che Bitpost lo registri.": "Das Netzwerk hat die Einzahlung bestätigt: Wir warten, bis Bitpost sie erfasst.",
+  "👀 Transazione vista in rete: in attesa di 1 conferma.": "👀 Transaktion im Netzwerk gesehen: wartet auf 1 Bestätigung.",
+  "Visti in rete": "Im Netzwerk gesehen",
+  "Non comprare ancora le carte: aspetta la conferma.": "Kauf die Karten noch nicht: Warte auf die Bestätigung.",
+  "La pagina si aggiorna da sola. Non pagare una seconda volta.": "Die Seite aktualisiert sich von selbst. Zahl nicht ein zweites Mal.",
+  "Il deposito è in arrivo: aspetta la conferma": "Die Einzahlung ist unterwegs: Warte auf die Bestätigung",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('de');

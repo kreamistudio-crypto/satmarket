@@ -20444,5 +20444,14 @@
   "Il «da» non può superare il «fino a»": "“From” cannot exceed “Up to”",
   "Con questo annuncio si compra da {} a {}": "With this listing you can buy from {} to {}",
   "Chi vende parte da {}": "The seller starts from {}",
+  "Confermato in rete: aspettiamo Bitpost": "Confirmed on the network: waiting for Bitpost",
+  "⏳ Pagamento in arrivo": "⏳ Payment on its way",
+  "⏳ Pagamento inviato: in attesa di 1 conferma": "⏳ Payment sent: waiting for 1 confirmation",
+  "La rete ha confermato il deposito: aspettiamo che Bitpost lo registri.": "The network has confirmed the deposit: waiting for Bitpost to record it.",
+  "👀 Transazione vista in rete: in attesa di 1 conferma.": "👀 Transaction seen on the network: waiting for 1 confirmation.",
+  "Visti in rete": "Seen on the network",
+  "Non comprare ancora le carte: aspetta la conferma.": "Don't buy the cards yet: wait for the confirmation.",
+  "La pagina si aggiorna da sola. Non pagare una seconda volta.": "The page updates by itself. Don't pay a second time.",
+  "Il deposito è in arrivo: aspetta la conferma": "The deposit is on its way: wait for the confirmation",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('en');
