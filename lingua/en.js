@@ -5151,7 +5151,7 @@
   "🧊 Pagamenti da verificare ({})": "🧊 Payments to check ({})",
   "Il nodo non ha risposto:": "The node did not answer:",
   "non sappiamo": "we do not know",
-  "se questi sats sono usciti. Cerca il payment_hash su LNbits e dì com'è andata — finché non lo fai, nessun pagamento riparte da solo.": "whether these sats went out. Look up the payment_hash on LNbits and say how it went — until you do, no payment restarts by itself.",
+  "se questi sats sono usciti. Barattolo li ricontrolla da solo ogni 10 minuti circa: se sono usciti chiude il pagamento, se non sono usciti riprova. Se uno resta qui per ore tocca «🔎 Verifica e riprova». Se manca il payment_hash non riparte niente da solo: cercalo su LNbits per importo e orario, poi decidi tu.": "whether these sats went out. Barattolo checks them again by itself about every 10 minutes: if they went out it closes the payment, if they didn't it tries again. If one stays here for hours, tap “🔎 Check and retry”. If the payment_hash is missing nothing restarts by itself: look it up on LNbits by amount and time, then you decide.",
   "⏳ In revisione ({})": "⏳ Under review ({})",
   "🖼 Banner da approvare ({})": "🖼 Banners to approve ({})",
   "Guarda l'immagine": "Look at the image",

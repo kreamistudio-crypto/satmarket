@@ -2035,12 +2035,14 @@ il percorso si scrive per esteso: `/home/debian/nodo/mostro/mostro.db`.
   SUCCEEDED → chiude; LND dice FAILED → ritenta; LND non ha MAI visto
   l'hash e sono passati 15 minuti (`MAI_PARTITO_DOPO_S`) → «mai
   partito», ritenta; ancora in volo dopo 30 minuti → 🧊 e avviso ai
-  moderatori. Un congelato che si chiarisce da solo manda «🧊→✅».
+  moderatori. Quando si chiude, i moderatori lo sanno («🧊→✅» o «🧊→↩︎»).
   L'AVVISO 🧊 DICE QUALE DEI DUE CASI È (28 dic 2026): «Pagamento in
-  verifica» = c'è l'hash, si aspetta e il gesto serve solo se dopo
-  un'ora è ancora nel pannello; «Pagamento da verificare a mano» = manca
-  l'hash, la ronda non lo guarda e decide una persona. Arriva a ogni
-  tentativo rimasto senza risposta, anche più volte sullo stesso ordine.
+  verifica» = c'è l'hash, si aspetta; «Pagamento da verificare a mano» =
+  manca l'hash, la ronda non lo guarda e decide una persona. DAL 29 DIC
+  2026 SONO AL PIÙ TRE PER PAGAMENTO (tabella `avvisi_incerti`): il
+  primo, «🧊⏰ Ancora fermo» se dopo 3 ore non si è chiuso (lì serve il
+  gesto), e la chiusura. I ritentativi in mezzo non si dicono: si leggono
+  nel journal (`grep -E "🧊|🛬"`).
   COSA FA IL PANNELLO (Profilo → 🧊 Pagamenti da verificare):
   «🔎 Verifica e riprova» chiede alle fonti e poi — uscito: chiude;
   fallito o mai partito: RIPAGA SUBITO dalla strada di sempre (prima
