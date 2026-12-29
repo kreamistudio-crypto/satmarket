@@ -199,6 +199,13 @@ def main():
     HttpxFinto.prossima = Risposta(409, {"message": "Already selected"})
     prova("un 409 resta 409", (409, "Bitpost: Already selected"),
           ponte(SRV, "POST", "/orders/7/select"))
+    HttpxFinto.prossima = Risposta(409, {"message": "Fee changed", "kind": "fee_changed"})
+    try:
+        asyncio.run(SRV._BITPOST_PONTE_VERO("POST", "/shoppycode/orders", {"x": 1}))
+        no = None
+    except HTTPException as e:
+        no = (e.status_code, getattr(e, "kind", ""))
+    prova("...e il suo tipo si legge a parte, per chi decide (#136)", (409, "fee_changed"), no)
     HttpxFinto.prossima = Risposta(422, "non json")
     prova("un 4xx senza JSON: 400 «richiesta rifiutata»",
           (400, "Bitpost: richiesta rifiutata"), ponte(SRV, "POST", "/orders/7/select"))

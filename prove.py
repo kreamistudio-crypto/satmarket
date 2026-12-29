@@ -66302,7 +66302,7 @@ LEVE_DAL_PANNELLO = frozenset("""
     BRUM_BRUM_SOLO_ADMIN BRUM_ORE_RISPOSTA BRUM_ORE_TRATTA BRUM_ORE_GRAZIA
     BRUM_MAX_SALTI BRUM_RAGGIO_KM BRUM_MAX_TRATTE BRUM_LIVELLO_DRIVER
     BRUM_CITTA_SOLO_ADMIN
-    BITPOST_QUOTA_TOTALE BITPOST_SOLO_ADMIN CAMBIO_LIBERO_MAX_AL_GIORNO
+    BITPOST_SOLO_ADMIN CAMBIO_LIBERO_MAX_AL_GIORNO
     CAMBIO_LIBERO_MAX_SATS CAMBIO_LIBERO_SOLO_MODERATORI
     CAMBIO_RINFRESCO_S CASSAFORTE_NUOVA CASSA_MAX_SATS CLASSIFICA_K
     CLASSIFICA_KD CLASSIFICA_P2P_MALUS CLASSIFICA_P2P_PARTE
@@ -270761,7 +270761,7 @@ console.log(JSON.stringify(fuori));
           [True, True, True, True],
           ["p2p-premio-scena compro gc-scena" in sl, "Guadagni 💰</span><span class=\"r\">🏃 Lo prendono prima" in sl,
            "r('Tu paghi', esc(n(totale)), 'tot sats') + r('Ricevi', esc(euro), 'tot euro')" in mini,
-           "{taglio, quanti, xpub, indice, quota, durata_ore, carta: gcCartaDaMandare()}" in mini])
+           "{taglio, quanti, xpub, indice, quota, quota_totale: tot, durata_ore, carta: gcCartaDaMandare()}" in mini])
     # --- 6-bis) GLI ORDINI IN «I MIEI SCAMBI» (24 dic 2026, #94) ---------
     # QUEL CHE SI ROMPE IN SILENZIO: il pallino «tocca a te» acceso per
     # sempre su un incasso gia' firmato, le card a chi non ha il cancello,
@@ -270823,8 +270823,8 @@ console.log(JSON.stringify(fuori));
            "Bitworker" in src[src.index("BITPOST_AVVISI = {"):src.index("async def _bitpost_avvisa")]])
     prova("...«Vendi gift card»: l'annuncio di chi vende, e il comprare da un annuncio",
           [True, True, True, True],
-          ["gcApi('/offerte', 'POST', {minimo, massimo, quota, durata_ore, xpub, indice})" in mini,
-           "gcApi(`/offerte/${id}/compra`, 'POST', {taglio, quanti, xpub, indice, carta: gcCartaDaMandare()})" in mini,
+          ["gcApi('/offerte', 'POST', {minimo, massimo, quota, quota_totale: tot, durata_ore, xpub, indice})" in mini,
+           "gcApi(`/offerte/${id}/compra`, 'POST', {taglio, quanti, xpub, indice, quota_totale: tot, carta: gcCartaDaMandare()})" in mini,
            "gcModo = tipo === 'richiesta' ? 'prendi' : mio ? 'mia-offerta' : 'compra';" in mini,
            'return {"id": riga["id"], "minimo": riga["minimo"],'
            in pezzo("bitpost_offerta_per_chi")])
