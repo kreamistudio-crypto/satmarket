@@ -20756,7 +20756,7 @@ const LINGUA_VER_ES = '4e9a139ad3';
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
 const LINGUA_VER_DE = '4d6d9a0283';
-const LINGUA_VER_FR = 'fa723bee31';
+const LINGUA_VER_FR = 'c151385e41';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -144324,9 +144324,11 @@ function rigaEuroViaP2P(){
 const MARCHIO_TITOLO_P2P = '<span class="tit-marchio"><img class="tit-m-chiaro" src="/assets/barattozon-scuro.webp" width="95" height="30" alt="" onerror="ripiegoTitoloP2P()"><img class="tit-m-scuro" src="/assets/barattozon.webp" width="95" height="30" alt="" onerror="ripiegoTitoloP2P()"></span>';
 let p2pTitoloMarchio = false, p2pTitoloSenzaMarchio = false;
 function titoloNuovoP2P(tit, compro, tab){
-  const testo = compro ? 'Vuoi comprare Bitcoin' : 'Vuoi vendere Bitcoin';
+  /* mentre si modifica un'offerta il titolo lo dice, senza marchio (#107) */
+  const modifico = typeof p2pModifica !== 'undefined' && !!p2pModifica;
+  const testo = modifico ? 'Modifica l\'offerta' : compro ? 'Vuoi comprare Bitcoin' : 'Vuoi vendere Bitcoin';
   /* il marchio anche in compra (5 nov 2026, Barattozon anche in compra) */
-  const marchio = !!tab && !p2pTitoloSenzaMarchio;
+  const marchio = !!tab && !p2pTitoloSenzaMarchio && !modifico;
   if (marchio && !p2pTitoloMarchio) tit.innerHTML = MARCHIO_TITOLO_P2P;
   if (!marchio) tit.textContent = testo;
   if (marchio) tit.setAttribute('aria-label', testo);
@@ -144355,8 +144357,7 @@ function renderNuovoOrdineP2P(){
   const bzCompro = tabMetodo && compro;
   const tit = el('p2pNuovoTit');
   const modifico = typeof p2pModifica !== 'undefined' && !!p2pModifica;
-  if (tit) titoloNuovoP2P(tit, compro, tabMetodo && !modifico);
-  if (tit && modifico) tit.textContent = 'Modifica l\'offerta';
+  if (tit) titoloNuovoP2P(tit, compro, tabMetodo);
   const notaMod = el('p2pNuovoModifica');
   if (notaMod) notaMod.hidden = !modifico;
   /* l'interruttore della rete in cima (30 ott 2026): vuoto a chi non e'

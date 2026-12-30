@@ -226,3 +226,5 @@ Cassa WooCommerce
 : non rimesso nel libro
 tornato al {}
 annullato e non rimesso
+# La modifica di un'offerta che si ferma (#107): solo nel diario.
+annullo non riuscito (
