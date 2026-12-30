@@ -243052,11 +243052,11 @@ const onchainNormaDestinazione = (t, v) => v, onchainAccendiDaSolo = async () =>
 const caricaBitcoin = async () => ({}), onchainFirmaDestinazione = async () => 'f', accorciaIncassoOnchain = v => v;
 const renderIncassoOnchainProfilo = () => {}, renderChecklist = () => {}, vistaAttivaP2P = () => '';
 let onchainIncassoGiro = 0, onchainIncassoInCorso = false, onchainSrv = null, myOnchainIncasso = '', myOnchainIncassoVista = '';
-let libera, salvataggi = 0;
+let libere = [], salvataggi = 0;
 globalThis.fetch = async url => {
   if (url.endsWith('/controlla')) return {ok: true, json: async () => ({ok: true, usato: false})};
   salvataggi++;
-  await new Promise(r => { libera = r; });
+  await new Promise(r => libere.push(r));
   return {ok: true, json: async () => ({})};
 };
 """ + _fn_js(mini, "function onchainAttesa(btn, testo){") + "\n" \
@@ -243073,7 +243073,7 @@ const respiro = () => new Promise(r => setTimeout(r, 5));
   const secondo = onchainIncassoSalva(b, 'ocProf');
   await respiro();
   const partiti = salvataggi;
-  libera(); await primo; await secondo;
+  libere.forEach(f => f()); await primo; await secondo;
   console.log(JSON.stringify({durante, partiti, dopo: b.disabled, scritta: b.innerHTML}));
 })();
 """
