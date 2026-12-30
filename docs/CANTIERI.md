@@ -106315,3 +106315,10 @@ DECISO. Un'ora e due giorni, non per sempre: il freno di settembre («non bussar
 SCARTATO. Alzare `MAX_TENTATIVI_PAYOUT` per tutti: vale anche per chi una rotta non ce l'ha, e per il salvadanaio, che di proposito non ritenta a oltranza.
 NON TOCCATO. La verifica prima di ripagare: finché LND dice «in volo» non parte niente. Rimborsi a chi compra, aste, salvadanaio: hanno ancora cinque tentativi, e lo stesso difetto se la cifra è alta. I 30 secondi di LNbits. Un ordine già fermo a cinque (come il #342) non riparte da solo con questa cura: riparte se chi vende risalva o cambia il Lightning address.
 PROVATO. `prove_incasso_oltre_i_cinque`, funzioni vere su un database vero, LNbits e LND di cartone: nove rotture apposta, tutte rosse. MAI: un pagamento vero.
+
+## Lo swap automatico si ritira anche col pagamento «in verifica» (30 dic 2026, #164, ordine #342)
+DA DOVE. Chi vende il #342, dopo sei tentativi falliti verso il suo wallet, ha scelto i bitcoin on-chain. Swap partito alle 20:01, lockup confermato alle 20:12, e nessun ritiro.
+PERCHÉ. `swap_auto_giro` guardava solo i pagamenti «in volo» o «pagati». Con i tentativi finiti la porta congela («incerto»), e lo swap diventa «da verificare». La fattura si salda solo col ritiro, il ritiro aspettava la fattura: fermo fino alla scadenza.
+COSA. Il giro prende anche «da verificare». I controlli del ritiro non cambiano: lockup confermato, byte che tornano, almeno 12 blocchi alla scadenza. «Fallito» resta fuori.
+SCARTATO. Rimettere a mano l'ordine «in volo» nel database di produzione: una scrittura su sats in viaggio, e il prossimo caso si rifermerebbe.
+PROVATO. `collaudo_swap_auto` (server vero, fornitore di cartone): rosso senza la cura. Il #342 è la prova dal vivo, dopo la promozione.

@@ -135315,14 +135315,19 @@ async def swap_auto_giro() -> int:
         _swap_auto_prepara(con)
         # solo gli swap la cui fattura e' partita: uno mai pagato (o
         # fallito) non avra' mai un lockup, e non si chiede al mempool
+        # ANCHE «DA VERIFICARE» (30 dic 2026, #164, ordine #342): LND quella
+        # fattura la chiude solo col ritiro, e il ritiro aspettava lei. A
+        # dire se si puo' ritirare e' il lockup confermato, in
+        # `swap_auto_ritira`: il fornitore lo mette solo a sats arrivati
         righe = con.execute(
             "SELECT s.*, o.venditore_id, a.titolo FROM swap_auto s JOIN "
             "ordini o ON o.id=s.ordine_id LEFT JOIN annunci a ON "
             "a.id=o.annuncio_id JOIN swap_pagamenti p ON p.ordine_id="
             "s.ordine_id AND p.swap_id=s.swap_id WHERE s.stato=? AND "
-            "s.destinazione!='' AND s.creato>? AND p.stato IN (?, ?)",
+            "s.destinazione!='' AND s.creato>? AND p.stato IN (?, ?, ?)",
             (SWAP_AUTO_NATO, int(time.time()) - 3 * 86_400,
-             SWAP_PAG_IN_VOLO, SWAP_PAG_PAGATO)).fetchall()
+             SWAP_PAG_IN_VOLO, SWAP_PAG_PAGATO,
+             SWAP_PAG_DA_VERIFICARE)).fetchall()
     finally:
         con.close()
     partiti = 0

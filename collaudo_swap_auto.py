@@ -274,7 +274,19 @@ def giro(c, ids):
            len(tardi), bool(tardi) and f"#{oid}" in tardi[0]))
     CARTONE.cartone["stato"]["cima"] = cima_vera
     banco.DETTO.clear()
-    prova("col lockup confermato, e la scadenza lontana, il giro ritira", 1,
+    # (30 dic 2026, #164, ordine #342) l'ordine aveva finito i tentativi: il
+    # pagamento era «incerto», e il ritiro non partiva mai
+    con = SRV.db()
+    con.execute("UPDATE ordini SET payout_stato='incerto' WHERE id=?", (oid,))
+    con.commit()
+    con.close()
+    SRV.swap_pagamenti_ripassa()
+    con = SRV._swap_pag_db()
+    prova("il pagamento finito «in verifica»: lo swap e' da verificare", "da_verificare",
+          con.execute("SELECT stato FROM swap_pagamenti WHERE ordine_id=?",
+                      (oid,)).fetchone()[0])
+    con.close()
+    prova("...e col lockup confermato, la scadenza lontana, il giro ritira lo stesso", 1,
           asyncio.run(SRV.swap_auto_giro()))
     swap = CARTONE.cartone["swap"][sid]
     prova("...il cartone l'ha preso e chiude la fattura", "invoice.settled",
@@ -367,10 +379,10 @@ def giro(c, ids):
                     (oid,)).fetchone()[0]
     con.close()
     sp.PAGAMENTI[h] = "success"         # il fornitore ha chiuso la fattura
-    asyncio.run(SRV.risolvi_pagamenti_in_volo(solo_in_volo=True))
+    asyncio.run(SRV.risolvi_pagamenti_in_volo())
     SRV.swap_pagamenti_ripassa()
     o = banco.riga(oid)
-    prova("la fattura chiusa chiude l'ordine", ("released", "uscito"),
+    prova("la fattura chiusa chiude l'ordine, anche da «in verifica»", ("released", "uscito"),
           (o["stato"], o["payout_stato"]))
 
     print("\n[8. la fee della comodita' sopra 0]")
