@@ -36653,9 +36653,14 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   `P2P_CHAT_MSG_MAX` 200, `P2P_CHAT_RAFFICA` 20 al minuto, 20 saluti e
   40 buste `mod` per parte; la stessa busta rimandata torna il numero
   di prima); `_chat_p2p_avviso` (un avviso per ogni «c'è da leggere»:
-  non parte se `avvisato_fino > letto_fino`, né a chi ha ritirato da
+  non parte se `avvisato_fino > guardato_fino`, né a chi ha guardato da
   meno di `P2P_CHAT_PRESENTE_S` — e allora `_chat_p2p_avvisa` ripassa
-  una volta, poco dopo; tetto `P2P_CHAT_AVVISI_MAX`; rispetta
+  una volta, poco dopo; GUARDATO non è RITIRATO (30 dic 2026, #151): il
+  ritiro porta `davanti` (`chatScDavantiP2P`: pagina in vista, lista
+  nello schermo e, sul computer, un gesto da meno di due minuti nella
+  stessa finestra), e solo allora si muovono `visto_il` e
+  `guardato_fino`; li muove anche chi scrive. `letto_fino` resta per le
+  spunte; tetto `P2P_CHAT_AVVISI_MAX`; rispetta
   `avvisi_p2p`). Il testo è «💬 Hai un nuovo messaggio nello scambio
   #xxxx», col bottone `P2P_BOTTONE_SCAMBIO`; il messaggio non c'è. LA
   CANCELLAZIONE è `_chat_p2p_spazza`: dalla rotta degli eventi

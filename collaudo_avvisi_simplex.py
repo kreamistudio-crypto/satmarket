@@ -360,6 +360,90 @@ async def giro(S):
     await S.notifica(NOSTR, "perso")
     await quieto()
     prova("oltre l'attesa si lascia, e il server va avanti", 1, len(bot.mandati))
+
+    print("\n[9. la chat dell'ordine]")
+    # (30 dic 2026) gli studenti: la vendita arriva su SimpleX, il
+    # messaggio nella chat dell'ordine no. La pagina dell'ordine restava
+    # aperta senza nessuno davanti, e ogni suo ritiro valeva «letto»
+    S.SIMPLEX_ATTESA_S = 20
+    bot.acceso = True
+    await S.avvia_simplex()
+    await aspetta(lambda: S._SIMPLEX["pronto"])
+    x = await S.avvisi_simplex_invito("222", "")
+    c5 = bot.apri(x["link"], "Bruno")
+    await aspetta(lambda: S.avvisi_simplex_stato(222)["collegato"])
+    await quieto()
+    S.MERCATINO_CHAT_ORDINI = True
+    S.P2P_CHAT_PRESENTE_S = 1
+    con = S.db()
+    con.execute("INSERT INTO annunci(venditore_id, titolo, prezzo_sats, stato) "
+                "VALUES(222, 'Miele', 1000, 'attivo')")
+    ann = con.execute("SELECT MAX(id) FROM annunci").fetchone()[0]
+    # le due parti, e chi riceve entrato con Telegram e con Nostr: un ordine l'una
+    prove = []
+    for compra, vende in ((NOSTR, 222), (222, NOSTR)):
+        for x, y in ((compra, vende), (vende, compra)):
+            prove.append((x, y, "chi compra" if x == compra else "chi vende", con.execute(
+                "INSERT INTO ordini(annuncio_id, compratore_id, venditore_id, prezzo_sats, "
+                "stato) VALUES(?,?,?,1000,'locked')", (ann, compra, vende)).lastrowid))
+    con.commit()
+    con.close()
+    contatto = {222: c5, NOSTR: c4}
+    conta = [0]
+
+    async def scrive(chi, n):
+        conta[0] += 1
+        r = await S.chat_invia_p2p({"ordine": f"m{n}", "tipo": "msg", "busta": (
+            "B%03d" % conta[0]) * 20}, str(chi), "")
+        return json.loads(r.body)["n"]
+
+    async def ritira(chi, n, dopo, davanti):
+        await S.chat_leggi_p2p(dict({"ordine": f"m{n}", "dopo": dopo}, **(
+            {} if davanti is None else {"davanti": davanti})), str(chi), "")
+
+    async def arrivati(chi, attesa=0.3):
+        await asyncio.sleep(attesa)
+        await quieto()
+        r = [(c, "Hai un nuovo messaggio nell'ordine" in t and "Miele" in t)
+             for c, t in bot.mandati if c == contatto[chi]]
+        bot.mandati.clear()
+        return r
+
+    for x, y, chi, n in prove:
+        chi = f"scrive {chi}, riceve {y}"
+        bot.mandati.clear()
+        await scrive(x, n)
+        prova(f"{chi}: arriva su SimpleX", [(contatto[y], True)], await arrivati(y))
+        m = await scrive(x, n)
+        prova("...un secondo prima che abbia guardato no", [], await arrivati(y))
+        await ritira(y, n, m, True)
+        m = await scrive(x, n)
+        await ritira(y, n, m, True)
+        prova("...ha la chat davanti: nessun avviso", [], await arrivati(y, 2.6))
+        # la pagina resta aperta, e nessuno la guarda
+        await ritira(y, n, m, False)
+        m = await scrive(x, n)
+        await ritira(y, n, m, False)
+        prova("...LA PAGINA APERTA SENZA NESSUNO DAVANTI: l'avviso arriva",
+              [(contatto[y], True)], await arrivati(y, 2.6))
+        m = await scrive(x, n)
+        await ritira(y, n, m, False)
+        prova("...e resta uno solo finche' non torna", [], await arrivati(y, 2.6))
+        await ritira(y, n, m, True)
+        await asyncio.sleep(2.1)
+        m = await scrive(x, n)
+        prova("...tornato e riandato: il prossimo avvisa di nuovo",
+              [(contatto[y], True)], await arrivati(y))
+        await ritira(y, n, m, False)
+        await scrive(y, n)
+        m = await scrive(x, n)
+        prova("...chi risponde ha letto: il prossimo avvisa",
+              [(contatto[y], True)], await arrivati(y, 2.6))
+        # un telefono con la pagina di ieri non lo dice: vale come prima
+        await ritira(y, n, m, None)
+        m = await scrive(x, n)
+        await ritira(y, n, m, None)
+        prova("...una pagina di ieri, che non lo dice: com'era", [], await arrivati(y, 2.6))
     S._SIMPLEX["giro"].cancel()
     await S.ferma_simplex()
     S.verifica_utente = vera

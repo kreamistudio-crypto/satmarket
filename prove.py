@@ -110597,6 +110597,26 @@ out.inVista = [chatScInVistaP2P(), (rett = {top: 700, bottom: 960, height: 260},
                (rett = {top: 790, bottom: 1050, height: 260}, chatScInVistaP2P()),
                (rett = {top: -300, bottom: -40, height: 260}, chatScInVistaP2P())];
 el = () => null; out.inVistaSenzaRiquadro = chatScInVistaP2P();
+/* DAVANTI A QUALCUNO (30 dic 2026, chat-avviso-pagina-aperta) */
+conPagina(); p2pOrdineAperto = ORD2;
+const rettVista = {top: 700, bottom: 960, height: 260}, dav = () => chatScDavantiP2P(ORD2);
+rett = rettVista; p2pChatScGesto = Date.now();
+const tel = [dav(), (avanti += 600000, dav()), (rett = {top: 1200, bottom: 1460, height: 260}, dav()),
+             (rett = rettVista, document.visibilityState = 'hidden', dav())];
+document.visibilityState = 'visible'; p2pOrdineAperto = 'altro'; tel.push(dav()); p2pOrdineAperto = ORD2;
+globalThis.matchMedia = q => ({matches: q === '(hover: hover) and (pointer: fine)'});
+p2pChatScGesto = Date.now();
+const pc = [dav(), (avanti += 119000, dav()), (avanti += 2000, dav())];
+const detti = () => srv.chiamate.filter(c => c.url.endsWith('/leggi')
+  && c.corpo.indexOf(ORD2) > 0).slice(-1).map(c => JSON.parse(c.corpo).davanti)[0];
+disp.p.ordini[ORD2] = riga2('attivo', tkM.pub);
+await chatScRitiraP2P(ORD2); pc.push(detti());
+await respiro(); await (p2pChatScInVolo[ORD2] || null);
+const nPrima = leggi2();
+chatScGestoP2P(); await respiro(); await (p2pChatScInVolo[ORD2] || null);
+pc.push(detti(), leggi2() > nPrima, dav());
+const nDopo = leggi2(); chatScGestoP2P(); pc.push(leggi2() - nDopo);
+out.davanti = [tel, pc]; delete globalThis.matchMedia;
 senzaPagina();
 /* IL GIRO INTERO: i due si presentano; a chi ha la pagina aperta ma la chat in fondo, fuori dallo
    schermo, arriva un messaggio → il richiamo conta 1 e il pallino resta acceso; scorre → zero */
@@ -110872,6 +110892,44 @@ def prove_chat_scambio():
     ritira(cc, o, 1, A, 5, ORA + 300)
     prova("...e se intanto ha letto, non parte", (0, "letto"),
           avviso(cc, o, 1, A, 6, ORA + 400))
+    # LA PAGINA APERTA SENZA NESSUNO DAVANTI (30 dic 2026, gli studenti:
+    # la vendita arriva, il messaggio nella chat dell'ordine no). Ritira da
+    # sola ogni cinque secondi, e quel ritiro valeva «letto»
+    c2 = sqlite3.connect(":memory:")
+    c2.row_factory = sqlite3.Row
+    cc.backup(c2)
+    c2.execute("DELETE FROM letture")
+    n1 = 6
+    ritira(c2, o, 1, A, 0, ORA + 410, False)
+    prova("IL RITIRO DI UNA PAGINA CHE NESSUNO GUARDA non e' ne' «guarda» ne' «letto»: l'avviso parte",
+          (A, 6), (avviso(c2, o, 1, A, n1, ORA + 410)[0], c2.execute(
+              "SELECT letto_fino FROM letture WHERE tg_id=?", (A,)).fetchone()[0]))
+    n2 = posa(c2, o, 1, B, "msg", "HHHH" * 20, "", ORA + 412)[1]["n"]
+    ritira(c2, o, 1, A, n1, ORA + 415, False)
+    prova("...uno solo, finche' qualcuno non guarda davvero",
+          (0, "gia' avvisato: non ha ancora ritirato"), avviso(c2, o, 1, A, n2, ORA + 440))
+    ritira(c2, o, 1, A, n2, ORA + 450)
+    n3 = posa(c2, o, 1, B, "msg", "IIII" * 20, "", ORA + 454)[1]["n"]
+    ritira(c2, o, 1, A, n2, ORA + 455, False)
+    prova("...ha guardato e se n'e' andato: per dodici secondi si aspetta, poi il prossimo avvisa",
+          ((0, "guarda"), A), (avviso(c2, o, 1, A, n3, ORA + 456),
+                               avviso(c2, o, 1, A, n3, ORA + 463)[0]))
+    posa(c2, o, 1, A, "saluto", "SSSS" * 20, "", ORA + 465)
+    n4 = posa(c2, o, 1, B, "msg", "LLLL" * 20, "", ORA + 466)[1]["n"]
+    prova("...un saluto non e' una risposta", 0, avviso(c2, o, 1, A, n4, ORA + 480)[0])
+    posa(c2, o, 1, A, "msg", "RRRR" * 20, "", ORA + 481)
+    n5 = posa(c2, o, 1, B, "msg", "MMMM" * 20, "", ORA + 482)[1]["n"]
+    prova("...chi risponde ha davanti la chat: il prossimo avvisa", A,
+          avviso(c2, o, 1, A, n5, ORA + 500)[0])
+    # il cassetto di ieri, senza la colonna: chi aveva letto resta letto
+    aggiunta = pezzo("db_chat")
+    i_a = aggiunta.index('            con.execute("ALTER TABLE letture ADD COLUMN guardato_fino')
+    ieri = sqlite3.connect(":memory:")
+    ieri.execute("CREATE TABLE letture(letto_fino INTEGER, avvisato_fino INTEGER)")
+    ieri.execute("INSERT INTO letture VALUES(9, 9)")
+    exec("if True:\n" + aggiunta[i_a:aggiunta.index("        except", i_a)], {"con": ieri})
+    prova("...il cassetto di ieri: quel che era ritirato vale guardato, e il prossimo avvisa", (9, 9, 9),
+          ieri.execute("SELECT * FROM letture").fetchone())
     posa(cc, o, 1, B, "msg", "GGGG" * 20, "", ORA + 500)
     prova("avvisi P2P spenti: niente, e non si consuma l'avviso",
           (0, 0), (avviso(cc, o, 1, A, 7, ORA + 600, False)[0],
@@ -111006,7 +111064,7 @@ def prove_chat_scambio():
            ("invia", "ordine: id, tipo: 'saluto', busta: c.saluto.busta"),
            # (26 nov 2026, chat-spunte) ...e fin dove ho avuto la chat davanti:
            # un numero di busta, per le ✓✓ arancioni di chi mi scrive
-           ("leggi", "ordine: id, dopo: (prima && prima.cursore) | 0, visto: (prima && prima.vistoFino) | 0"),
+           ("leggi", "ordine: id, dopo: (prima && prima.cursore) | 0, visto: (prima && prima.vistoFino) | 0, davanti: chatScDavantiP2P(id)"),
            ("moderatori", "ordine: id"),
            ("novita", "ordini: ids"),
            # (20 ott 2026) la scorta: la domanda vuota, e i lucchetti (solo
@@ -111248,7 +111306,7 @@ def prove_chat_scambio():
     # (26 nov 2026, chat-spunte) il ritiro porta anche `visto`, un numero;
     # (7 dic 2026, chat-risposte) e il messaggio un «muta», si' o no
     prova("...e riceve solo POST, con quattro forme di corpo e nessun dato nell'indirizzo",
-          (True, ["busta,muta,ordine,tipo", "busta,ordine,tipo", "dopo,ordine,visto", "ordini"]),
+          (True, ["busta,muta,ordine,tipo", "busta,ordine,tipo", "davanti,dopo,ordine,visto", "ordini"]),
           (o["soloPost"], o["corpi"]))
     prova("IL PALLINO chiede gli ultimi numeri dei suoi scambi vivi, e basta",
           ['novita:{"ordini":["5a1e0000-c2c2-4a2b-9c3d-000000000001"]}'], o["novitaChiede"])
@@ -111442,6 +111500,18 @@ def prove_chat_scambio():
           "dieci pixel di bordo no, sopra lo schermo no; senza riquadro no; senza una pagina (i "
           "banchi) vale come prima", ([False, True, False, False], False, True),
           (o["inVista"], o["inVistaSenzaRiquadro"], o["inVistaSenzaPagina"]))
+    prova("LA CHAT E' DAVANTI A QUALCUNO, sul telefono: in vista si' (anche a dita ferme), fuori dallo "
+          "schermo, ad app nascosta o su un altro scambio no", [True, True, False, False, False],
+          o["davanti"][0])
+    prova("...sul computer ci vuole un gesto da meno di due minuti; il ritiro lo dice al server, e chi "
+          "torna lo dice subito, una volta",
+          [True, True, False, False, True, True, True, 0], o["davanti"][1])
+    prova("...i gesti sono quelli veri (mai lo scorrimento, che la lista fa da sola), e cambiare "
+          "finestra li azzera", (True, True, True),
+          ("for (const g of ['pointerdown', 'pointermove', 'wheel', 'touchmove', 'keydown'])\n"
+           "    document.addEventListener(g, chatScGestoP2P," in mini,
+           "window.addEventListener('blur', () => { p2pChatScGesto = 0; });" in mini,
+           "window.addEventListener('focus', chatScGestoP2P);" in mini))
     prova("A PAGINA APERTA E CHAT IN FONDO, FUORI DALLO SCHERMO, il messaggio che arriva NON e' "
           "visto: il richiamo dice 1 e il pallino resta acceso", [1, True, True], o["fuoriVista"])
     prova("...scorrendo fin li' (o col tocco sul richiamo) e' visto: il numero se ne va, il pallino "
@@ -261241,7 +261311,7 @@ def prove_chat_spunte():
     rit = pezzo_js(mini, "function chatScRitiraP2P(id){", "\n}\n")
     prova("il ritiro dice il mio «visto», e da quel momento non c'e' piu' niente da ridire", True,
           0 < rit.index("delete p2pChatScRidire[id];")
-          < rit.index("visto: (prima && prima.vistoFino) | 0"))
+          < rit.index("visto: (prima && prima.vistoFino) | 0, davanti: chatScDavantiP2P(id)"))
     prova("...tiene le cifre dell'altra parte nella voce della chat (null a leva spenta)", True,
           "esito.c.spunte = spunteDalServerChatScP2P(d.spunte);" in rit)
     prova("...e se il visto e' andato avanti mentre era in volo, si ridice SUBITO", True,
