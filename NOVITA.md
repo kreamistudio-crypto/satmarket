@@ -2524,3 +2524,9 @@ frase: Nel P2P e in $₿aratto si paga anche in XAUT (Tether Gold, l'oro di Teth
 dove: P2P → «Pubblica» → la valuta in cima; in cassa $₿aratto, «Crypto ▾».
 leva: P2P_XAUT_ATTIVO (con P2P_MONETE_NUOVE_ATTIVO)
 pubblico: sì
+
+## 2026-12-30 · via-del-pagamento-fuori
+frase: Nell'ordine del mercatino leggi subito se i sats sono arrivati on-chain o in Lightning, anche a ordine concluso: la riga sta sotto «Pagamento al venditore», senza aprire niente.
+dove: Ordini → un ordine concluso → la riga sotto «✅ Pagamento al venditore».
+leva: nessuna
+pubblico: no

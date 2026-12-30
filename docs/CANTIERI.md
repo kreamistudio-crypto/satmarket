@@ -106267,3 +106267,11 @@ Ethereum, dal salvadanaio almeno 10 €. NON FATTO: la coppia ₿+XAUT della
 card (le sorelle sono disegnate in Flow); la card usa
 quella di base, come GRAM, XRP e HYPE. NON PROVATO DAL VIVO: un invio vero
 di XAUT, il QR letto da un wallet.
+
+## La via del pagamento fuori dal cassetto (30 dic 2026, #156)
+DAL CAMPO. Chi vende, a ordine concluso: «Come riesco a capire se il pagamento è onchain o LN? Non lo trovo scritto da nessuna parte». Il dato c'era, dentro il cassetto «Pagamento al venditore» chiuso di serie (7 dic): prima della conferma lo dice il titolo (₿ o ⚡), a pagamento arrivato il titolo diventa ✅ e fuori non resta niente.
+FATTO. La riga «via on-chain ₿» / «via Lightning ⚡» sta sotto il titolo, nel sommario, e dentro non si ripete (`viaPagamento`). Vale da quando parte il pagamento, per chi compra, chi vende e chi modera. Nessun testo nuovo.
+CURATE CON LEI, perché fuori dal cassetto peserebbero di più. (1) Lo swap automatico del server: a chi vende diceva «via Lightning ⚡» anche coi bitcoin mandati al suo indirizzo. Ora `swap_auto_di_ordini` lo dice sulle sue righe, a ritiro partito, con la transazione. (2) L'ordine on-chain incassato in Lightning con lo swap: chi vende legge Lightning, chi compra on-chain. (3) La pillola «fallito: serve una fattura nuova» teneva una riga sola e schiacciava il titolo a due lettere per riga (già prima): ora va a capo.
+SCARTATO. Aprire il cassetto a ordine concluso: Andrea lo vuole chiuso. Il link alla transazione fuori: un link dentro un sommario che si tocca per aprire fa sbagliare dito, e dentro c'è già.
+RESTA. Gli ordini pagati prima che nascesse la linea del tempo (set 2026) non hanno il cassetto.
+PROVATO. `prove_in_pagamento` con controprove, la pagina vera in Chromium a 320 e 360 px. MAI: un telefono vero, l'ordine #385, uno swap automatico vero.

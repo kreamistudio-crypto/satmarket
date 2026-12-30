@@ -135178,6 +135178,27 @@ def swap_auto_dell_ordine(ordine_id: int) -> dict:
             "ricevi": int(r["ricevi"] or 0)}
 
 
+def swap_auto_di_ordini(con, righe, tg_id) -> None:
+    """(#156) Sulle righe di chi VENDE: `swap_auto_ritirato` = i sats di
+    quest'ordine sono usciti dallo swap verso il suo indirizzo bitcoin,
+    con l'id della transazione. Il payout di Barattolo e' in Lightning, e
+    senza questo la pagina gli direbbe «via Lightning ⚡». Fail-open: la
+    tabella nasce col primo swap."""
+    miei = {r["id"]: r for r in righe if r.get("venditore_id") == tg_id}
+    ids = list(miei)
+    try:
+        for i in range(0, len(ids), 500):
+            pezzo = ids[i:i + 500]
+            for s in con.execute(
+                    "SELECT ordine_id, ritiro_txid FROM swap_auto WHERE stato=? "
+                    f"AND ordine_id IN ({','.join('?' * len(pezzo))}) "
+                    "ORDER BY indice", (SWAP_AUTO_RITIRATO, *pezzo)):
+                miei[s[0]]["swap_auto_ritirato"] = {
+                    "txid": s[1] or "", "rete": swap_rete()}
+    except sqlite3.OperationalError:
+        return
+
+
 # IL TASTO DELL'AVVISO (6 nov 2026, richiesta di Andrea: «nel messaggio
 # del bot voglio un tasto che riporti esattamente dove l'utente deve
 # compiere l'azione»): apre l'ordine e scorre fino al riquadro
@@ -145688,6 +145709,8 @@ def miei_ordini(ordine: int = 0, x_tg_init_data: str = Header(""),
     link_di_ordini(con, righe, user["id"])
     # ...e il pagamento in euro dal salvadanaio di vendita (4 dic 2026)
     salvadanaio_di_ordini(con, righe, user["id"])
+    # ...e l'incasso uscito on-chain dallo swap automatico (#156)
+    globals().get("swap_auto_di_ordini", lambda _c, _r, _u: None)(con, righe, user["id"])
     # ...e lo scambio del libro P2P che lo sta pagando in euro (17 dic 2026)
     # (le prove che ritagliano miei_ordini non l'hanno: fail-open)
     globals().get("via_euro_libro_di_ordini", lambda _c, _r, _u: None)(con, righe, user["id"])
