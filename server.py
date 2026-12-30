@@ -22393,8 +22393,17 @@ def _avviso_fallito_superato(con, r) -> bool:
                    "AND quando>?", (r["tabella"], r["riga_id"],
                                     r["creato"])).fetchone():
         return True
-    p = con.execute(f"SELECT payout_stato FROM {r['tabella']} WHERE id=?",
+    p = con.execute(f"SELECT payout_stato, payout_verso, payout_tentativi "
+                    f"FROM {r['tabella']} WHERE id=?",
                     (r["riga_id"],)).fetchone()
+    if p and r["tabella"] == "ordini" and p[0] == "da_riprovare" \
+            and p[1] == "venditore" and (p[2] or 0) >= MAX_TENTATIVI_PAYOUT:
+        # LA FILA LUNGA (30 dic 2026): si riprova da soli ogni ora, e i
+        # moderatori lo sanno dall'avviso del quinto. Un «FALLITO, serve
+        # una fattura nuova» all'ora sarebbe rumore, e pure falso
+        return (json.loads(r["taccuino"] or "{}").get("motivo") in (
+                    MOTIVO_TEMPO, MOTIVO_STRADA)
+                and _fila_lunga(_leggi_passi(con, "ordini", r["riga_id"])))
     return bool(p and p[0] == USCITO)
 
 
@@ -22491,6 +22500,18 @@ SECONDI_FRA_ATTESE = 2
 # farsi limitare, ed e' maleducazione verso un servizio di terzi.
 IN_VOLO_LIMITE_S = 1800
 MAX_TENTATIVI_PAYOUT = 5
+# OLTRE I CINQUE, QUANDO E' IL TEMPO (30 dic 2026, ordine #342, «Vai» di
+# Andrea). LNbits da' a LND 30 secondi per pagamento, e con le cifre alte
+# verso certi wallet spesso non bastano: fra il 30 nov e il 30 dic, sopra
+# i 60.000 sats verso Wallet of Satoshi, 13 pagamenti riusciti e 42
+# falliti, quasi tutti cosi'. Non e' una porta chiusa, e' un tiro che va
+# ripetuto (il #398 e' passato al diciannovesimo). Quindi l'incasso di chi
+# vende, se il motivo e' il TEMPO, continua: una volta all'ora fino a
+# quarantotto tentativi, circa due giorni. Il freno resta: un'ora fra una
+# fattura e l'altra non e' bussare in eterno, e dopo i due giorni ci si
+# ferma e lo si dice.
+MAX_TENTATIVI_TEMPO = 48
+OGNI_TEMPO_S = 3600
 
 # LA CADENZA DEL RITENTATIVO (set 2026, cantiere B2). Cinque passi:
 # 5 minuti, 30 minuti, 2 ore, 6 ore, 24 ore — l'ultimo tentativo cade
@@ -22504,8 +22525,12 @@ MAX_TENTATIVI_PAYOUT = 5
 BACKOFF_PAYOUT = (300, 1800, 7200, 21600, 86400)
 
 
-def _quando_ritentare(tentativi: int, ultimo: int) -> int:
+def _quando_ritentare(tentativi: int, ultimo: int, fila: bool = False) -> int:
     """Da che momento in poi si puo' ribussare. Zero = adesso.
+
+    NELLA FILA DEL TEMPO (`_fila_lunga`), MAI PIU' DI UN'ORA (30 dic
+    2026): la scala e' tarata su una rotta che manca, qui la rotta c'e' e
+    i secondi no.
 
     CON `ultimo` A ZERO SI RIPROVA SUBITO, ed e' la riga che tiene
     intatto il comportamento di ieri: sulla strada del quarto esito
@@ -22517,6 +22542,8 @@ def _quando_ritentare(tentativi: int, ultimo: int) -> int:
         return 0
     passo = BACKOFF_PAYOUT[min(max(tentativi - 1, 0),
                                len(BACKOFF_PAYOUT) - 1)]
+    if fila:
+        passo = min(passo, OGNI_TEMPO_S)
     return ultimo + passo
 
 
@@ -23122,6 +23149,20 @@ def _msg_ritentiamo(sats: int, taccuino: dict | None = None) -> str:
             f"<b>ci riproviamo noi</b> nelle prossime ore, non devi fare "
             f"niente. Se il tuo wallet vive su un telefono, tenere l'app "
             f"aperta un momento aiuta.")
+
+
+def _msg_insistiamo(sats: int) -> str:
+    """A CHI VENDE, UNA VOLTA SOLA, quando i cinque tentativi sono finiti e
+    si va avanti (30 dic 2026). Prima qui arrivava la resa, che diceva anche
+    il gesto che aiuta davvero: un altro wallet. Quel consiglio resta, e la
+    colpa non la si da' a nessuno."""
+    return (f"⏳ <b>I tuoi sats non sono ancora arrivati.</b> I tuoi "
+            f"<b>{_fmt_sats(sats)} sats</b> sono al sicuro nel deposito di "
+            f"garanzia. Il pagamento parte, ma scade prima di arrivare al tuo "
+            f"wallet: con le cifre più alte succede. <b>Continuiamo a "
+            f"riprovare noi</b>, circa una volta all'ora per due giorni. Se "
+            f"hai un altro wallet Lightning puoi fare prima: metti il suo "
+            f"Lightning address nel Profilo e proviamo subito da lì.")
 
 
 def _fattura_di_swap(ordine_id: int, bolt11: str) -> bool:
@@ -23778,22 +23819,41 @@ def _quando_ritentare_nostro(volte: int, ultimo: int) -> int:
     return (ultimo or 0) + passo
 
 
+def _leggi_passi(con, tabella: str, riga_id: int) -> list:
+    """La linea del tempo di una riga, in ordine; vuota se non si legge."""
+    try:
+        return [{"passo": p[0], "quando": p[1], "ultimo": p[2],
+                 "volte": p[3], "motivo": p[4] or ""} for p in con.execute(
+            "SELECT passo, quando, ultimo, volte, motivo FROM payout_passi "
+            "WHERE tabella=? AND riga_id=? ORDER BY id", (tabella, riga_id))]
+    except Exception:
+        return []
+
+
+def _fila_lunga(passi) -> bool:
+    """Questo incasso sta ritentando per il TEMPO? Vero da un «fallito» per
+    il tempo in poi, finche' non si chiede un gesto. Un «nessuna strada» in
+    mezzo non la chiude: verso lo stesso wallet LND dice ora l'uno ora
+    l'altro. Da solo, pero', non la apre. PURA."""
+    for p in reversed(list(passi or ())):
+        if p["passo"] == PASSO_SERVE:
+            return False
+        if p["passo"] == PASSO_FALLITO and p["motivo"] == MOTIVO_TEMPO:
+            return True
+    return False
+
+
 def _tocca_riprovare(con, tabella: str, r, adesso: int) -> bool:
     """Questa riga 'da_riprovare' e' di turno? Se l'ultima cosa successa
     e' un guasto nostro decide `BACKOFF_NOSTRO`; altrimenti la cadenza
     di sempre (`_quando_ritentare`: una rotta che manca)."""
-    try:
-        passi = [{"passo": p[0], "quando": p[1], "ultimo": p[2],
-                  "volte": p[3]} for p in con.execute(
-            "SELECT passo, quando, ultimo, volte FROM payout_passi WHERE "
-            "tabella=? AND riga_id=? ORDER BY id", (tabella, r["id"]))]
-    except Exception:
-        passi = []
+    passi = _leggi_passi(con, tabella, r["id"])
     volte, ultimo = _conta_guasti(passi)
     if volte:
         return _quando_ritentare_nostro(volte, ultimo) <= adesso
     return _quando_ritentare(r["payout_tentativi"] or 0,
-                             r["payout_ultimo"] or 0) <= adesso
+                             r["payout_ultimo"] or 0,
+                             _fila_lunga(passi)) <= adesso
 
 
 def _campo(o, chiave: str, vuoto=""):
@@ -23962,7 +24022,8 @@ def stadio_pagamento(o, passi=(), tentati=(), adesso: int = 0,
         volte, ultimo = _conta_guasti(passi)
         prossimo = (_quando_ritentare_nostro(volte, ultimo) if volte else
                     _quando_ritentare(_campo(o, "payout_tentativi", 0),
-                                      _campo(o, "payout_ultimo", 0)))
+                                      _campo(o, "payout_ultimo", 0),
+                                      _fila_lunga(passi)))
     via = (passi[-1].get("via") if passi else "") or VIA_LIGHTNING
     # L'ORDINE ON-CHAIN si paga on-chain (7 dic 2026, prova F di $₿aratto:
     # chi vendeva leggeva «via Lightning ⚡» sotto «Pagato on-chain, in un
@@ -136595,14 +136656,20 @@ _lucchetti_ordine = defaultdict(asyncio.Lock)
 
 
 async def _sblocca_sats(ordine_id: int, automatico: bool = False,
-                       solo_se=None) -> dict:
+                       solo_se=None, appena_fallito: str = "") -> dict:
     """Consegna i sats al venditore, provando in ordine:
     1. la invoice che il venditore ha eventualmente depositato
     2. INCASSO AUTOMATICO: il suo Lightning address (se impostato)
     3. altrimenti l'ordine resta 'confirmed' e il venditore viene
        avvisato di fornire una invoice o impostare il suo address.
     Se un pagamento fallisce (es. invoice scaduta), i sats restano
-    al sicuro in cassaforte e si riprova con metodo nuovo."""
+    al sicuro in cassaforte e si riprova con metodo nuovo.
+
+    `appena_fallito` (30 dic 2026) e' il motivo di un tentativo che la
+    ronda ha appena visto morire, oltre i cinque: non se ne fa partire un
+    altro adesso, si passa dal ramo del fallimento, che decide se tornarci
+    fra un'ora o fermarsi. Senza, ogni «fallito» letto dalla ronda
+    ripagava nello stesso minuto, senza passo e senza tetto."""
     async with _lucchetti_ordine[ordine_id]:
         con = db()
         o = con.execute("SELECT * FROM ordini WHERE id=?", (ordine_id,)).fetchone()
@@ -136778,7 +136845,10 @@ async def _sblocca_sats(ordine_id: int, automatico: bool = False,
             if o["payout_stato"] != "uscito" and not oc:
                 bolt11 = o["invoice_venditore"]
                 if not bolt11 and v and v["ln_address"] and not aspetta_onchain:
-                    bolt11 = await invoice_da_ln_address(v["ln_address"], netto)
+                    if appena_fallito:
+                        taccuino.update(ritentabile=True, motivo=appena_fallito)
+                    else:
+                        bolt11 = await invoice_da_ln_address(v["ln_address"], netto)
                 # IL PAGAMENTO IN SOSPESO (3 dic 2026): prima di pagare,
                 # la hold ancora ferma si salda (LnbitsMuto se non va)
                 _prima = globals().get("_mhold_prima_di_pagare")
@@ -136820,8 +136890,11 @@ async def _sblocca_sats(ordine_id: int, automatico: bool = False,
             guasto_in_corso = (_ultimo_passo(con, "ordini", ordine_id)
                                or {}).get("passo") == PASSO_GUASTO
             if (taccuino.get("risolvibile")
+                    # (30 dic 2026) il tetto LUNGO: un pagamento che scade
+                    # per strada ci mette piu' della nostra attesa, quindi
+                    # passa sempre di qui, e il motivo si sa solo dopo
                     and (guasto_in_corso or (o["payout_tentativi"] or 0)
-                         < MAX_TENTATIVI_PAYOUT)):
+                         < MAX_TENTATIVI_TEMPO)):
                 _segna_passo(con, "ordini", ordine_id, PASSO_IN_VOLO)
                 _in_volo(con, "ordini", ordine_id, "venditore")
                 if primo_passo:
@@ -137037,9 +137110,17 @@ async def _sblocca_sats(ordine_id: int, automatico: bool = False,
         # distanziare i giri e' `BACKOFF_NOSTRO`, letto dal passo.
         motivo_no = taccuino.get("motivo") or ""
         nostro = motivo_no in MOTIVI_NOSTRI
+        # LA FILA DEL TEMPO (30 dic 2026, #162) ha il tetto lungo
+        in_fila = _fila_lunga(_leggi_passi(con, "ordini", ordine_id))
+        fila = motivo_no == MOTIVO_TEMPO or (motivo_no == MOTIVO_STRADA
+                                             and in_fila)
         ritenta = bool(taccuino.get("ritentabile") and v and v["ln_address"]
                        and (nostro or (o["payout_tentativi"] or 0)
-                            < MAX_TENTATIVI_PAYOUT))
+                            < (MAX_TENTATIVI_TEMPO if fila
+                               else MAX_TENTATIVI_PAYOUT)))
+        fatti = _campo(o, "payout_tentativi", 0) + int(bool(
+            taccuino.get("tentato") or taccuino.get("non_tentata")))
+        insiste = ritenta and fila and fatti >= MAX_TENTATIVI_PAYOUT
         # LA LINEA DEL TEMPO: cos'e' successo, e — se da soli non c'e'
         # piu' niente da tentare — che adesso serve un gesto di chi
         # vende. `gia_detto` dice se e' una notizia o una replica, e si
@@ -137048,6 +137129,10 @@ async def _sblocca_sats(ordine_id: int, automatico: bool = False,
         if taccuino.get("ritentabile") or motivo_no:
             tipo = PASSO_GUASTO if nostro else PASSO_FALLITO
             gia_detto = _gia_detto(con, "ordini", ordine_id, tipo, motivo_no)
+            if insiste:
+                # al quinto si dice comunque: la notizia e' che si va
+                # avanti. Dopo si tace, anche se LND alterna i due motivi
+                gia_detto = in_fila and fatti > MAX_TENTATIVI_PAYOUT
             _segna_passo(con, "ordini", ordine_id, tipo, motivo_no)
         if not ritenta:
             _segna_passo(con, "ordini", ordine_id, PASSO_SERVE,
@@ -137101,7 +137186,18 @@ async def _sblocca_sats(ordine_id: int, automatico: bool = False,
                 f"(<b>#{ordine_id}</b>): finché i sats sono lì, il caso si "
                 f"può ancora decidere.")
         bottone = None    # solo l'avviso dello swap automatico ha il tasto
-        if ritenta:
+        if insiste:
+            msg = _msg_insistiamo(netto)
+            if not gia_detto:
+                await notifica_admin(
+                    f"⏳ <b>Incasso lento sull'ordine #{ordine_id}</b>: "
+                    f"{_fmt_sats(netto)} sats, {fatti} tentativi non arrivati "
+                    f"al wallet di chi vende. I sats non sono usciti. "
+                    f"<b>Non devi fare niente:</b> riproviamo da soli circa "
+                    f"ogni ora, fino a {MAX_TENTATIVI_TEMPO} tentativi. A chi "
+                    f"vende abbiamo consigliato di provare un altro wallet.",
+                    argomento="errori")
+        elif ritenta:
             msg = _msg_ritentiamo(netto, taccuino)
         elif bolt11 and _fattura_di_swap(ordine_id, bolt11):
             # (26 ott 2026, swap tappa 4) LA FATTURA ERA QUELLA DELLO SWAP:
@@ -137112,6 +137208,12 @@ async def _sblocca_sats(ordine_id: int, automatico: bool = False,
             # LA RESA: si e' provato e riprovato, e la strada non c'e'.
             # Adesso l'invito ad agire e' giusto, perche' da soli non
             # abbiamo piu' niente da tentare.
+            if appena_fallito:
+                # dalla ronda nessuno l'ha ancora detto ai moderatori
+                await _avvisa_payout_fallito(
+                    {**taccuino, "hash": o["payout_hash"],
+                     "etichetta": f"{taccuino['etichetta']}, dopo {fatti} "
+                                  f"tentativi"}, netto)
             msg = ("⚠️ <b>Non siamo riusciti a consegnarti i sats.</b> "
                    "Abbiamo riprovato piu' volte e la rete Lightning non ha "
                    "trovato una strada fino al tuo wallet. I "
@@ -149512,7 +149614,8 @@ async def _verso_della_verita(ordine_id: int, verso: str) -> str:
     return vero
 
 
-async def _riprendi_uscita(tabella: str, riga_id: int, verso: str) -> dict:
+async def _riprendi_uscita(tabella: str, riga_id: int, verso: str,
+                           appena_fallito: str = "") -> dict:
     """Ripassa dalla strada d'uscita di quella riga. La usano i DUE
     giri — quello dei sospesi e quello dei pagamenti in volo — e sta in
     un posto solo perche' una seconda copia di questa scelta e' una
@@ -149532,7 +149635,11 @@ async def _riprendi_uscita(tabella: str, riga_id: int, verso: str) -> dict:
     prima, a volte di parecchi pagamenti. Sotto il lucchetto si rilegge a
     chi vanno i sats: se un moderatore ha deciso altro (il reso toglie il
     verso, le altre decisioni lo cambiano) non parte niente e torna
-    `cambiato`. Un pagamento gia' `uscito` si chiude sempre."""
+    `cambiato`. Un pagamento gia' `uscito` si chiude sempre.
+
+    `appena_fallito` (30 dic 2026) e' il motivo che la ronda ha appena
+    letto da LND: conta solo per l'incasso di chi vende e dal quinto
+    tentativo in poi. Sotto i cinque si riprova subito, come sempre."""
     if tabella == "rimborsi_asta":
         return await _paga_rimborso(riga_id)
     if tabella == "pagamenti":
@@ -149550,12 +149657,15 @@ async def _riprendi_uscita(tabella: str, riga_id: int, verso: str) -> dict:
     if verso == "compratore":
         return await _rimborsa_compratore(riga_id, solo_se=ancora_sua)
     con = db()
-    o = con.execute("SELECT sbloccato_auto_il FROM ordini WHERE id=?",
-                    (riga_id,)).fetchone()
+    o = con.execute("SELECT sbloccato_auto_il, payout_tentativi FROM ordini "
+                    "WHERE id=?", (riga_id,)).fetchone()
     con.close()
+    lunga = (appena_fallito in (MOTIVO_TEMPO, MOTIVO_STRADA)
+             and o and (o["payout_tentativi"] or 0) >= MAX_TENTATIVI_PAYOUT)
     return await _sblocca_sats(
         riga_id, automatico=bool(o and o["sbloccato_auto_il"]),
-        solo_se=ancora_sua)
+        solo_se=ancora_sua,
+        **({"appena_fallito": appena_fallito} if lunga else {}))
 
 
 async def risolvi_pagamenti_in_volo(solo_in_volo: bool = False):
@@ -149685,8 +149795,13 @@ async def risolvi_pagamenti_in_volo(solo_in_volo: bool = False):
               flush=True)
         # (29 dic 2026) l'avviso «si è chiarito da solo» non parte piu' di
         # qui: a dire com'e' finita, una volta, e' `_avvisi_incerti_giro`
+        # (30 dic 2026) e se e' fallito, col PERCHE' di LND: oltre i cinque
+        # un pagamento scaduto per strada torna fra un'ora, non adesso
+        perche = (_MOTIVI_LND.get(_lnd_motivi.get(phash, ""), "")
+                  if v["verdetto"] == FALLITO else "")
         try:
-            await _riprendi_uscita(tab, riga_id, verso)
+            await _riprendi_uscita(tab, riga_id, verso,
+                                   *([perche] if perche else []))
         except Exception as e:
             print(f"⚠️ Ripresa dal volo saltata ({tab} #{riga_id}): {e}")
         decisi += 1

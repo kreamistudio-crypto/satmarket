@@ -2542,3 +2542,9 @@ frase: Hai un'offerta nel P2P che nessuno ha ancora preso? Ora la modifichi senz
 dove: P2P → «I miei scambi» → il tuo ordine ancora libero → «✏️ Modifica», sotto «🔗 Condividi».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-30 · incasso-oltre-i-cinque
+frase: Quando incassi una vendita in Lightning e il pagamento scade prima di arrivare al tuo wallet, Barattolo continua a riprovare da solo circa ogni ora, per due giorni. Se metti il Lightning address di un altro wallet, prova subito da lì.
+dove: Ordini → la vendita → «💸 In pagamento al venditore»
+leva: nessuna
+pubblico: no

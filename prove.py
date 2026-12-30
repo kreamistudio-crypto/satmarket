@@ -5827,7 +5827,8 @@ def prove_esito_pagamento():
                # LND e' spento — cioe' la riga del SaaS, dove decide
                # LNbits da sola come ha sempre fatto
                "_stato_lnd": _lnd_spento, **costanti_verita(),
-               **ambiente_in_pagamento(),
+               **ambiente_in_pagamento(), "_lnd_motivi": {},
+               "_MOTIVI_LND": {},
                "print": lambda *a, **k: None}
         exec(pezzo("_verdetto_pagamento"), amb)
         exec(pezzo_async("_verita_pagamento"), amb)
@@ -5913,8 +5914,9 @@ def prove_esito_pagamento():
     # la scala si legge DAL SORGENTE, non si ricopia qui: altrimenti le
     # righe che pinzano i cinque numeri proverebbero se stesse
     _ambq = {}
-    exec([r for r in _SORGENTE.splitlines()
-          if r.startswith("BACKOFF_PAYOUT = ")][0], _ambq)
+    for _r in _SORGENTE.splitlines():
+        if _r.startswith(("BACKOFF_PAYOUT = ", "OGNI_TEMPO_S = ")):
+            exec(_r, _ambq)
     exec(pezzo("_quando_ritentare"), _ambq)
     quando = _ambq["_quando_ritentare"]
     # con `ultimo` a zero non c'e' niente da aspettare: e' la strada del
@@ -5928,6 +5930,10 @@ def prove_esito_pagamento():
     prova("quarto: sei ore", 1000 + 21600, quando(4, 1000))
     prova("quinto: un giorno", 1000 + 86400, quando(5, 1000))
     prova("oltre la scala non si accorcia", 1000 + 86400, quando(99, 1000))
+    # (30 dic 2026, #162) la fila di chi scade per strada
+    prova("se e' il TEMPO: 5 minuti, mezz'ora, poi mai piu' di un'ora",
+          [300, 1800, 3600, 3600, 3600, 3600],
+          [quando(n, 1000, True) - 1000 for n in (1, 2, 3, 4, 5, 6)])
 
     # --- 9. IL GIRO PESCA COL BACKOFF -------------------------------
     def giro(tentativi, ultimo, esito=None):
@@ -6021,6 +6027,9 @@ NOMI_IN_PAGAMENTO = (
     "PASSO_SERVE", "PASSO_ARRIVATO", "PASSO_RIPARTE", "PASSO_CONFERME",
     "_segna_passo", "_segna_deciso", "_ultimo_passo", "_conta_guasti",
     "_gia_detto", "_quando_ritentare_nostro", "_tocca_riprovare", "_campo",
+    # (30 dic 2026, #162) la fila lunga di un pagamento che scade per strada
+    "MAX_TENTATIVI_TEMPO", "OGNI_TEMPO_S", "_leggi_passi",
+    "_fila_lunga", "_msg_insistiamo", "MOTIVO_TEMPO", "MOTIVO_STRADA",
     "_in_pagamento", "_rifiuto_in_pagamento", "stadio_pagamento",
     "_stadi_ordini", "_avvisa_in_pagamento",
     # (12 dic 2026, consegna a mano) il netto di chi vende e' uno solo,
@@ -6885,7 +6894,7 @@ def prove_pagamenti_in_volo(attrezzi=False):
     m = mondo()
     m.nodo.modi["lnbc-fattura-1"] = "hold"
     gira(m.sblocca())
-    m.vero.execute("UPDATE ordini SET payout_stato='', payout_tentativi=5")
+    m.vero.execute("UPDATE ordini SET payout_stato='', payout_tentativi=48")
     m.vero.commit()
     gira(m.sblocca())
     prova("il vecchio e' in volo e i tentativi sono finiti: si congela "
@@ -7796,6 +7805,194 @@ def prove_fattura_lightning():
           [pulisci(a) for a, _ in casi], avuto)
 
 
+def prove_incasso_oltre_i_cinque():
+    """L'INCASSO CHE SCADE PER STRADA NON SI FERMA A CINQUE (30 dic 2026,
+    #162, dall'ordine #342). Il mondo e' quello dei pagamenti in volo, con
+    le funzioni vere; di suo ha le notifiche che si sentono e il perche'
+    di LND (`_lnd_motivi`)."""
+    print("\n[l'incasso che scade per strada: oltre i cinque tentativi]")
+    a = prove_pagamenti_in_volo(attrezzi=True)
+    gira, riga, invecchia = a["gira"], a["riga"], a["invecchia"]
+    TEMPO, STRADA = "FAILURE_REASON_TIMEOUT", "FAILURE_REASON_NO_ROUTE"
+
+    def mondo(tentativi=0, perche=TEMPO, invoice="", stato="confirmed"):
+        m = a["mondo"](stato=stato, invoice=invoice)
+        tabelle_sorelle(m.vero)
+        m.sentite, m.perche = [], perche
+
+        async def _n(a_chi, testo, *x, **k):
+            m.sentite.append((a_chi, testo))
+        m.amb["notifica"] = _n
+        m.amb.update({"TIMBRO_SOSPESI": "sospesi-prova",
+                      "BACKOFF_PAYOUT": (300, 1800, 7200, 21600, 86400)})
+        for nome, asincrona in (("_quando_ritentare", 0),
+                                ("riprova_pagamenti_sospesi", 1)):
+            exec(("async " if asincrona else "") + pezzo(nome), m.amb)
+        m.vero.execute("UPDATE ordini SET payout_tentativi=?", (tentativi,))
+        m.vero.commit()
+        # OGNI pagamento parte, LNbits tace oltre la nostra attesa, e LND
+        # lo dichiara morto dopo: e' il #342, e l'unico modo in cui un
+        # TIMEOUT di 31 secondi si vede da qui
+        def alla_post(h):
+            m.nodo.modi["lnbc-fattura-%d" % len(m.nodo.coniate)] = "hold"
+        m.nodo.alla_post = alla_post
+        return m
+
+    def muore(m):
+        """LND chiude il tentativo in volo, e la ronda passa."""
+        h = riga(m)[2]
+        m.nodo.lnd[h], m.nodo.lnbits[h] = "FAILED", "failed"
+        m.amb["_lnd_motivi"][h] = m.perche
+        gira(m.ronda())
+
+    def quanti(m):
+        return m.vero.execute("SELECT payout_tentativi FROM ordini").fetchone()[0]
+
+    def detti(m, spia, chi=222):
+        return sum(1 for c, t in m.sentite if c == chi and spia in t)
+
+    def passa(m, secondi):
+        m.vero.execute("UPDATE payout_passi SET quando=quando-?, "
+                       "ultimo=ultimo-?", (secondi, secondi))
+        invecchia(m, secondi)
+
+    giro = lambda m: gira(m.amb["riprova_pagamenti_sospesi"]())
+
+    # --- 1. SOTTO I CINQUE: come sempre, la ronda ritenta subito ------
+    m = mondo()
+    gira(m.sblocca())
+    prova("il primo tentativo resta in volo", ("in_volo", 1),
+          (riga(m)[1], quanti(m)))
+    for _ in range(4):
+        muore(m)
+    prova("sotto i cinque la ronda ritenta subito, come prima",
+          ("in_volo", 5, 5), (riga(m)[1], quanti(m), len(m.nodo.partiti)))
+    prova("...e nessuno ha ancora sentito niente della fila lunga", (0, 0),
+          (detti(m, "Continuiamo"), sum("Incasso lento" in x for x in m.avvisi)))
+
+    # --- 2. AL QUINTO: si aspetta un'ora, e lo si dice -----------------
+    muore(m)
+    prova("morto il quinto: niente sesto nello stesso minuto",
+          ("confirmed", "da_riprovare", 5, 5),
+          (*riga(m)[:2], quanti(m), len(m.nodo.partiti)))
+    prova("...e non si conia una fattura a vuoto dal wallet di chi vende", 5,
+          len(m.nodo.coniate))
+    prova("...chi vende lo sente una volta, col consiglio dell'altro wallet",
+          (1, 1), (detti(m, "Continuiamo a riprovare noi"),
+                   detti(m, "altro wallet Lightning")))
+    prova("...e i moderatori pure, con «non devi fare niente»", 1,
+          sum("Incasso lento" in x and "Non devi fare niente" in x
+              for x in m.avvisi))
+    st = m.amb["_stadi_ordini"](m.vero, [dict(m.vero.execute(
+        "SELECT * FROM ordini").fetchone())]).get(1) or {}
+    prova("...la pagina dice «riparte da solo», fra un'ora",
+          ("riparte", "tempo", False, True),
+          (st.get("passo"), st.get("motivo"), st.get("gesto_venditore"),
+           3500 < (st.get("prossimo") or 0) - int(time.time()) <= 3600))
+    passa(m, 3500)
+    giro(m)
+    prova("prima dell'ora non riparte", 5, len(m.nodo.partiti))
+    passa(m, 200)
+    giro(m)
+    prova("passata l'ora parte il sesto, con una fattura nuova",
+          ("in_volo", 6, 6), (riga(m)[1], len(m.nodo.partiti),
+                              len(set(m.nodo.partiti))))
+
+    # --- 3. LA FILA: un giro all'ora, zitti, fino a quarantotto --------
+    m.perche = STRADA           # LND alterna i due motivi: non la ferma
+    muore(m)
+    m.perche = TEMPO
+    prova("un «nessuna strada» dentro la fila lunga non la ferma",
+          "da_riprovare", riga(m)[1])
+    for _ in range(60):
+        if riga(m)[1] != "da_riprovare":
+            break
+        passa(m, 3700)
+        giro(m)
+        muore(m)
+    prova("si arriva a quarantotto, e li' ci si ferma",
+          ("confirmed", "", 48, 48),
+          (*riga(m)[:2], quanti(m), len(m.nodo.partiti)))
+    prova("...chi vende: una volta «continuiamo», una volta la resa", (1, 1),
+          (detti(m, "Continuiamo"), detti(m, "Non siamo riusciti")))
+    prova("...i moderatori: una volta «lento», una volta «FALLITO», col numero",
+          (1, 1, 0),
+          (sum("Incasso lento" in x for x in m.avvisi),
+           sum("FALLITO" in x and "dopo 48 tentativi" in x for x in m.avvisi),
+           sum("🧊" in x for x in m.avvisi)))
+    passa(m, 90_000)
+    giro(m)
+    gira(m.ronda())
+    prova("...e dopo la resa non parte piu' niente da solo", 48,
+          len(m.nodo.partiti))
+
+    # --- 4. ARRIVA: si paga una volta, e basta -------------------------
+    m = mondo(tentativi=5)
+    m.vero.execute("INSERT INTO payout_passi(tabella, riga_id, passo, motivo,"
+                   " via, quando, ultimo) VALUES('ordini',1,'serve_fattura',"
+                   "'tempo','lightning',1,1)")
+    gira(m.sblocca())           # il #342: chi vende risalva l'indirizzo
+    prova("un ordine gia' fermo a cinque riparte col gesto di chi vende",
+          "in_volo", riga(m)[1])
+    muore(m)
+    prova("...e adesso continua da solo, e glielo si dice",
+          ("da_riprovare", 1), (riga(m)[1], detti(m, "Continuiamo")))
+    passa(m, 3700)
+    m.nodo.alla_post = None
+    giro(m)
+    prova("il tentativo che arriva chiude l'ordine",
+          ("released", 1), (riga(m)[0], sum(
+              m.nodo.lnd.get(h) == "SUCCEEDED" for h in m.nodo.partiti)))
+
+    # --- 5. IN VOLO NON SI RIPAGA, nemmeno nella fila lunga ------------
+    m = mondo(tentativi=8)
+    gira(m.sblocca())
+    passa(m, 1200)
+    gira(m.ronda())
+    giro(m)
+    prova("finche' LND dice «in volo» non parte un secondo pagamento",
+          ("in_volo", 1), (riga(m)[1], len(m.nodo.partiti)))
+
+    # --- 6. GLI ALTRI MOTIVI: il tetto di sempre -----------------------
+    m = mondo(tentativi=4, perche=STRADA)
+    gira(m.sblocca())
+    muore(m)
+    prova("«nessuna strada» al quinto: la resa, come prima",
+          ("confirmed", "", 1), (*riga(m)[:2], detti(m, "Non siamo riusciti")))
+    # ...anche quando i tentativi sono tanti per colpa NOSTRA
+    m = mondo(tentativi=9, perche=STRADA)
+    gira(m.sblocca())
+    muore(m)
+    prova("...e a nove, senza un «tempo» prima, pure", "", riga(m)[1])
+    F = m.amb["_fila_lunga"]
+    p_ = lambda *x: [{"passo": a, "motivo": b} for a, b in x]
+    prova("la fila: la apre il tempo, la chiude la richiesta di un gesto",
+          [True, True, False, False, False],
+          [F(p_(("fallito", "tempo"), ("in_volo", ""))),
+           F(p_(("fallito", "tempo"), ("fallito", "nessuna_strada"))),
+           F(p_(("fallito", "nessuna_strada"))),
+           F(p_(("fallito", "tempo"), ("serve_fattura", "tempo"))), F([])])
+
+    # --- 7. L'AVVISO «FALLITO» IN CODA tace nella fila lunga -----------
+    for stato_p, n, verso, motivo, atteso in (
+            ("da_riprovare", 7, "venditore", "tempo", True),
+            ("da_riprovare", 3, "venditore", "tempo", False),
+            ("da_riprovare", 7, "venditore", "saldo", False),
+            ("da_riprovare", 7, "compratore", "tempo", False),
+            ("", 48, "venditore", "tempo", False)):
+        m = mondo(tentativi=n)
+        m.vero.execute("UPDATE ordini SET payout_stato=?, payout_verso=?",
+                       (stato_p, verso))
+        m.vero.execute("INSERT INTO payout_passi(tabella, riga_id, passo, "
+                       "motivo, via, quando, ultimo) VALUES('ordini',1,"
+                       "'fallito','tempo','lightning',1,1)")
+        r = {"tabella": "ordini", "riga_id": 1, "creato": int(time.time()),
+             "taccuino": '{"motivo": "%s"}' % motivo}
+        prova(f"avviso in coda, {n} tentativi verso {verso} «{motivo}» "
+              f"({stato_p or 'fermo'}): " + ("tace" if atteso else "parte"),
+              atteso, m.amb["_avviso_fallito_superato"](m.vero, r))
+
+
 def prove_in_pagamento():
     """LO STADIO «💸 IN PAGAMENTO AL VENDITORE» (set 2026).
 
@@ -8384,11 +8581,11 @@ def prove_in_pagamento():
                 "Pagamento in verifica" in testo, "da verificare a mano" in testo)
 
     def congelato():
-        """Il sesto tentativo senza risposta: oltre il tetto non vola
+        """Il quarantanovesimo tentativo senza risposta: oltre il tetto non vola
         piu', si congela dalla strada di `_congela_pagamento`."""
         m = mondo(stato="delivered")
         m.nodo.modi["lnbc-fattura-1"] = "hold"
-        m.vero.execute("UPDATE ordini SET payout_tentativi=5")
+        m.vero.execute("UPDATE ordini SET payout_tentativi=48")
         m.vero.commit()
         gira(m.sblocca())
         return m
@@ -207027,7 +207224,8 @@ def prove_canale_admin():
           # (29 dic 2026, #142) due nelle dispute: la cauzione on-chain che
           # il nodo non ha saldato e quella gia' incassata da decidere; uno
           # nella moderazione: il biglietto saldato a estrazione finita
-          {"assistenza": 1, "dispute": 22, "dm": 1, "errori": 64,
+          # (30 dic 2026, #162) uno negli errori: l'incasso lento al quinto
+          {"assistenza": 1, "dispute": 22, "dm": 1, "errori": 65,
            "liquidita": 12, "moderazione": 47, "riepiloghi": 44}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
@@ -207154,7 +207352,8 @@ def prove_canale_admin():
           "dic il bot di SimpleX che tace e che torna; dal 28 dic l'anno del "
           "plugin WooCommerce pagato; dal 29 dic `/woo … ferma` e `riparti`, "
           "la cauzione on-chain non saldata dal nodo e quella gia' incassata "
-          "da decidere, e il biglietto saldato a estrazione finita)", 202,
+          "da decidere, e il biglietto saldato a estrazione finita; dal 30 "
+          "dic l'incasso lento di chi vende, al quinto tentativo)", 203,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -277658,6 +277857,7 @@ CATEGORIE = {
     tela_bugiarda duplica_annuncio avatar foto_spenta
     foto_telegram_fallita pagamento_incerto esito_pagamento
     pagamenti_in_volo fatture_scadute fattura_solo_incasso fattura_lightning in_pagamento
+    incasso_oltre_i_cinque
     altra_cassaforte chiusura_saas doppio_wallet saas_senza_doveri
     lnd_022 orfani capitale_cassa disputa_incagliata disputa_cambia_strada
     chiusure_audit busta_ritiro
@@ -285226,7 +285426,7 @@ def main():
               prove_pagamento_incerto, prove_esito_pagamento,
               prove_pagamenti_in_volo, prove_fatture_scadute,
               prove_fattura_solo_incasso, prove_fattura_lightning,
-              prove_in_pagamento, prove_altra_cassaforte,
+              prove_in_pagamento, prove_incasso_oltre_i_cinque, prove_altra_cassaforte,
               prove_chiusura_saas,
               prove_doppio_wallet, prove_saas_senza_doveri, prove_lnd_022, prove_orfani, prove_capitale_cassa,
               prove_disputa_incagliata, prove_disputa_cambia_strada,

@@ -20514,5 +20514,8 @@
   "Lo modifica solo chi l'ha pubblicato": "Solo la modifica quien la ha publicado",
   "Qualcuno sta prendendo quest'ordine: adesso non si modifica": "Alguien está cogiendo esta orden: ahora no se puede modificar",
   "Non so quale ordine modificare": "No sé qué orden modificar",
+  "sono al sicuro nel deposito di garanzia. Il pagamento parte, ma scade prima di arrivare al tuo wallet: con le cifre più alte succede.": "están seguros en el depósito de garantía. El pago sale, pero caduca antes de llegar a tu wallet: con importes más altos ocurre.",
+  "Continuiamo a riprovare noi": "Seguimos intentándolo nosotros",
+  ", circa una volta all'ora per due giorni. Se hai un altro wallet Lightning puoi fare prima: metti il suo Lightning address nel Profilo e proviamo subito da lì.": ", más o menos una vez por hora durante dos días. Si tienes otro wallet Lightning puedes ir más rápido: pon su Lightning address en el Perfil y lo intentamos enseguida desde ahí.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('es');

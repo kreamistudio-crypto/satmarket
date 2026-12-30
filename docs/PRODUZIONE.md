@@ -2266,6 +2266,12 @@ il percorso si scrive per esteso: `/home/debian/nodo/mostro/mostro.db`.
   ripaga: toglie il fermo, chiede la fattura nuova, e lo dice («⌛ …la
   fattura che avevamo è SCADUTA»). Un tentativo di POCHI MINUTI fa resta
   «in volo» comunque: i 15 minuti non li scavalca nessun calendario.
+  «⏳ INCASSO LENTO» (30 dic 2026, #162): cinque tentativi scaduti per
+  strada verso il wallet di chi vende. Non c'è niente da fare: si
+  riprova da soli circa ogni ora, fino a 48 tentativi, e in mezzo non
+  arriva altro. Se finiscono arriva «FALLITO, dopo 48 tentativi», e
+  l'ordine aspetta un gesto di chi vende: un altro Lightning address, o
+  una fattura nuova.
   LO STADIO «IN PAGAMENTO» (set 2026). Dalla conferma in poi l'ordine
   mostra «💸 In pagamento al venditore» a tutt'e due le parti, con lo
   stato vivo e la linea del tempo. COSA ASPETTARSI DA UN GUASTO NOSTRO

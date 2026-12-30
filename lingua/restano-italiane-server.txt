@@ -75,3 +75,6 @@ Qui serve un gesto:
 Ti scriviamo quando si chiude, o fra {} ore se è ancora fermo.
 Vai nel Profilo, in «🧊 Pagamenti da verificare», e tocca «🔎 Verifica e riprova»: ti dice com'è messo, e paga solo se i sats non sono già usciti. Tocca «✅ L'ho visto io: è uscito» solo se l'hai trovato pagato su LNbits{}.
 manca il numero del pagamento (payment_hash), quindi Barattolo non può ricontrollarlo e non riparte niente da solo. Cercalo su LNbits{} per importo e orario, poi vai nel Profilo, in «🧊 Pagamenti da verificare»: se è uscito tocca «✅ L'ho visto io: è uscito», se non c'è tocca «🔎 Verifica e riprova».
+
+# L'avviso «FALLITO» ai moderatori quando un incasso ha finito i tentativi (30 dic 2026).
+{}, dopo {} tentativi

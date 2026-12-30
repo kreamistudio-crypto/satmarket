@@ -20513,5 +20513,8 @@
   "Lo modifica solo chi l'ha pubblicato": "Ändern kann sie nur, wer sie veröffentlicht hat",
   "Qualcuno sta prendendo quest'ordine: adesso non si modifica": "Jemand nimmt diese Order gerade an: Sie lässt sich jetzt nicht ändern",
   "Non so quale ordine modificare": "Ich weiß nicht, welche Order geändert werden soll",
+  "sono al sicuro nel deposito di garanzia. Il pagamento parte, ma scade prima di arrivare al tuo wallet: con le cifre più alte succede.": "liegen sicher im Treuhanddepot. Die Zahlung geht raus, läuft aber ab, bevor sie deine Wallet erreicht: Bei höheren Beträgen kommt das vor.",
+  "Continuiamo a riprovare noi": "Wir versuchen es selbst weiter",
+  ", circa una volta all'ora per due giorni. Se hai un altro wallet Lightning puoi fare prima: metti il suo Lightning address nel Profilo e proviamo subito da lì.": ", ungefähr einmal pro Stunde, zwei Tage lang. Wenn du eine andere Lightning-Wallet hast, geht es vielleicht schneller: Trag ihre Lightning-Adresse im Profil ein, und wir versuchen es sofort darüber.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('de');

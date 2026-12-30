@@ -20522,5 +20522,8 @@
   "Lo modifica solo chi l'ha pubblicato": "Only the person who published it can edit it",
   "Qualcuno sta prendendo quest'ordine: adesso non si modifica": "Someone is taking this order: it can't be edited now",
   "Non so quale ordine modificare": "I don't know which order to edit",
+  "sono al sicuro nel deposito di garanzia. Il pagamento parte, ma scade prima di arrivare al tuo wallet: con le cifre più alte succede.": "are safe in the escrow deposit. The payment leaves, but it expires before it reaches your wallet: it happens with larger amounts.",
+  "Continuiamo a riprovare noi": "We keep trying ourselves",
+  ", circa una volta all'ora per due giorni. Se hai un altro wallet Lightning puoi fare prima: metti il suo Lightning address nel Profilo e proviamo subito da lì.": ", about once an hour for two days. If you have another Lightning wallet it can be faster: put its Lightning address in your Profile and we try from there right away.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('en');
