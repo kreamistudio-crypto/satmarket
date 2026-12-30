@@ -20743,20 +20743,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'd0f28c76c3';
+const LINGUA_VER = 'a953c7e382';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'd54eefda4b';
+const LINGUA_VER_ES = '489fcf7394';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '0e62979a7b';
-const LINGUA_VER_FR = 'ec453e0d25';
+const LINGUA_VER_DE = 'fbd2569ede';
+const LINGUA_VER_FR = '1b62f18c39';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -69321,7 +69321,9 @@ const P2P_AVVISI_VALUTE = [['', 'Tutte'], ['EUR', 'Euro'], ['CHF', 'Franchi'], [
                            /* (7 dic 2026 sera, ton-xrp-hype) */
                            ['GRAM', 'Gram'], ['XRP', 'XRP'], ['HYPE', 'HYPE'],
                            /* (14 dic 2026, cantiere dash) */
-                           ['DASH', 'Dash']];
+                           ['DASH', 'Dash'],
+                           /* (#150) Tether Gold */
+                           ['XAUT', 'XAUT']];
 /* PURA: chi guarda la vede, questa chip della valuta? */
 function valutaAvvisiVistaP2P(c){
   if (c === 'USDT') return typeof usdtVistoP2P === 'function' && usdtVistoP2P();
@@ -69341,6 +69343,11 @@ function valutaAvvisiVistaP2P(c){
     return typeof coinVistoP2P === 'function' && coinVistoP2P()
       && typeof coinNuoveVisteP2P === 'function' && coinNuoveVisteP2P()
       && typeof coinDashVisteP2P === 'function' && coinDashVisteP2P();
+  /* ...e XAUT con la sua (#150) */
+  if (c === 'XAUT')
+    return typeof coinVistoP2P === 'function' && coinVistoP2P()
+      && typeof coinNuoveVisteP2P === 'function' && coinNuoveVisteP2P()
+      && typeof coinXautVistoP2P === 'function' && coinXautVistoP2P();
   return true;
 }
 /* IL METODO DI PAGAMENTO DEGLI AVVISI (18 nov 2026, cantiere vetrina-pulita;
@@ -102559,6 +102566,8 @@ let myP2PCoinGxh = false;
 /* ...e Dash (14 dic 2026, cantiere dash): `p2p_coin_dash` di /api/me, la
    leva P2P_DASH_ATTIVO */
 let myP2PCoinDash = false;
+/* ...e XAUT (#150): `p2p_coin_xaut` di /api/me, la leva P2P_XAUT_ATTIVO */
+let myP2PCoinXaut = false;
 /* ...e l'intervallo nelle monete su Lightning (7 dic 2026 sera, cantiere
    range-monete): `p2p_intervallo_monete` di /api/me, la leva
    P2P_INTERVALLO_MONETE (on-chain la porta la busta del libro on-chain) */
@@ -112176,7 +112185,7 @@ const VIA_EURO_MINUTI_SERIE = 1440;
    gemello di SALVADANAIO_MIN_ETHEREUM del server. Sotto restano le altre
    reti (Tron, Solana...), che costano centesimi. PURA */
 const VIA_EURO_MIN_ETHEREUM = 10;
-const VIA_EURO_TOKEN_ETHEREUM = ['USDT (Ethereum)', 'USDC (Ethereum)', 'USDe (Ethereum)'];
+const VIA_EURO_TOKEN_ETHEREUM = ['USDT (Ethereum)', 'USDC (Ethereum)', 'USDe (Ethereum)', 'XAUT (Ethereum)'];
 function viaEuroMinimoRete(m){
   return VIA_EURO_TOKEN_ETHEREUM.indexOf(String(m || '')) >= 0 ? VIA_EURO_MIN_ETHEREUM : 0;
 }
@@ -136501,7 +136510,9 @@ function reteNuovaSpentaP2P(r){
     /* ...e GRAM, XRP e HYPE anche con la loro (7 dic 2026 sera, ton-xrp-hype) */
     || !!(r && r.gxh) && !(typeof coinGxhVisteP2P === 'function' && coinGxhVisteP2P())
     /* ...e Dash con la sua (14 dic 2026, cantiere dash) */
-    || !!(r && r.dash) && !(typeof coinDashVisteP2P === 'function' && coinDashVisteP2P());
+    || !!(r && r.dash) && !(typeof coinDashVisteP2P === 'function' && coinDashVisteP2P())
+    /* ...e XAUT con la sua (#150) */
+    || !!(r && r.xaut) && !(typeof coinXautVistoP2P === 'function' && coinXautVistoP2P());
 }
 /* le reti USDT che si offrono adesso: tutte, meno le nuove a leva spenta */
 function metodiUsdtVistiP2P(){
@@ -137351,6 +137362,13 @@ const P2P_RETI_COIN = [
   {coin: 'DASH', chiave: 'dash', nome: 'Dash', metodo: 'DASH (Dash)', forma: 'dash', nuova: true, dash: true,
    ph: 'X… o 7… (34 caratteri)', inizio: 'l\'indirizzo comincia con X o 7',
    esplora: 'https://blockchair.com/dash', esploraNome: 'Blockchair', percorsoTx: '/transaction/', percorsoIndirizzo: '/address/'},
+  /* XAUT, TETHER GOLD (#150): un token d'oro, un XAUT = un'oncia. Solo
+     l'ERC-20 di Tether su Ethereum, sei decimali: stessi controlli di USDC,
+     col CONTRATTO vero nel recapito contro i token omonimi. Niente XAUt0 ne'
+     ponti sulle altre reti. `xaut` = dietro la sua leva, P2P_XAUT_ATTIVO */
+  {coin: 'XAUT', chiave: 'xaut', nome: 'Ethereum', metodo: 'XAUT (Ethereum)', forma: 'evm', catena: 1,
+   token: '0x68749665FF8D2d112Fa859AA293F07A622782F38', decimaliToken: 6, nuova: true, xaut: true,
+   esplora: 'https://etherscan.io', esploraNome: 'Etherscan'},
   {coin: 'ZEC', chiave: 'zec', nome: 'Zcash', metodo: 'ZEC (Zcash)', forma: 'zcash', nuova: true,
    ph: 't1… o t3… (35 caratteri)', inizio: 'l\'indirizzo trasparente, che comincia con t1 o t3',
    esplora: 'https://mainnet.zcashexplorer.app', esploraNome: 'Zcash Explorer', percorsoTx: '/transactions/', percorsoIndirizzo: '/address/'},
@@ -137432,6 +137450,10 @@ function coinGxhVisteP2P(){
    delle nuove (`reteNuovaSpentaP2P`) */
 function coinDashVisteP2P(){
   return typeof myP2PCoinDash !== 'undefined' && !!myP2PCoinDash;
+}
+/* ...e XAUT (#150): la sua leva, INSIEME a quella delle nuove */
+function coinXautVistoP2P(){
+  return typeof myP2PCoinXaut !== 'undefined' && !!myP2PCoinXaut;
 }
 /* ═══ IL MEMO E IL TAG OBBLIGATORI, E HYPE SOLO SU HyperEVM (7 dic 2026
    sera, cantiere ton-xrp-hype; Andrea: TON «col controllo obbligatorio sul
@@ -137807,10 +137829,10 @@ function importoCoinP2P(euro, eurPerUno){
 /* ...con le monete nuove (7 dic 2026): le stesse chiavi di
    `P2P_COIN_GECKO` del server, che le legge da CoinGecko in una domanda */
 let cambioCoinP2P = {eth: 0, xmr: 0, usde: 0, sol: 0, bnb: 0, ltc: 0, trx: 0, doge: 0, zec: 0, usdc: 0,
-  gram: 0, xrp: 0, hype: 0, dash: 0};
+  gram: 0, xrp: 0, hype: 0, dash: 0, xaut: 0};
 function impostaCambioCoinP2P(c){
   if (!c || typeof c !== 'object') return;
-  for (const k of ['eth', 'xmr', 'usde', 'sol', 'bnb', 'ltc', 'trx', 'doge', 'zec', 'usdc', 'gram', 'xrp', 'hype', 'dash']) {
+  for (const k of ['eth', 'xmr', 'usde', 'sol', 'bnb', 'ltc', 'trx', 'doge', 'zec', 'usdc', 'gram', 'xrp', 'hype', 'dash', 'xaut']) {
     const v = Number(c[k]) || 0;
     cambioCoinP2P[k] = v > 0 ? v : 0;
   }
@@ -137926,6 +137948,8 @@ P2P_LOGHI_COIN.hype = '<svg class="p2p-coin-svg" xmlns="http://www.w3.org/2000/s
 /* ...e DASH (14 dic 2026, cantiere dash): la D in corsa col trattino, bianca
    sul blu di Dash */
 P2P_LOGHI_COIN.dash = '<svg class="p2p-coin-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="16" fill="#008DE4"/><path fill="#FFF" d="M7.4 14.5h7.1l-.8 2.4H6.6zM24.9 11.2c-.4-1-1.2-1.5-2.5-1.5H10.9l-.9 2.7h10.7c.3 0 .4.2.3.5l-1.9 5.8c-.1.3-.3.5-.6.5H7.8l-.9 2.7h11.6c1.1 0 2.1-.4 3-1.3.9-.8 1.5-1.8 1.8-3l1.5-4.7c.3-1.1.3-2-.1-2.7z"/></svg>';
+/* ...e XAUT (#150): un lingotto d'oro, disegno nostro */
+P2P_LOGHI_COIN.xaut = '<svg class="p2p-coin-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="16" fill="#B8892B"/><path fill="#FFF" d="M11 11h10l1.8 5.2H9.2zM7 18h7.6l1.4 5H5.6zM17.4 18H25l1.4 5H16z"/></svg>';
 
 /* ═══ ETH, MONERO E USDe COME VALUTE (16 nov 2026, cantiere
    p2p-monete-valute) ══════════════════════════════════════════════════
@@ -137975,7 +137999,9 @@ const P2P_VALUTE_COIN = [
   {cod: 'XRP', nome: 'XRP', segno: 'XRP', coin: 'XRP', logo: 'xrp', decimali: 2, nuova: true, gxh: true},
   {cod: 'HYPE', nome: 'HYPE', segno: 'HYPE', coin: 'HYPE', logo: 'hype', decimali: 6, nuova: true, gxh: true},
   /* DASH (14 dic 2026, cantiere dash): sei decimali, come LTC */
-  {cod: 'DASH', nome: 'Dash', segno: 'DASH', coin: 'DASH', logo: 'dash', decimali: 6, nuova: true, dash: true}
+  {cod: 'DASH', nome: 'Dash', segno: 'DASH', coin: 'DASH', logo: 'dash', decimali: 6, nuova: true, dash: true},
+  /* XAUT (#150): un'oncia vale migliaia di euro, sei decimali come ETH */
+  {cod: 'XAUT', nome: 'Tether Gold', segno: 'XAUT', coin: 'XAUT', logo: 'xaut', decimali: 6, nuova: true, xaut: true}
 ];
 /* nel catalogo di tutte le valute, col logo al posto della bandierina:
    a chi non le vede le toglie `valuteVisibiliP2P` */
@@ -167299,6 +167325,7 @@ async function avvia(){
     myP2PCoinNuove = me.p2p_coin_nuove === true;
     myP2PCoinGxh = me.p2p_coin_gxh === true;
     myP2PCoinDash = me.p2p_coin_dash === true;
+    myP2PCoinXaut = me.p2p_coin_xaut === true;
     myP2PIntervalloMonete = me.p2p_intervallo_monete === true;
     myBzAmazon = me.bz_amazon === true;
     mySbarattoTutorial = me.sbaratto_tutorial === true;
