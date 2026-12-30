@@ -2524,3 +2524,9 @@ frase: Nel P2P e in $₿aratto si paga anche in XAUT (Tether Gold, l'oro di Teth
 dove: P2P → «Pubblica» → la valuta in cima; in cassa $₿aratto, «Crypto ▾».
 leva: P2P_XAUT_ATTIVO (con P2P_MONETE_NUOVE_ATTIVO)
 pubblico: sì
+
+## 2026-12-30 · modifica-offerta-p2p
+frase: Hai un'offerta nel P2P che nessuno ha ancora preso? Ora la modifichi senza ritirarla a mano: si apre il foglio già pieno, cambi quel che serve e pubblichi. Quella di prima esce dal libro solo in quel momento. Il link cambia: condividi quello nuovo.
+dove: P2P → «I miei scambi» → il tuo ordine ancora libero → «✏️ Modifica», sotto «🔗 Condividi».
+leva: nessuna
+pubblico: sì

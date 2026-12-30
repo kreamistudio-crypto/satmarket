@@ -277039,6 +277039,225 @@ console.log(JSON.stringify(out));
           (o2 or {}).get("famiglie", [0])[2])
 
 
+def prove_modifica_offerta():
+    """«✏️ MODIFICA» UN'OFFERTA P2P PUBBLICATA (30 dic 2026, #107). Il
+    server on-chain ha il suo collaudo (`collaudo_modifica_offerta_p2p`);
+    qui il giudice su un database vero con le sue controprove, e il
+    telefono in node: il tasto solo sulla MIA offerta ancora libera, il
+    foglio gia' pieno, e su Lightning l'ordine dei gesti — si rilegge, si
+    annulla, e la nuova parte solo se la vecchia e' uscita davvero."""
+    print("\n[✏️ Modifica un'offerta P2P pubblicata]")
+    import sqlite3
+    src = _SORGENTE
+    mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
+
+    # --- il giudice del server, e le sue controprove ------------------------
+    class Http(Exception):
+        def __init__(self, codice, testo):
+            super().__init__(testo)
+            self.codice = codice
+
+    con = sqlite3.connect(":memory:")
+    con.row_factory = sqlite3.Row
+    con.executescript("""CREATE TABLE p2p_onchain_ordini(id INTEGER, ordine TEXT, maker_id INTEGER,
+        stato TEXT, scade INTEGER, visti_sats INTEGER);
+        CREATE TABLE p2p_onchain_cauzioni(ordine_id INTEGER, stato TEXT);
+        INSERT INTO p2p_onchain_ordini VALUES (1,'a',888,'pending',500,0),(2,'b',888,'preso',500,0),
+          (3,'c',888,'pending',99,0),(4,'d',888,'pending',500,0),(5,'e',888,'pending',500,0),
+          (6,'f',888,'pending',500,0),(7,'g',888,'pending',500,7);
+        INSERT INTO p2p_onchain_cauzioni VALUES (4,'tenuta'),(1,'attesa'),(1,'annullata');""")
+    testo = src[src.index("P2P_ONCHAIN_NON_MODIFICABILE = ("):
+                src.index('@app.post("/api/p2p/onchain/pubblica")')]
+
+    def giudice(sorgente):
+        amb = {"HTTPException": Http,
+               "_p2p_onchain_carica": lambda c, i: c.execute(
+                   "SELECT * FROM p2p_onchain_ordini WHERE id=?", (i,)).fetchone(),
+               "_riserva_p2p": lambda c, o, t: {"e": (1, 2)} if o == ["e"] else {},
+               "_accettata_su_ordine_p2p": lambda c, o, e, t: o == "f"}
+        exec(sorgente, amb)
+
+        def chiedi(oid, tg=888):
+            try:
+                amb["p2p_onchain_giudica_modifica"](con, oid, tg, 100)
+                return 200
+            except Http as e:
+                return e.codice
+        return chiedi
+    G = giudice(testo)
+    prova("il server: la mia ancora libera si modifica (una cauzione solo chiesta non la ferma); di un "
+          "altro 403; presa, scaduta, con la cauzione pagata, riservata, con un'offerta accettata, coi "
+          "sats gia' visti 409", [200, 403, 409, 409, 409, 409, 409, 409],
+          [G(1), G(1, 777)] + [G(i) for i in (2, 3, 4, 5, 6, 7)])
+    r1 = testo.replace('if int(o["maker_id"]) != int(tg_id):', "if False:", 1)
+    r2 = testo.replace('o["stato"] != "pending" or ', "", 1)
+    prova("ROTTURA: senza la riga del proprietario passa chiunque, senza quella dello stato passa uno "
+          "scambio preso", [True, 200, True, 200],
+          [r1 != testo, giudice(r1)(1, 777), r2 != testo, giudice(r2)(2)])
+    rotta = src[src.index("async def p2p_onchain_pubblica_rotta("):]
+    rotta = rotta[:rotta.index("\n\n\n@app")]
+    passi = [rotta.index(x) for x in ('con.execute("BEGIN IMMEDIATE")',
+                                      'p2p_onchain_giudica_modifica(con, sostituisce, user["id"], adesso)',
+                                      "chiuso_perche='modificato'",
+                                      '_p2p_onchain_vivi_di(con, user["id"])',
+                                      '"INSERT INTO p2p_onchain_ordini(', "con.commit()")]
+    prova("la rotta: lucchetto, giudizio, la vecchia fuori, il conto delle aperte, la nuova, e UN commit solo",
+          [True, 1], [passi == sorted(passi), rotta.count("con.commit()")])
+
+    # --- il telefono --------------------------------------------------------
+    i0 = mini.index("const P2P_MODIFICA_PRESA = ")
+    blocco = mini[i0:mini.index("/* ═══ fine della modifica ═══ */", i0)]
+    invio = _fn_js(mini, "async function inviaNuovoOrdineP2P(confermato){")
+    j0 = invio.index("  if (mod) {\n")
+    aggancio = invio[j0:invio.index("  const ripVelo = attesaP2P('Sto pubblicando…');", j0)]
+    prova("chi pubblica legge SUBITO quale offerta modifica, e il ritiro sta dopo tutti i giudici e prima "
+          "del nuovo ordine", True,
+          invio.index("const mod = ") < invio.index("await ") and
+          invio.index("fotoDoppiaFermaP2P(ord)") < j0 < invio.index("messaggioMostro('new-order'"))
+    banco = r"""
+const DEMO = false, VETRINA = false;
+const ID = '0199b7c1-2d3e-4f50-a1b2-c3d4e5f6b001';
+let RIGHE = {}, PASSI = [], TOAST = [], DURANTE = {}, CANCEL = null, CHIUSE = false;
+let p2pRestoInCorso = false, p2pMieOfferte = [], p2pOnchainMiei = [], p2pOrdineAperto = ID, p2pModifica = null;
+let p2pNuovoReteChiesta = '', p2pNuovoOc = false, p2pZonaToccata = false, p2pPartenze = {}, p2pMemoStato = {};
+let p2pNuovoValuta, p2pNuovoMetodi, p2pNuovoFisso, p2pNuovoSats, p2pNuovoPremio, p2pNuovoEuro, p2pNuovoEuroMax,
+  p2pNuovoDue, p2pNuovoZona, p2pNuovoFiltro, p2pNuovoParacadute, p2pNuovoRipSi, p2pNuovoMinutiPagare,
+  p2pNuovoCauzione, p2pNuovoFasce, p2pOcRecapito, p2pOcIntestatario, LATO = '';
+function haptic(){} function toast(t){ TOAST.push(t); } function diarioP2P(){}
+function ordiniP2P(){ return JSON.parse(JSON.stringify(RIGHE)); }
+function idMostroVero(id){ return /^[0-9a-f-]{36}$/.test(String(id || '')); }
+function tabacchinoP2P(m){ return m.some(x => /tabacchino/i.test(x)); }
+function preseChiuseP2P(){ return CHIUSE; }
+function offerteSuOrdineP2P(id){ return p2pMieOfferte.filter(f => f.ordine === id || f.nuovo === id); }
+function setLatoP2P(l){ LATO = l; }
+function apriNuovoOrdineP2P(){ p2pModifica = null; p2pNuovoOc = p2pNuovoReteChiesta === 'onchain';
+  p2pNuovoReteChiesta = ''; p2pNuovoFasce = {aperta: false}; p2pOcRecapito = p2pOcIntestatario = ''; }
+function intervalloObbligatorioP2P(){ return !p2pNuovoFisso; }
+function valutaOrdineP2P(o){ return o.fiat || 'EUR'; } function sogliaFiltroP2P(n){ return n; }
+function campiRipubblicaP2P(o){ return {metodi: o.metodi, euro: String(o.euro), euroMax: o.euroMax ? String(o.euroMax) : '',
+  fisso: o.sats > 0, sats: o.sats ? String(o.sats) : '', premio: o.premium, zona: o.zona || '', filtro: o.filtro || 0, paracadute: o.paracadute}; }
+function versiParacaduteOcP2P(o){ return {su: o.paracadute_su || 0, giu: o.paracadute_giu || 0}; }
+function ripubblicaOcP2P(o){ return o.ripubblica || null; } function miaRipubblicaP2P(o){ return o.ripubblica || null; }
+function minutiPagareOrdineP2P(o){ return o.minutiPagare || 0; }
+function precompilaMemoP2P(p, m, i){ p2pMemoStato[p] = [m, i]; } function renderNuovoOrdineP2P(){}
+function attesaP2P(){ PASSI.push('velo'); return () => PASSI.push('giu'); }
+async function passo(n){ PASSI.push(n); if (DURANTE[n]) DURANTE[n](); }
+function caricaNostrTools(){ return passo('nostr'); } function mostroRiascolta(){ return passo('ascolta'); }
+function riallineaScambioP2P(){ return passo('rilegge'); } function chiediOfferteP2P(){ return passo('offerte'); }
+function chiamataOrdineP2P(o, a){ PASSI.push(a); return null; }
+async function attendiGestoP2P(id){ if (CANCEL) throw CANCEL; RIGHE[id].stato = 'annullato'; if (DURANTE.dopo) DURANTE.dopo(); }
+function annulloGiaFattoP2P(e, id){ if (e.motivo !== 'not-found') return false; RIGHE[id].stato = 'annullato'; return true; }
+""" + "".join(_fn_js(mini, f) for f in (
+        "function premioPartenzaP2P(o){", "function bancaOcP2P(metodi){",
+        "function spezzaIntestatarioOcP2P(testo){", "function fasceOcP2P(o){")).replace(
+            "BANCA_OC_P2P", "/sepa|bonific|iban/i") + blocco + r"""
+async function pubblica(){ const mod = p2pModifica;
+""" + aggancio + r"""  PASSI.push('NUOVA'); }
+(async () => {
+const f = {}, base = {id: ID, mio: true, lato: 'vendo', stato: 'pubblicato', euro: 20, euroMax: 100, sats: 0,
+  premium: 2, metodi: ['Revolut'], zona: 'Roma', filtro: 3, paracadute: {su: 5, giu: 0}, minutiPagare: 30, ripubblica: {minimo: 1}};
+const nuovo = x => { RIGHE = {[ID]: Object.assign({}, base, x)}; PASSI = []; TOAST = []; DURANTE = {}; CANCEL = null;
+  p2pMieOfferte = []; p2pPartenze = {}; p2pRestoInCorso = false; CHIUSE = false; p2pModifica = null; p2pOnchainMiei = []; };
+/* il tasto */
+const tasto = (x, oc) => { nuovo({}); return tastoModificaP2P(Object.assign({}, base, x), oc) ? 1 : 0; };
+const OC = {id: 7, ordine: 'oc-7', mio: true, lato: 'sell', stato: 'pending', mercato: true, euro: 200, euro_min: 50, premio: 4,
+  premio_soglia: 150, premio_sopra: 2, metodi: ['SEPA'], recapito: 'Intestatario: Nome Cognome\nIBAN: IT00X', zona: '', filtro: 1,
+  paracadute_su: 0, paracadute_giu: 10, ripubblica: {minimo: 1}, minuti_scelti: 60, cauzione_chiesta: true, memo: 'm'};
+f.tasto = [tasto({}), tasto({mio: false}), tasto({soloVista: true}), tasto({stato: 'attesa_hold_venditore'}),
+  tasto({stato: 'attivo'}), tasto({id: 'nuovo:3'}), tasto({metodi: ['Tabacchino']}), tasto({metodi: ['Tabacchino'], lato: 'compro'})];
+f.tastoOc = [tasto(OC, true), tasto(Object.assign({}, OC, {stato: 'preso'}), true), tasto(Object.assign({}, OC, {mio: false}), true)];
+nuovo({}); p2pMieOfferte = [{ordine: ID, stato: 'accettata'}]; f.tenuta = [modificabileP2P(base, false)];
+p2pMieOfferte = [{ordine: 'x', nuovo: ID, stato: 'rifatta', riservato_fino: 9e9}]; f.tenuta.push(modificabileP2P(base, false));
+p2pMieOfferte = [{ordine: ID, stato: 'aperta'}]; f.tenuta.push(modificabileP2P(base, false));
+/* il foglio gia' pieno, e niente parte aprendolo */
+const foglio = () => [LATO, p2pNuovoMetodi, p2pNuovoEuro, p2pNuovoEuroMax, p2pNuovoFisso, p2pNuovoSats, p2pNuovoPremio,
+  p2pNuovoZona, p2pNuovoFiltro, p2pNuovoParacadute, p2pNuovoRipSi, p2pNuovoMinutiPagare];
+nuovo({}); apriModificaP2P(); f.foglio = [foglio(), p2pModifica, PASSI.length, RIGHE[ID].stato];
+apriNuovoOrdineP2P(); f.dalPiu = p2pModifica;
+nuovo({euro: 50, euroMax: 0}); p2pPartenze = {[ID]: 6}; apriModificaP2P(); f.sola = [p2pNuovoEuro, p2pNuovoEuroMax, p2pNuovoPremio];
+nuovo({euro: 50, euroMax: 0, sats: 9000}); apriModificaP2P(); f.fisso = [p2pNuovoEuro, p2pNuovoEuroMax, p2pNuovoSats];
+nuovo({}); p2pOnchainMiei = [OC]; apriModificaP2P(7);
+f.foglioOc = [foglio(), p2pModifica, p2pNuovoOc, p2pNuovoCauzione, p2pNuovoFasce, p2pOcIntestatario, p2pOcRecapito, p2pMemoStato.ocnuovo];
+nuovo({stato: 'attivo'}); apriModificaP2P(); f.nonSiApre = [p2pModifica, TOAST.length];
+/* il gesto */
+const gesto = async (x, prep) => { nuovo(x); p2pModifica = {id: ID, oc: false}; if (prep) prep(); await pubblica();
+  return [PASSI.filter(p => p === 'cancel' || p === 'NUOVA'), RIGHE[ID].stato, TOAST.map(t => t === P2P_MODIFICA_PRESA ? 'presa'
+    : t === P2P_MODIFICA_TENUTA ? 'tenuta' : t === P2P_MODIFICA_ATTENDI ? 'attendi' : t === P2P_MODIFICA_INCERTA ? 'incerta' : t).join(), p2pRestoInCorso]; };
+f.buona = await gesto({}); f.passi = PASSI.slice(); f.sciolta = p2pModifica;
+f.nonMia = await gesto({mio: false});
+f.giaPresa = await gesto({stato: 'attivo'});
+f.presaRileggendo = await gesto({}, () => { DURANTE.rilegge = () => { RIGHE[ID].stato = 'attesa_hold_venditore'; }; });
+f.presaAlCancel = await gesto({}, () => { CANCEL = {motivo: 'not-allowed-by-status'}; });
+f.presaDopo = await gesto({}, () => { DURANTE.dopo = () => { RIGHE[ID].peer = 'ab'; }; });
+f.incerta = await gesto({}, () => { CANCEL = {message: 'silenzio'}; });
+f.giaFuori = await gesto({}, () => { CANCEL = {motivo: 'not-found'}; });
+f.tenutaOra = await gesto({}, () => { DURANTE.offerte = () => { p2pMieOfferte = [{ordine: ID, stato: 'in_corso'}]; }; });
+f.occupato = (await gesto({}, () => { p2pRestoInCorso = true; })).slice(0, 3);
+nuovo({}); p2pModifica = {id: ID, oc: false}; await Promise.all([pubblica(), pubblica()]);
+f.dueTocchi = PASSI.filter(p => p === 'cancel' || p === 'NUOVA');
+nuovo({}); await pubblica(); f.senzaModifica = [PASSI, RIGHE[ID].stato];
+console.log(JSON.stringify(f));
+})();
+"""
+    out = _node_banco(banco)
+    if out is None:
+        salta("il telefono che modifica un'offerta", "node non installato")
+        return
+    prova("IL TASTO: solo sulla MIA offerta ancora libera e col suo nome; mai su quella di un altro, da "
+          "un altro dispositivo, presa, in corso; mai su una vendita Barattozon, si' in compra",
+          [[1, 0, 0, 0, 0, 0, 0, 1], [1, 0, 0], [False, False, True]],
+          [out["tasto"], out["tastoOc"], out["tenuta"]])
+    prova("IL FOGLIO coi valori dell'offerta; aprirlo non manda niente e non tocca l'offerta, e dal + si "
+          "riparte senza modifica",
+          [[["vendo", ["Revolut"], "20", "100", False, "", 2, "Roma", 3, {"su": 5, "giu": 0}, True, 30],
+            {"id": "0199b7c1-2d3e-4f50-a1b2-c3d4e5f6b001", "oc": False}, 0, "pubblicato"], None],
+          [out["foglio"], out["dalPiu"]])
+    prova("...una cifra sola e' «Fino a» uguale a «Da», lo sconto di un'offerta torna al premio di "
+          "partenza, a prezzo fisso restano i sats e la cifra unica",
+          [["50", "50", 6], ["50", "", "9000"]], [out["sola"], out["fisso"]])
+    prova("...on-chain anche le fasce, la cauzione, l'intestatario e l'IBAN nei loro campi, il memo",
+          [["vendo", ["SEPA"], "50", "200", False, "", 4, "", 1, {"su": 0, "giu": 10}, True, 60],
+           {"id": 7, "oc": True}, True, True, {"aperta": True, "soglia": "150", "sopra": "2"},
+           "Nome Cognome", "IT00X", ["m", "IT00X"]], out["foglioOc"])
+    prova("...e un'offerta presa nel frattempo non apre niente", [None, 1], out["nonSiApre"])
+    prova("LIGHTNING: si rilegge, si annulla, e SOLO dopo parte la nuova",
+          [[["cancel", "NUOVA"], "annullato", "", False], None,
+           ["velo", "nostr", "ascolta", "rilegge", "offerte", "cancel", "giu", "NUOVA"]],
+          [out["buona"], out["sciolta"], out["passi"]])
+    prova("NON MIA O GIA' PRESA: nessun annullo e nessuna nuova, lo scambio resta com'era; lo stesso se "
+          "la prendono mentre si rilegge",
+          [[[], "pubblicato", "presa", False], [[], "attivo", "presa", False],
+           [[], "attesa_hold_venditore", "presa", False]],
+          [out["nonMia"], out["giaPresa"], out["presaRileggendo"]])
+    prova("presa proprio all'annullo, o un annullo che non risulta: la nuova non parte, e lo si dice",
+          [[["cancel"], "pubblicato", "presa", False], [["cancel"], "annullato", "presa", False],
+           [["cancel"], "pubblicato", "incerta", False]],
+          [out["presaAlCancel"], out["presaDopo"], out["incerta"]])
+    prova("gia' fuori dal libro: si pubblica; un'offerta accettata nel frattempo o un altro giro in corso: "
+          "ci si ferma prima dell'annullo",
+          [[["cancel", "NUOVA"], "annullato", "", False], [[], "pubblicato", "tenuta", False],
+           [[], "pubblicato", "attendi"]], [out["giaFuori"], out["tenutaOra"], out["occupato"]])
+    prova("due tocchi: una sola offerta nuova; senza modifica si pubblica come sempre",
+          [["cancel", "NUOVA"], [["NUOVA"], "pubblicato"]], [out["dueTocchi"], out["senzaModifica"]])
+    LIBERA = "    if (!libera()) { diario('non più libera, mi fermo'); return P2P_MODIFICA_PRESA; }\n"
+    rotto = _node_banco(banco.replace(LIBERA, "", 1))
+    MIA = "return o && o.mio && !o.soloVista ? o : null;"
+    rotto2 = _node_banco(banco.replace(MIA, "return o;", 1))
+    prova("ROTTURA: senza la rilettura l'annullo tocca uno scambio appena preso; senza «mia» tocca "
+          "l'offerta di un altro", [True, ["cancel", "NUOVA"], True, ["cancel", "NUOVA"]],
+          [LIBERA in banco, (rotto or {}).get("presaRileggendo", [None])[0],
+           MIA in banco, (rotto2 or {}).get("nonMia", [None])[0]])
+    prova("chi rifa' l'ordine per un'offerta accettata si ferma mentre lo si modifica", True,
+          "p2pModificaInCorso === f.ordine) return false;"
+          in _fn_js(mini, "async function rifaiPerOffertaP2P(f, silenzio){"))
+    prova("il foglio dice cosa succede alla vecchia e che il link cambia, e la rete non si cambia", True,
+          'id="p2pNuovoModifica"' in mini and "Il link sarà nuovo: se l'hai già condiviso, condividi quello nuovo." in mini
+          and "if (rete) rete.innerHTML = modifico ? ''" in mini)
+    prova("on-chain il foglio manda `sostituisce`, e solo quando si sta modificando", 1,
+          _fn_js(mini, "async function pubblicaOnchainDalFoglioP2P(confermato){").count(
+              "if (mod) corpo.sostituisce = Number(mod.id);"))
+
+
 def prove_xaut():
     """XAUT (TETHER GOLD) NEL P2P (#150): l'ERC-20 di Tether su Ethereum, con
     la forma delle altre monete a token e la sua leva `P2P_XAUT_ATTIVO`. Il
@@ -277202,7 +277421,7 @@ CATEGORIE = {
     logo_compra_vendi tempo_di_chi_pubblica tempo_pubblica_app
     disputa_automatica_p2p pausa_in_vista paracadute_p2p paracadute_app
     selettore_di_casa ordine_in_pausa relay_per_mostro
-    notifica_porta_allo_scambio barre_paycode screenshot_paycode estensione_barattozon estensione_porta estensione_zip barattozon_onchain intervallo_onchain resto_intervallo fai_offerta sconto_solo_scambio premio_fasce intervallo_monete gram_xrp_hype dash xaut importo_copia
+    notifica_porta_allo_scambio barre_paycode screenshot_paycode estensione_barattozon estensione_porta estensione_zip barattozon_onchain intervallo_onchain resto_intervallo fai_offerta modifica_offerta sconto_solo_scambio premio_fasce intervallo_monete gram_xrp_hype dash xaut importo_copia
     barattozon_in_compra cambio_p2p cambio_onchain_p2p deposito_ln_p2p
     presa_ln_p2p mappa_contanti p2p_usdt p2p_chf usdt_due_reti usdt_moderatori novita_usdt_p2p novita_coin_p2p novita_45_giorni p2p_monete_valute icone_valute_filtro p2p_onchain_commissione versato_p2p p2p_onchain_valute p2p_reti_onchain p2p_monete_nuove tasti_rete_foglio ritocchi_sera_p2p usdt_foglio_presa rete_scelta_p2p prezzo_btc_libro card_p2p_monete usdt_cifra_copia convenienza_monete onchain_come_lightning premio_conto_onchain mercato_conto_onchain onchain_esiti_recuperati onchain_promemoria onchain_txid_moneta chat_onchain chat_spunte chat_risposte onchain_rimborso_liscio onchain_tempo_bonifico onchain_ritiro onchain_contanti onchain_contanti_scambio onchain_cauzione usdt_totale_euro
     sconto_fisso_decimale
@@ -285281,6 +285500,7 @@ def main():
               prove_intervallo_onchain,
               prove_resto_intervallo,
               prove_fai_offerta,
+              prove_modifica_offerta,
               prove_sconto_solo_scambio,
               prove_premio_fasce,
               prove_intervallo_monete,

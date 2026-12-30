@@ -106267,3 +106267,12 @@ Ethereum, dal salvadanaio almeno 10 €. NON FATTO: la coppia ₿+XAUT della
 card (le sorelle sono disegnate in Flow); la card usa
 quella di base, come GRAM, XRP e HYPE. NON PROVATO DAL VIVO: un invio vero
 di XAUT, il QR letto da un wallet.
+
+## P2P: modificare un'offerta pubblicata (30 dic 2026, #107)
+COSA. «✏️ Modifica» sul proprio ordine ancora libero, Lightning e on-chain: il foglio che pubblica, già pieno. La vecchia esce solo a «Pubblica». Il foglio dice che il link cambia.
+PERCHÉ UN ORDINE NUOVO E NON LA STESSA RIGA. Su Lightning mostrod non ha un «modifica»: `cancel` e poi `new-order`, con un nome nuovo. On-chain la riga è nostra e si poteva riscrivere, ma chi aveva il dettaglio aperto avrebbe preso condizioni mai lette. Col nome nuovo la presa della vecchia è 409.
+ON-CHAIN. `sostituisce` in `/api/p2p/onchain/pubblica`: `BEGIN IMMEDIATE`, il giudice `p2p_onchain_giudica_modifica` (proprietario, pending, non scaduta, non riservata, nessuna offerta accettata, nessuna cauzione pagata), la vecchia fuori con `chiuso_perche='modificato'`, la nuova dentro, un commit solo. Ogni errore butta via tutto. La vecchia esce PRIMA del conto delle aperte, sennò al limite non si modifica.
+LIGHTNING. Lo fa il telefono, che ha la chiave (`ritiraPerModificaP2P`): rilegge lo stato, annulla, e la nuova parte solo dopo il sì all'annullo. Tiene `p2pRestoInCorso` e `p2pModificaInCorso`, così resti, riserve e offerte accettate non rifanno lo stesso ordine. Un annullo che non risulta ferma tutto: meglio nessuna offerta nuova che due.
+DECISO DAL CANTIERE. Rete e verso restano quelli dell'offerta. Niente tasto sulle vendite Barattozon: PayCode e scadenza si rifanno. Il premio proposto è quello di partenza, non lo sconto di un'offerta accettata (#105).
+RESTA, SU LIGHTNING. Fra la rilettura e l'arrivo del `cancel` a mostrod passa un attimo: una presa proprio lì viene annullata col suo ordine (prima della garanzia, nessun sats si muove). Non si chiude dal telefono: mostrod non ha un «annulla solo se libero». E se l'app si chiude fra l'annullo e la nuova, l'offerta resta solo ritirata.
+PROVATO. `collaudo_modifica_offerta_p2p` (server vero) e `prove_modifica_offerta` (giudice su database, telefono in node), con le rotture: senza il controllo del proprietario passa chiunque, senza quello dello stato si tocca uno scambio preso. MAI: un ordine vero su mostrod, un telefono vero.
