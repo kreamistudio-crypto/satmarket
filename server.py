@@ -111105,6 +111105,7 @@ def db_chat():
                 avvisato_fino INTEGER NOT NULL DEFAULT 0,
                 avvisi INTEGER NOT NULL DEFAULT 0,
                 visto_fino INTEGER NOT NULL DEFAULT 0,
+                guardato_fino INTEGER NOT NULL DEFAULT 0,
                 PRIMARY KEY(ordine, giro, tg_id)
             );
             -- LE CHIAVI D'ORDINE DEL MERCATINO (16 ott 2026): la sola
@@ -111158,6 +111159,16 @@ def db_chat():
         # aggiunge, una volta (sqlite dice «duplicate column» le altre)
         try:
             con.execute("ALTER TABLE letture ADD COLUMN visto_fino INTEGER NOT NULL DEFAULT 0")
+        except sqlite3.OperationalError:
+            pass
+        # GUARDATO (30 dic 2026, cantiere chat-avviso-pagina-aperta): fin
+        # dove ognuno ha ritirato STANDO DAVANTI alla chat. Lo legge solo
+        # l'avviso. Il cassetto di ieri parte da quel che era ritirato:
+        # era quella la regola, e un avviso gia' letto non blocca il prossimo
+        try:
+            con.execute("ALTER TABLE letture ADD COLUMN guardato_fino INTEGER NOT NULL DEFAULT 0")
+            con.execute(          # `con` qui e' il cassetto
+                "UPDATE letture SET guardato_fino=letto_fino")
         except sqlite3.OperationalError:
             pass
         # LA BUSTA SILENZIOSA (8 dic 2026, cure della revisione di
@@ -111231,13 +111242,18 @@ def _chat_nascita(cc) -> str:
 
 
 def _chat_p2p_ritira(cc, ordine: str, giro: int, io: int, dopo: int,
-                     adesso: int) -> dict:
+                     adesso: int, davanti: bool = True) -> dict:
     """IL RITIRO: le buste di questo giro oltre il segnalibro `dopo`, le
     mie e quelle dell'altra parte (le mie servono a un secondo
     dispositivo, e a sapere quale chiave ho presentato). Mai le buste
     per i moderatori. Pura sulla connessione del cassetto. Segna fin
-    dove chi chiede ha ritirato e che ADESSO sta guardando: e' quel che
-    decide se un messaggio nuovo merita un avviso.
+    dove chi chiede ha ritirato (le spunte).
+    `davanti` (30 dic 2026, cantiere chat-avviso-pagina-aperta): qualcuno
+    ha la chat davanti agli occhi, lo dice il telefono. Solo allora si
+    segna che ADESSO sta guardando e fin dove ha guardato: e' quel che
+    decide se un messaggio nuovo merita un avviso. Una pagina dell'ordine
+    lasciata aperta sul computer ritira ogni cinque secondi anche da sola,
+    e prima bastava quello a non far partire nessun avviso.
     LA COPIA SIGILLATA DELLA CHIAVE (`chiave`, 12 ott 2026, notte) TORNA
     SOLO A CHI L'HA SPEDITA: e' cosi' che un'altra memoria dello stesso
     profilo — un altro browser, la Mini App, un altro telefono — ritrova
@@ -111260,10 +111276,12 @@ def _chat_p2p_ritira(cc, ordine: str, giro: int, io: int, dopo: int,
         (ordine, giro, int(io), int(dopo), P2P_CHAT_RITIRO_MAX)).fetchall()
     fino = int(righe[-1]["n"]) if righe else int(dopo)
     cc.execute(
-        "INSERT INTO letture(ordine, giro, tg_id, letto_fino, visto_il) "
-        "VALUES(?,?,?,?,?) ON CONFLICT(ordine, giro, tg_id) DO UPDATE SET "
-        "letto_fino=MAX(letto_fino, excluded.letto_fino), visto_il=excluded.visto_il",
-        (ordine, giro, int(io), fino, adesso))
+        "INSERT INTO letture(ordine, giro, tg_id, letto_fino, visto_il, guardato_fino) "
+        "VALUES(?,?,?,?,?,?) ON CONFLICT(ordine, giro, tg_id) DO UPDATE SET "
+        "letto_fino=MAX(letto_fino, excluded.letto_fino), "
+        "visto_il=MAX(visto_il, excluded.visto_il), "
+        "guardato_fino=MAX(guardato_fino, excluded.guardato_fino)",
+        (ordine, giro, int(io), fino, adesso if davanti else 0, fino if davanti else 0))
     cc.commit()
     # `muta` solo quando c'e' (8 dic 2026): una reazione, che il telefono
     # non conta per il pallino. Le altre buste restano com'erano
@@ -111357,6 +111375,10 @@ def _chat_p2p_posa(cc, ordine: str, giro: int, io: int, tipo: str,
     n = cc.execute("INSERT INTO buste(ordine, giro, da, tipo, per, busta, quando, muta) "
                    "VALUES(?,?,?,?,?,?,?,?)",
                    (ordine, giro, int(io), tipo, per, busta, adesso, 1 if muta else 0)).lastrowid
+    # chi scrive ha davanti quel che il suo telefono ha ritirato (30 dic 2026)
+    if tipo == "msg":
+        cc.execute("UPDATE letture SET guardato_fino=MAX(guardato_fino, letto_fino) "
+                   "WHERE ordine=? AND giro=? AND tg_id=?", (ordine, giro, int(io)))
     cc.commit()
     return (200, {"n": int(n), "quando": adesso, "doppia": False})
 
@@ -111376,17 +111398,19 @@ def _chat_p2p_avviso(cc, ordine: str, giro: int, altro: int, n: int,
     """A CHI DIRE «HAI UN NUOVO MESSAGGIO», E SE. Pura sulla connessione
     del cassetto. Torna `(tg_id, testo)`, o `(0, perche')`.
     UN AVVISO PER OGNI «C'E' DA LEGGERE», NON UNO PER MESSAGGIO: dopo un
-    avviso non ne parte un altro finche' l'altra parte non ha ritirato.
+    avviso non ne parte un altro finche' l'altra parte non ha guardato la
+    chat (`guardato_fino`, 30 dic 2026: il solo ritiro non basta, lo fa
+    anche una pagina aperta senza nessuno davanti).
     E a chi sta guardando la chat (ha ritirato da pochi secondi) non si
     dice niente: il perche' `guarda` fa ripassare chi chiama fra poco —
     chi ha chiuso l'app un secondo prima dell'arrivo non deve restare
     senza avviso.
     IL TESTO DEL MESSAGGIO NON C'E', e non puo' esserci: qui e' una
     busta chiusa. L'avviso dice che c'e', e porta a leggerlo."""
-    r = cc.execute("SELECT letto_fino, visto_il, avvisato_fino, avvisi FROM letture "
+    r = cc.execute("SELECT guardato_fino, visto_il, avvisato_fino, avvisi FROM letture "
                    "WHERE ordine=? AND giro=? AND tg_id=?",
                    (ordine, giro, int(altro))).fetchone()
-    letto = int(r["letto_fino"]) if r else 0
+    letto = int(r["guardato_fino"]) if r else 0
     visto = int(r["visto_il"]) if r else 0
     avvisato = int(r["avvisato_fino"]) if r else 0
     quanti = int(r["avvisi"]) if r else 0
@@ -111724,7 +111748,8 @@ def _chat_p2p_chiusa(ordine: str, st: dict):
 async def chat_leggi_p2p(req: Request, x_tg_init_data: str = Header(""),
                          barattolo_sessione: str = Cookie("")):
     """Il telefono ritira le buste della chat di uno scambio. Nel corpo
-    `{ordine, dopo}`: `dopo` e' il numero dell'ultima busta gia' avuta.
+    `{ordine, dopo}`: `dopo` e' il numero dell'ultima busta gia' avuta;
+    `davanti` falso = la pagina e' aperta ma la chat non la guarda nessuno.
     Risponde `{aperta, giro, buste, fino}`; a chat chiusa `aperta` e'
     falso, e `finita` dice al telefono di buttare chiave e messaggi."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
@@ -111742,8 +111767,9 @@ async def chat_leggi_p2p(req: Request, x_tg_init_data: str = Header(""),
         cc.execute("DELETE FROM buste WHERE ordine=? AND giro<>?", (ordine, st["giro"]))
         cc.execute("DELETE FROM letture WHERE ordine=? AND giro<>?", (ordine, st["giro"]))
         cc.execute("DELETE FROM allegati WHERE ordine=? AND giro<>?", (ordine, st["giro"]))
+        # `davanti` non detto = una pagina di ieri: com'era, conta come davanti
         corpo = _chat_p2p_ritira(cc, ordine, st["giro"], user["id"], dopo,
-                                 int(time.time()))
+                                 int(time.time()), d.get("davanti") is not False)
         # LE SPUNTE (26 nov 2026): il mio «visto» entra, le cifre
         # dell'altra parte escono. A leva spenta niente delle due
         if CHAT_SPUNTE:

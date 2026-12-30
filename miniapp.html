@@ -162552,7 +162552,7 @@ function chatScRitiraP2P(id){
     /* LE SPUNTE (26 nov 2026): fin dove ho avuto la chat davanti, per le
        ✓✓ arancioni di chi mi scrive. Detto adesso, non serve ridirlo */
     delete p2pChatScRidire[id];
-    const d = await chatScFetch('leggi', {ordine: id, dopo: (prima && prima.cursore) | 0, visto: (prima && prima.vistoFino) | 0});
+    const d = await chatScFetch('leggi', {ordine: id, dopo: (prima && prima.cursore) | 0, visto: (prima && prima.vistoFino) | 0, davanti: chatScDavantiP2P(id)});
     /* le chiavi d'ordine che il server presenta (mercatino) */
     if (merc && d.aperta)
       p2pChatMercInfo[id] = {peers: Array.isArray(d.peers) ? d.peers : [], mie: Array.isArray(d.mie) ? d.mie : [],
@@ -163736,6 +163736,33 @@ function chatScInVistaP2P(){
   /* almeno un pezzo vero della lista: una riga, non il solo bordo */
   return Math.min(r.bottom, alta) - Math.max(r.top, 0) >= Math.min(40, Math.max(1, r.height));
 }
+/* LA CHAT E' DAVANTI A QUALCUNO? (30 dic 2026, cantiere
+   chat-avviso-pagina-aperta) Il ritiro lo dice al server, che solo
+   allora si tiene l'avviso «Hai un nuovo messaggio»: una pagina
+   dell'ordine lasciata aperta ritira da sola ogni cinque secondi, e
+   prima bastava quello a zittire tutto. Davanti = la pagina e' in vista
+   e la lista dei messaggi e' nello schermo; sul computer, dove una
+   finestra resta «in vista» anche dietro un'altra o a sedia vuota, ci
+   vuole anche un gesto da meno di due minuti (il telefono lo schermo lo
+   spegne da solo). Cambiata finestra (`blur`), il gesto non vale piu'. */
+const CHATSC_GESTO_MS = 120000;
+let p2pChatScGesto = Date.now();
+function chatScDavantiP2P(id){
+  if (chatScApertoP2P() !== id) return false;
+  if (typeof document === 'undefined') return true;
+  if (document.visibilityState !== 'visible' || !chatScInVistaP2P()) return false;
+  const pc = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
+  return !pc || Date.now() - p2pChatScGesto < CHATSC_GESTO_MS;
+}
+/* un gesto della persona. Chi torna davanti alla chat dopo un po' lo
+   dice subito, senza aspettare il battito */
+function chatScGestoP2P(){
+  const assente = Date.now() - p2pChatScGesto >= CHATSC_GESTO_MS;
+  p2pChatScGesto = Date.now();
+  if (!assente) return;
+  const id = chatScApertoP2P();
+  if (id && chatScDavantiP2P(id)) chatScRitiraP2P(id);
+}
 /* PURA: il richiamo. Vuoto dove il riquadro non c'e' */
 function chatScRichiamoHTML(o, c, sa){
   if (!chatScAccesaP2P(o) || !chatScServeP2P(o) || (sa && (sa.chiusa || sa.senzaAltro))) return '';
@@ -163953,8 +163980,15 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     if (p2pChatScScorre || !chatScApertoP2P()) return;
     p2pChatScScorre = setTimeout(() => { p2pChatScScorre = 0; chatScGuardataP2P(); }, 150);
   }, {capture: true, passive: true});
+  /* CHI E' DAVANTI (30 dic 2026): i gesti veri. Non `scroll`: la lista
+     scorre anche da sola a ogni messaggio che arriva */
+  for (const g of ['pointerdown', 'pointermove', 'wheel', 'touchmove', 'keydown'])
+    document.addEventListener(g, chatScGestoP2P, {capture: true, passive: true});
+  window.addEventListener('blur', () => { p2pChatScGesto = 0; });
+  window.addEventListener('focus', chatScGestoP2P);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
+    p2pChatScGesto = Date.now();
     chatScNovitaP2P();
     const aperto = chatScApertoP2P();
     if (aperto) chatScRitiraP2P(aperto);
