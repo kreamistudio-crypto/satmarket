@@ -38009,7 +38009,9 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   oppure una riga di `onchain_incasso` (tabella: tg_id, tipo
   `indirizzo`|`xpub`, valore, firma) scritta da `POST /api/onchain/incasso`
   ({tipo, valore, firma}; {tipo: 'barattolo'} la cancella; freno
-  `onchain_incasso`). LA FIRMA: il telefono firma
+  `onchain_incasso`). VALE L'ULTIMA SCELTA (#153): una xpub si scrive dopo
+  le letture in rete, e solo se `_onchain_incasso_in_corso` ha ancora il suo
+  segno; sennò 409 e nessun ordine toccato. LA FIRMA: il telefono firma
   `onchain_messaggio_destinazione` («barattolo/onchain/incasso/v1», rete,
   tipo, valore) con la chiave `/2/0` del conto del 2-di-3
   (`onchainFirmaDestinazione`, r||s di @scure/bip32); il server la verifica

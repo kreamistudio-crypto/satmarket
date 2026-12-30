@@ -15349,6 +15349,7 @@
   "). {}, e il vincitore lo sceglie il primo blocco Bitcoin dopo la chiusura.": "). {}, und den Gewinner bestimmt der erste Bitcoin-Block nach dem Ende.",
   "Prima accendi l'on-chain": "Schalte zuerst on-chain ein",
   "La scelta non è firmata dal tuo seme: rifalla da questo telefono": "Die Wahl ist nicht mit deinem Seed signiert: Mach sie auf diesem Handy neu",
+  "Nel frattempo hai cambiato dove ricevere: vale l'ultima scelta, questa chiave non è stata salvata": "Du hast inzwischen geändert, wo du empfängst: Es gilt die letzte Wahl, dieser Schlüssel wurde nicht gespeichert",
   "Con chi? Manca la controparte": "Mit wem? Die Gegenseite fehlt",
   "Qualcun altro ti ha preceduto su questo annuncio: riprova tra poco": "Jemand war bei dieser Anzeige schneller: Versuch es gleich erneut",
   "{}. Il compratore ha pagato on-chain e ora la rete deve confermarlo (di solito fra dieci minuti e un'ora). L'oggetto è prenotato per lui.": "{}. Der Käufer hat on-chain bezahlt und jetzt muss das Netzwerk es bestätigen (meist zwischen zehn Minuten und einer Stunde). Der Artikel ist für ihn reserviert.",

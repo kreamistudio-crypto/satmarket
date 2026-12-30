@@ -164511,6 +164511,15 @@ async def onchain_xpub(req: Request, x_tg_init_data: str = Header(""),
     return {"ok": True}
 
 
+# (30 dic 2026, #153) VALE L'ULTIMA SCELTA. Il salvataggio di una xpub
+# aspetta la rete (`onchain_xpub_aggiorna_base`) e si scrive dopo: qui sta
+# il segno di quello in corso, uno per persona. Una scelta piu' recente lo
+# cambia o lo toglie, e chi torna dalla rete senza trovare il suo non
+# scrive niente. In memoria: il processo e' uno solo, e un riavvio porta
+# via anche i salvataggi a meta'.
+_onchain_incasso_in_corso: dict = {}     # tg_id -> object()
+
+
 @app.post("/api/onchain/incasso")
 async def onchain_incasso_scegli(req: Request, x_tg_init_data: str = Header(""),
                                  barattolo_sessione: str = Cookie("")):
@@ -164534,6 +164543,7 @@ async def onchain_incasso_scegli(req: Request, x_tg_init_data: str = Header(""),
     con = _onchain_db()
     try:
         if tipo == "barattolo":
+            _onchain_incasso_in_corso.pop(user["id"], None)
             con.execute("DELETE FROM onchain_incasso WHERE tg_id=?",
                         (user["id"],))
             con.commit()
@@ -164551,9 +164561,16 @@ async def onchain_incasso_scegli(req: Request, x_tg_init_data: str = Header(""),
             raise HTTPException(400, "La scelta non è firmata dal tuo seme: "
                                      "rifalla da questo telefono")
         if tipo == "xpub":
+            mio = _onchain_incasso_in_corso[user["id"]] = object()
             # fin dove il wallet l'ha gia' usata (3 nov 2026): PRIMA di
             # riempire gli ordini in attesa, che prendono il prossimo indice
             await onchain_xpub_aggiorna_base(valore)
+            # da qui al commit nessun await: nessuno si infila in mezzo
+            if _onchain_incasso_in_corso.get(user["id"]) is not mio:
+                raise HTTPException(409, "Nel frattempo hai cambiato dove "
+                                         "ricevere: vale l'ultima scelta, "
+                                         "questa chiave non è stata salvata")
+        _onchain_incasso_in_corso.pop(user["id"], None)
         adesso = int(time.time())
         con.execute(
             "INSERT INTO onchain_incasso(tg_id, tipo, valore, firma, creato,"

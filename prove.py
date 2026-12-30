@@ -243034,6 +243034,58 @@ def prove_onchain_promemoria():
            "await _notifica_p2p_onchain(o, chi, testo, _p2p_onchain_bottone(o))" in ronda))
 
 
+def prove_incasso_un_salvataggio():
+    """«FIRMA E SALVA» RESTA FERMO FINCHE' SALVA (30 dic 2026, #153): il
+    controllo del campo lo riaccendeva a salvataggio in corso, e una
+    seconda scelta partiva sopra la prima. Le funzioni vere del telefono
+    in node; l'ordine fra due scelte lo tiene il server
+    (`collaudo_onchain_incasso`)."""
+    print("\n[«Firma e salva» fermo finché il salvataggio non è finito]")
+    mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
+    banco = """
+const API_BASE = '', authHdr = () => '', haptic = () => {}, toast = () => {}, fmt = String, esc = String;
+const nodi = {ocProfValore: {value: 'tpubA'}, ocProfEsito: {innerHTML: '', style: {}},
+              ocProfSalva: {disabled: false, innerHTML: 'Firma e salva'}};
+const el = id => nodi[id] || null;
+const onchainRete = () => ({}), onchainSembraSegreto = () => false, onchainTipoIncollato = () => 'indirizzo';
+const onchainNormaDestinazione = (t, v) => v, onchainAccendiDaSolo = async () => {}, onchainSemeLocale = () => 'a b c';
+const caricaBitcoin = async () => ({}), onchainFirmaDestinazione = async () => 'f', accorciaIncassoOnchain = v => v;
+const renderIncassoOnchainProfilo = () => {}, renderChecklist = () => {}, vistaAttivaP2P = () => '';
+let onchainIncassoGiro = 0, onchainIncassoInCorso = false, onchainSrv = null, myOnchainIncasso = '', myOnchainIncassoVista = '';
+let libera, salvataggi = 0;
+globalThis.fetch = async url => {
+  if (url.endsWith('/controlla')) return {ok: true, json: async () => ({ok: true, usato: false})};
+  salvataggi++;
+  await new Promise(r => { libera = r; });
+  return {ok: true, json: async () => ({})};
+};
+""" + _fn_js(mini, "function onchainAttesa(btn, testo){") + "\n" \
+        + _fn_js(mini, "async function onchainIncassoGuarda(pref){") + "\n" \
+        + _fn_js(mini, "async function onchainIncassoSalva(btn, pref){") + """
+const respiro = () => new Promise(r => setTimeout(r, 5));
+(async () => {
+  const b = nodi.ocProfSalva;
+  const primo = onchainIncassoSalva(b, 'ocProf');
+  await respiro();
+  nodi.ocProfValore.value = 'tb1altro';
+  await onchainIncassoGuarda('ocProf');
+  const durante = b.disabled;
+  const secondo = onchainIncassoSalva(b, 'ocProf');
+  await respiro();
+  const partiti = salvataggi;
+  libera(); await primo; await secondo;
+  console.log(JSON.stringify({durante, partiti, dopo: b.disabled, scritta: b.innerHTML}));
+})();
+"""
+    r = _node_banco(banco)
+    if r is None:
+        salta("«Firma e salva» fermo mentre salva", "node non c'e'")
+        return
+    prova("mentre salva il tasto resta fermo anche se si riscrive nel campo, un "
+          "secondo tocco non parte, e alla fine si riaccende",
+          {"durante": True, "partiti": 1, "dopo": False, "scritta": "Firma e salva"}, r)
+
+
 def prove_onchain_rimborso_liscio():
     """IL RIMBORSO ON-CHAIN CHE NON SI INCAGLIA (17 nov 2026, cantiere
     onchain-rimborso-liscio; un utente all'assistenza: «la persona che ha
@@ -285188,6 +285240,7 @@ def main():
     prove_onchain_promemoria,
     prove_onchain_txid_moneta,
     prove_chat_onchain,
+    prove_incasso_un_salvataggio,
     prove_onchain_rimborso_liscio,
     prove_onchain_tempo_bonifico,
     prove_onchain_ritiro,
