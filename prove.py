@@ -232029,6 +232029,65 @@ def prove_cerco_canali():
           "zona" in pezzo("_caption_canale_cerco") or "dettagli" in pezzo("_caption_canale_cerco").lower())
 
 
+def _prove_premi_riletti(mini):
+    """IL CARRELLO E LA CASSA RILEGGONO I PREMI (30 dic 2026, #155): uno
+    maturato ad app aperta si vede e si sceglie senza riaprirla."""
+    prova("i premi si rileggono entrando nel carrello e in cassa, da ogni strada",
+          True, "if ((view==='pacco' || view==='acquisto') && typeof rileggiPremi "
+          "=== 'function') rileggiPremi();"
+          in pezzo_js(mini, "function go(view){", "\n}\n"))
+    fz = lambda a: pezzo_js(mini, a, "\n}\n") + "\n}\n"
+    js = ("const esc = s => String(s), API_BASE = '/api', authHdr = () => 'io', haptic = () => {};\n"
+          "let DEMO = false, VETRINA = false, myTgId = 111, premiUsati = {}, premiGiro = 0,"
+          " paccoPremioNegozio = 'neg222';\n"
+          "const A = {negozio:'neg222', premio:'le chips', soglia:100}, B = {negozio:'neg222', premio:'la bruschetta', soglia:200};\n"
+          "let mieiPremiDaRiscuotere = [A];\n"
+          "const N = {paccoPremio:{innerHTML:'prima'}, acqPremi:{innerHTML:'prima'}}, el = i => N[i];\n"
+          "const negoziDellaCassa = () => ['neg222'];\n"
+          "const CHIESTE = []; let risposta;\n"
+          "const fetch = (u, o) => { CHIESTE.push([u, o.headers['X-Tg-Init-Data']]); return risposta(); };\n"
+          "const si = premi => async () => ({ok:true, json: async () => ({premi})});\n"
+          + fz("function premiDaRiscuotereDi(negozio){")
+          + fz("function premioChiave(p){").split("\n", 1)[0] + "\n"
+          + fz("function premioScelto(negozio){")
+          + "function premioUsato(p){ return premioScelto(p.negozio) === premioChiave(p); }\n"
+          + fz("function rigaPremioOmaggio(negozio, casella){")
+          + fz("function premiCassaHtml(){") + fz("async function rileggiPremi(){") +
+          "const foto = () => [mieiPremiDaRiscuotere.map(p => p.soglia), N.paccoPremio.innerHTML.split('Premio da riscuotere:').length - 1,"
+          " N.acqPremi.innerHTML.includes('Scegli il premio'), {...premiUsati}];\n"
+          "(async () => { const f = {};\n"
+          "risposta = async () => { throw new Error('rete'); }; await rileggiPremi(); f.muta = [foto(), N.acqPremi.innerHTML];\n"
+          "risposta = async () => ({ok:false, json: async () => ({premi:[]})}); await rileggiPremi(); f.no = [foto(), N.acqPremi.innerHTML];\n"
+          "risposta = si([A, B]); await rileggiPremi(); f.due = foto();\n"
+          "premiUsati = {neg222:'neg222:200'}; await rileggiPremi(); f.scelta = foto();\n"
+          "premiUsati = {neg222:''}; await rileggiPremi(); f.nessuno = foto();\n"
+          "premiUsati = {neg222:'neg222:200'}; risposta = si([A]); await rileggiPremi(); f.sparito = foto();\n"
+          "let apri; risposta = () => new Promise(r => { apri = r; }); const vecchio = rileggiPremi();\n"
+          "risposta = si([A, B]); await rileggiPremi(); apri({ok:true, json: async () => ({premi:[]})}); await vecchio; f.tardi = foto()[0];\n"
+          "risposta = () => new Promise(r => { apri = r; }); const altrui = rileggiPremi(); myTgId = 333;"
+          " apri({ok:true, json: async () => ({premi:[]})}); await altrui; f.altrui = foto()[0];\n"
+          "f.chieste = CHIESTE[0]; const n = CHIESTE.length; VETRINA = true; await rileggiPremi(); f.vetrina = CHIESTE.length - n;\n"
+          "console.log(JSON.stringify(f)); })();\n")
+    r = _node_banco(js)
+    if r is None:
+        salta("i premi riletti in node", "node non c'e'")
+        return
+    prova("...dalla porta sua, con la sua firma", ["/api/me/premi-da-riscuotere", "io"],
+          r.get("chieste"))
+    prova("...rete muta o un no del server: resta quel che si vedeva",
+          [[[[100], 0, False, {}], "prima"]] * 2, [r.get("muta"), r.get("no")])
+    prova("...il secondo premio: due righe nel carrello, la scelta in cassa",
+          [[100, 200], 2, True, {}], r.get("due"))
+    prova("...la scelta gia' fatta resta, «Nessuno» compreso",
+          [{"neg222": "neg222:200"}, {"neg222": ""}],
+          [(r.get("scelta") or [{}])[-1], (r.get("nessuno") or [{}])[-1]])
+    prova("...il premio scelto non c'e' piu': si torna alla scelta di serie",
+          [[100], 1, False, {}], r.get("sparito"))
+    prova("...la risposta vecchia che arriva dopo, o di un altro account, si butta",
+          [[100, 200], [100, 200]], [r.get("tardi"), r.get("altrui")])
+    prova("...in vetrina, senza account, non si chiede niente", 0, r.get("vetrina"))
+
+
 def prove_premi_fedelta():
     """I PREMI FEDELTA' DEL NEGOZIO (17 nov 2026, cantiere premi-fedelta,
     scelta di Andrea sulla scheda: «Sì, premi del negozio»). Qui i pezzi
@@ -232878,7 +232937,8 @@ def prove_premi_fedelta():
     prova("la riga sta nel carrello e nella cassa, fuori dal totale", True,
           'id="paccoPremio"' in mini
           and "pr.innerHTML = rigaPremioOmaggio(" in mini
-          and "${articoli}${negoziDellaCassa().map(n => rigaPremioOmaggio(n, true)).join('')}${accQta}" in mini)
+          and "${articoli}<div id=\"acqPremi\">${premiCassaHtml()}</div>${accQta}" in mini)
+    _prove_premi_riletti(mini)
     prova("la tendina: il prezzo nella valuta delle soglie, l'altra ≈",
           ["20000 sats", "≈ 20,00 €", "12,50 €", "≈ 12500 sats", "", ""],
           r.get("prezziVivi"))
