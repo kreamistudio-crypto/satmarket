@@ -700,7 +700,7 @@ Le commissioni del mercatino: Barattolo non prende commissioni, né a chi vende 
 <!-- pezzo libro-111 | libro -->
 ## Libro · Vendere nel mercatino (13/37)
 
-Il cassetto «Pagamento al venditore» (dal 7 dicembre 2026): nella pagina di un ordine del mercatino tutto quello che riguarda il pagamento a chi vende sta in UN cassetto, chiuso di serie: fuori il titolo («💸 In pagamento al venditore», «✅ Pagamento al venditore», o «⚡/₿ Pagamento al venditore» prima della conferma) e lo stato («arrivato ✓», «in volo»…); dentro, in fila, la via (Lightning, on-chain o lo swap), la frase, la linea del tempo coi passi, e per gli ordini on-chain il riquadro del 2-di-3 (con «Vedi la transazione» e «Com'è fatto questo 2-di-3»), per chi vende in Lightning il pannello dell'indirizzo Lightning o della fattura. Si apre da solo quando c'è qualcosa da fare (la seconda firma, firmare un rimborso, scegliere dove ricevere, lo swap, una fattura nuova). Quando un ordine on-chain va in rimborso (reso o disputa vinta da chi ha comprato), lo stesso cassetto si chiama «↩️ Rimborso a chi ha comprato» ed è aperto: i sats tornano a chi ha comprato, non vanno a chi vende. Su un ordine pagato on-chain dice «via on-chain ₿» (fino al 7 dicembre diceva per sbaglio «via Lightning ⚡», ma i sats uscivano comunque on-chain).
+Il cassetto «Pagamento al venditore» (dal 7 dicembre 2026): nella pagina di un ordine del mercatino tutto quello che riguarda il pagamento a chi vende sta in UN cassetto, chiuso di serie: fuori il titolo («💸 In pagamento al venditore», «✅ Pagamento al venditore», o «⚡/₿ Pagamento al venditore» prima della conferma), sotto il titolo la via, cioè se i sats arrivano on-chain o in Lightning («via on-chain ₿», «via Lightning ⚡», o «via lo swap, al tuo indirizzo bitcoin»: dal 30 dicembre 2026 si legge senza aprire il cassetto, anche a ordine concluso), e lo stato («arrivato ✓», «in volo»…); dentro, in fila, la frase, la linea del tempo coi passi, e per gli ordini on-chain il riquadro del 2-di-3 (con «Vedi la transazione» e «Com'è fatto questo 2-di-3»), per chi vende in Lightning il pannello dell'indirizzo Lightning o della fattura. Si apre da solo quando c'è qualcosa da fare (la seconda firma, firmare un rimborso, scegliere dove ricevere, lo swap, una fattura nuova). Quando un ordine on-chain va in rimborso (reso o disputa vinta da chi ha comprato), lo stesso cassetto si chiama «↩️ Rimborso a chi ha comprato» ed è aperto: i sats tornano a chi ha comprato, non vanno a chi vende. Su un ordine pagato on-chain dice «via on-chain ₿» (fino al 7 dicembre diceva per sbaglio «via Lightning ⚡», ma i sats uscivano comunque on-chain); se chi vende l'ha incassato in Lightning con lo swap, lui legge «via Lightning ⚡». «Come capisco se un ordine concluso è stato pagato on-chain o in Lightning?»: apri l'ordine da «Ordini», la riga sotto «✅ Pagamento al venditore» lo dice; se è on-chain tocca il cassetto e dentro trovi «Vedi la transazione».
 
 Quando qualcuno chiede delle commissioni, tieni sempre separati il mercatino (zero commissioni di Barattolo, solo quelle della rete) e lo scambio P2P (la commissione del coordinatore, spiegata più sotto). Mescolarli confonde.
 
@@ -6085,3 +6085,11 @@ frase: Nel P2P e in $₿aratto si paga anche in XAUT (Tether Gold, l'oro di Teth
 dove: P2P → «Pubblica» → la valuta in cima; in cassa $₿aratto, «Crypto ▾».
 leva: P2P_XAUT_ATTIVO (con P2P_MONETE_NUOVE_ATTIVO)
 pubblico: sì
+
+<!-- pezzo novita-415 | novita -->
+## Novità · 2026-12-30 · via-del-pagamento-fuori
+
+frase: Nell'ordine del mercatino leggi subito se i sats sono arrivati on-chain o in Lightning, anche a ordine concluso: la riga sta sotto «Pagamento al venditore», senza aprire niente.
+dove: Ordini → un ordine concluso → la riga sotto «✅ Pagamento al venditore».
+leva: nessuna
+pubblico: no

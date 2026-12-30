@@ -8714,7 +8714,8 @@ def prove_in_pagamento():
         prova("le parole del client girano davvero: 21 casi, nessun errore",
               (21, ""), (len(righe), (out.stderr or "")[:200]))
         # (7 dic 2026) lo stadio dentro il cassetto: la pillola sta fuori
-        # (nel sommario), dentro la via, la frase e la linea del tempo
+        # (nel sommario), dentro la frase e la linea del tempo; la via dal
+        # 30 dic (#156) sta fuori anche lei
         prova("lo stadio del pagamento e' il DENTRO del cassetto, in tutti i 21 casi",
               21, sum(1 for r in righe
                       if r[5].strip().startswith('<div class="pag-stadio"')
@@ -8771,6 +8772,16 @@ def prove_in_pagamento():
                   (cs[0].count("<details"), " open" in apre(cs[0]), "pag-evidenza" in apre(cs[0]),
                    cs[0].index("</summary>") < cs[0].index('class="pag-stadio"')
                    < cs[0].index("OC"), "arrivato" in cs[0][:cs[0].index("</summary>")]))
+            # (#156, 30 dic 2026) chi vende, a ordine concluso: «non lo
+            # trovo scritto da nessuna parte». La via si legge a cassetto
+            # CHIUSO, e dentro non si ripete
+            prova("cassetto: a ordine concluso la via si legge da CHIUSO, una volta sola",
+                  (True, 1, "via on-chain ₿"),
+                  ("via on-chain ₿" in cs[0][:cs[0].index("</summary>")],
+                   cs[0].count("pag-via"),
+                   cs[0].partition('class="pag-via">')[2].split("<")[0]))
+            prova("cassetto: prima della conferma la via la dice il titolo, senza riga in piu'",
+                  (0, 0), (cs[1].count("pag-via"), cs[4].count("pag-via")))
             prova("cassetto: col tasto della seconda firma si apre da solo, in evidenza",
                   (True, True), (" open" in apre(cs[1]), "pag-evidenza" in apre(cs[1])))
             prova("cassetto: la fattura che serve a chi vende lo apre",
@@ -8795,11 +8806,21 @@ def prove_in_pagamento():
         vende = dict(next(c for c in casi if c["role"] == "seller"), id=7)
         compra = dict(next(c for c in casi if c["role"] == "buyer"), id=8)
         sopra = dict(vende, pagamento=dict(vende["pagamento"], via="onchain"))
+        # (#156) lo swap fatto dal SERVER, e il giro contrario: l'ordine
+        # on-chain che chi vende ha incassato in Lightning
+        auto = dict(vende, id=9, state="released",
+                    swapAutoRitirato={"txid": "ab12", "rete": "bitcoin"},
+                    pagamento=dict(vende["pagamento"], passo="arrivato"))
+        incassa = dict(sopra, id=10, onchain={"incasso_tipo": "cambio"})
+        paga = dict(incassa, id=11, role="buyer")
         js2 = ("const esc = s => String(s); const fmt = n => String(n);\n"
                "const swapDiOrdine = id => id === 7 ? {fornitore: 'satsrouting'} : null;\n"
                + mini[i:j] + "\nconsole.log(JSON.stringify("
-               + json.dumps([vende, compra, sopra]) + ".map(o => "
-               "(pannelloPagamento(o).match(/<span class=\"pag-via\">([^<]*)</) || [])[1])));\n")
+               + json.dumps([vende, compra, sopra, auto, incassa, paga]) + ".map(o => "
+               "'via ' + viaPagamento(o)).concat("
+               + json.dumps([auto, dict(auto, swapAutoRitirato={"txid": "ab12", "rete": "testnet"}),
+                             dict(auto, swapAutoRitirato=None)])
+               + ".map(o => (pannelloPagamento(o).match(/href=\"([^\"]*)\"/) || [])[1] || ''))));\n")
         with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False,
                                          encoding="utf-8") as f:
             f.write(js2)
@@ -8812,7 +8833,38 @@ def prove_in_pagamento():
         prova("col cambio la riga dice «al tuo indirizzo bitcoin», "
               "senza resta «Lightning ⚡», e on-chain resta on-chain",
               ["via lo swap, al tuo indirizzo bitcoin", "via Lightning ⚡",
-               "via on-chain ₿"], vie)
+               "via on-chain ₿"], vie[:3])
+        prova("lo swap automatico a chi vende dice il suo indirizzo bitcoin; "
+              "l'on-chain incassato con lo swap e' Lightning per chi vende e "
+              "on-chain per chi compra",
+              ["via lo swap, al tuo indirizzo bitcoin", "via Lightning ⚡",
+               "via on-chain ₿"], vie[3:6])
+        prova("...e la transazione dello swap resta raggiungibile a ordine "
+              "concluso (solo sulla rete vera)",
+              ["https://mempool.space/tx/ab12", "", ""], vie[6:])
+        # il server: solo le righe di chi vende, solo gli swap ritirati,
+        # e senza la tabella (nessuno swap mai nato) non si rompe niente
+        import sqlite3
+        srv = {"sqlite3": sqlite3, "swap_rete": lambda: "bitcoin",
+               "SWAP_AUTO_RITIRATO": "ritirato"}
+        exec(pezzo("swap_auto_di_ordini"), srv)
+        c2 = sqlite3.connect(":memory:")
+        rr = [{"id": 1, "venditore_id": 5}, {"id": 2, "venditore_id": 5},
+              {"id": 3, "venditore_id": 6}]
+        srv["swap_auto_di_ordini"](c2, rr, 5)
+        prova("swap automatico: senza tabella le righe restano com'erano", [2, 2, 2],
+              [len(r) for r in rr])
+        c2.execute("CREATE TABLE swap_auto(indice INTEGER, ordine_id INTEGER, "
+                   "stato TEXT, ritiro_txid TEXT)")
+        c2.executemany("INSERT INTO swap_auto VALUES (?,?,?,?)",
+                       [(1, 1, "ritirato", "aa"), (2, 2, "nato", ""), (3, 3, "ritirato", "cc")])
+        srv["swap_auto_di_ordini"](c2, rr, 5)
+        c2.close()
+        prova("swap automatico: il dato esce solo a chi vende, e solo a ritiro fatto",
+              [{"txid": "aa", "rete": "bitcoin"}, None, None],
+              [r.get("swap_auto_ritirato") for r in rr])
+        prova("...e miei_ordini lo chiede", True,
+              '"swap_auto_di_ordini", lambda' in pezzo("miei_ordini"))
         tutte = {(r[0], r[1], r[2]): r for r in righe}
         prova("nessuna frase esce con un «undefined» dentro", [],
               [k for k, r in tutte.items() if "undefined" in r[4] + r[5]])
