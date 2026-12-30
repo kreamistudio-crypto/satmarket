@@ -28716,6 +28716,9 @@ function maggiorenne18(){
   try { return localStorage.getItem(CHIAVE_18) === '1'; } catch(e){ return false; }
 }
 function velato18(l){ return !!(l && l.adulti) && !maggiorenne18(); }
+/* la FOTO si copre su tutto il velato tranne gli alcolici (#148): quelli
+   si vedono, e i 18 anni li chiedono lo stesso prima della scheda */
+function fotoVelata18(l){ return velato18(l) && !l.alcolico; }
 /* articolo PER ADULTI (non i «solo maggiorenni»), detto il «sì» o no:
    fuori da home e canali, quindi niente «🚀 Promuovi» (7 dic 2026) */
 function perAdulti18(l){ return !!(l && l.adulti) && l.adultiPerche !== 'maggiorenni'; }
@@ -28935,6 +28938,7 @@ function mapListing(a){
        Vendi (l'interruttore) e al tasto dei moderatori. Un server di ieri
        non manda niente: nessun velo, un'assenza e non una bugia. */
     adulti:!!a.adulti, adultiPerche:a.adulti_perche||'',
+    alcolico:!!a.alcolico,
     adultiVend:!!a.adulti_venditore,
     adultiMod: typeof a.adulti_moderatore === 'number' ? a.adulti_moderatore : -1,
     /* le date della riga «pubblicato/aggiornato N giorni fa» del
@@ -31905,7 +31909,7 @@ function szCardBottega(l){
 const sezFoto = (l, mini) => (mini ? (l.thumbs && l.thumbs[0]) : null) || (l.photos && l.photos[0]) || '';
 /* un annuncio 18+ nelle sezioni non mostra la foto: il velo sfocato e'
    solo della card del Market (`velata18`), qui basta il cartello */
-const sezImg = (src, l) => (src && !l.adulti)
+const sezImg = (src, l) => (src && (!l.adulti || l.alcolico))
   ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`
   : `<span class="sz-emoji">${l.adulti ? '🔞' : (l.emoji || '📦')}</span>`;
 const sezStelle = l => l.rating ? `★ ${String(Math.round(l.rating * 10) / 10).replace('.', ',')}` : '';
@@ -39495,7 +39499,7 @@ function cardMensolaHTML(l){
      restano i «solo maggiorenni» (alcol, tabacco…), e chi non ha detto
      i 18 anni non vede ne' la foto ne' la frase: al posto della foto il
      bollo, al posto della frase le parole della card velata */
-  const v18 = velato18(l);
+  const v18 = fotoVelata18(l);
   /* NIENTE BARATTOLINO (8 dic 2026 pomeriggio, Andrea: «levami di nuovo
      i barattolini con il numero a fianco nelle card della mensola,
      perché danno solo fastidio [...] uno se vuole se lo mette nel
@@ -41231,7 +41235,7 @@ const cardHTML = l => {
   /* «$₿aratto scontato» (22 dic 2026): la riga nel cartellino del prezzo */
   const sbs = sbarattoConSconto(l);
   /* il velo 18+ (7 dic 2026): foto sfocata col bollo, titolo coperto */
-  const v18 = velato18(l);
+  const v18 = fotoVelata18(l);
   const rif = bottoneRifornisci(l);
   const jar = rif ? ''
     : bottoneJar(l, 'card-jar', 16, 'event.stopPropagation();');
@@ -47748,7 +47752,7 @@ async function sezioneAltriOggetti(l){
   /* le miniature delle card (thumbs), la foto piena se manca: chi non
      ha foto (l'emoji di serie) resta fuori, il riquadro non mente */
   /* (velo 18+, 7 dic 2026) le foto di un articolo velato non entrano */
-  const foto = altri.filter(x => !velato18(x))
+  const foto = altri.filter(x => !fotoVelata18(x))
                     .map(x => (x.thumbs && x.thumbs[0]) || (x.photos && x.photos[0]) || '')
                     .filter(Boolean).slice(0, 4);
   corpo.insertAdjacentHTML('beforeend', `
@@ -49224,7 +49228,7 @@ function toggleValuta(oSb){
    ritocco. */
 function facciaMini(x, qta){
   /* (velo 18+, 7 dic 2026) la foto di un articolo velato non si mostra */
-  const v18 = x && velato18(x);
+  const v18 = x && fotoVelata18(x);
   const t = x && !v18 && ((x.thumbs && x.thumbs[0]) || (x.photos && x.photos[0]) || '');
   /* `data-sbircia` solo dove c'e' una foto da aprire (vedi LA SBIRCIATA):
      l'emoji resta un francobollo e basta. Il titolo che spunta col

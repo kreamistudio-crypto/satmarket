@@ -106206,3 +106206,16 @@ PERCHÉ UN GIRO SOLO DOPO L'ARRAY DELLE FORME, e non sette campi copiati: i banc
 FUORI. Contanti, PayCode, posta, USDT e monete; i metodi dal nome sconosciuto; il campo unico «Dove vuoi gli euro» degli scambi on-chain (aggiungerla lì romperebbe il «Copia» sull'IBAN in una riga sola: se serve, è un cantiere suo); la verifica che la causale sia stata usata.
 
 PROVATO. `prove_causale_sepa` (invio e riquadro veri, metodo per metodo) e due schermate locali a 390 px. DA GUARDARE. Se la causale lunga di un metodo (Wise ha limiti suoi) viene troncata dal servizio.
+
+## 29 dic 2026 — VM18: gli alcolici hanno la foto nitida (#148)
+
+- COSA: un «solo maggiorenni» per il solo alcol esce con `alcolico` vero
+  (`solo_alcolici`, parole in `ALCOLICI_PAROLE`): foto nitida in card, mensola,
+  sezioni, francobolli, riquadro del negozio e widget. Resta `adulti`, col
+  perché 'maggiorenni': la conferma dei 18 anni prima della scheda non cambia.
+- PERCHÉ così: un campo in più invece di un quarto «perché», che avrebbe
+  toccato mensola, promozioni e moderatori.
+- RESTANO SFOCATI: alcol insieme a tabacco, svapo, CBD o softair; il 18+
+  dichiarato da chi vende o dal moderatore (è «articolo per adulti», e il
+  server non sa se è una bottiglia).
+- PROVATO: prove mirate, cinque collaudi, schermate a 390 px prima/dopo.
