@@ -17664,7 +17664,7 @@ body.ospite #view-profilo .grp:not(#grpSupporto),body.ospite #profiloTestata,bod
   /* (#156) «fallito: serve una fattura nuova» su una riga sola schiacciava
      il titolo a due lettere per riga: qui la pillola va a capo */
   .pag-cass > summary .pag-stato.gesto{white-space:normal;border-radius:14px;text-align:center;flex:0 1 auto}
-  .pag-cass > summary .pag-cass-tit:has(+ .gesto){flex:1 0 130px}
+  .pag-cass > summary .pag-cass-tit.stretto{flex:1 0 130px}
   .pag-cass-fr{color:var(--muted);font-size:18px;line-height:1;transition:transform .2s}
   .pag-cass[open] > summary .pag-cass-fr{transform:rotate(90deg)}
   @media (prefers-reduced-motion:reduce){ .pag-cass-fr{transition:none} }
@@ -64921,7 +64921,7 @@ function cassettoPagamento(o, s){
   return `
     <details class="payout pag-cass${daFare ? ' pag-evidenza' : ''}" id="cassettoPagamento"${aperto ? ' open' : ''}
       ontoggle="pagCassAperti['${k}'] = this.open">
-      <summary><span class="pag-cass-tit">${tit}${p && !rimborso ? `<span class="pag-via">via ${viaPagamento(o)}</span>` : ''}</span>${pillola}<span class="pag-cass-fr" aria-hidden="true">›</span></summary>
+      <summary><span class="pag-cass-tit${p && p.passo!=='arrivato' && p.gesto_venditore ? ' stretto' : ''}">${tit}${p && !rimborso ? `<span class="pag-via">via ${viaPagamento(o)}</span>` : ''}</span>${pillola}<span class="pag-cass-fr" aria-hidden="true">›</span></summary>
       ${st}${oc}${ln}
     </details>`;
 }
