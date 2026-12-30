@@ -106275,3 +106275,9 @@ CURATE CON LEI, perché fuori dal cassetto peserebbero di più. (1) Lo swap auto
 SCARTATO. Aprire il cassetto a ordine concluso: Andrea lo vuole chiuso. Il link alla transazione fuori: un link dentro un sommario che si tocca per aprire fa sbagliare dito, e dentro c'è già.
 RESTA. Gli ordini pagati prima che nascesse la linea del tempo (set 2026) non hanno il cassetto.
 PROVATO. `prove_in_pagamento` con controprove, la pagina vera in Chromium a 320 e 360 px. MAI: un telefono vero, l'ordine #385, uno swap automatico vero.
+
+## Il carrello e la cassa rileggono i premi fedeltà (30 dic 2026, #155; Andrea: il bot gli diceva due premi, il carrello ne mostrava uno)
+COSA. I premi da riscuotere arrivavano al telefono solo con `/api/me`, all'apertura dell'app: quello maturato ad app aperta non si vedeva e non si poteva scegliere, e uno già usato restava lì. Ora si rileggono entrando nel carrello e in cassa, da una porta piccola (`GET /api/me/premi-da-riscuotere`), chiamata da `go()`: vale anche per il gesto indietro.
+DECISO. Si ridisegna solo la riga dei premi, mai la cassa intera: chi scrive l'indirizzo non perde niente. La scelta già fatta resta; se quel premio non c'è più si torna al primo. Rete muta: resta quel che si vedeva. Nessun testo nuovo, e la regola «uno per ordine» non cambia.
+SCARTATO. Rileggere `/api/me`: è la busta intera, e butta le bozze dei cassetti del Profilo. Rileggere anche a ogni scheda aperta: una richiesta in più per ogni annuncio guardato; la nota della scheda si aggiorna dopo il primo passaggio dal carrello o dalla cassa.
+PROVATO. `_prove_premi_riletti` (sei rotture apposta, tutte rosse), `collaudo_premi_fedelta` col server vero, e nel browser a 390 e 1280: secondo premio maturato ad app aperta, carrello, cassa, scelta che resta. MAI: su un telefono, dentro Telegram.

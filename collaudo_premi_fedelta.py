@@ -322,6 +322,25 @@ def main():
           [("La candela", "neg222", 1)],
           [(p["premio"], p["negozio"], p.get("annuncio_id"))
            for p in mc["premi_da_riscuotere"]])
+    soli = lambda chi: SRV.miei_premi_da_riscuotere(
+        x_tg_init_data=testata(chi), barattolo_sessione="")["premi"]
+    prova("(#155) la porta del carrello: gli stessi premi di /api/me, a chi "
+          "bussa e a nessun altro", (mc["premi_da_riscuotere"], [], []),
+          (soli(COMPRA), soli(ALTRO), soli(VENDE)))
+    # un secondo premio che matura dopo: la porta lo dice subito
+    con = sqlite3.connect(db)
+    con.execute("INSERT INTO premi_fedelta_maturati(compratore_id, venditore_id, "
+                "soglia_eur, premio, maturato_il, valuta, annuncio_id) "
+                "VALUES(?,?,10000,'il segnalibro',1,'sats',0)", (COMPRA, VENDE))
+    con.commit()
+    prova("...il secondo premio appena maturato c'e' subito",
+          ["il segnalibro", "La candela"], [p["premio"] for p in soli(COMPRA)])
+    con.execute("DELETE FROM premi_fedelta_maturati WHERE premio='il segnalibro' "
+                "AND maturato_il=1")
+    con.commit()
+    con.close()
+    rifiuto("...senza account: no", 401, lambda: SRV.miei_premi_da_riscuotere(
+        x_tg_init_data="", barattolo_sessione=""))
     v = vetrina(COMPRA)
     prova("la vetrina al cliente: in sats, quanto ha speso, cosa riscuote", (
         "sats", SATS_COMPRA, False, "La candela", 1), (

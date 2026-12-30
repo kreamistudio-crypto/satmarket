@@ -93248,6 +93248,20 @@ def premi_da_riscuotere(con, compratore_id: int,
     return fuori
 
 
+@app.get("/api/me/premi-da-riscuotere")
+def miei_premi_da_riscuotere(x_tg_init_data: str = Header(""),
+                             barattolo_sessione: str = Cookie("")):
+    """I premi da riscuotere di chi bussa, da soli (30 dic 2026, #155):
+    il carrello e la cassa li rileggono a ogni ingresso, e la busta
+    intera di /api/me sarebbe troppo per una riga."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    con = db()
+    try:
+        return {"premi": premi_da_riscuotere(con, user["id"])}
+    finally:
+        con.close()
+
+
 def premi_dell_ordine(con, ordine_id: int) -> list:
     """I premi attaccati a un ordine, in ordine di soglia (lista vuota
     se nessuno): le righe per gli avvisi del pagamento. Dall'8 dic 2026

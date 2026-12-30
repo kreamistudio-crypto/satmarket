@@ -35967,6 +35967,8 @@ function go(view){
   if (view==='contatta') renderContatta();
   if (view==='affari' || view==='cerco' || view==='dettaglio' || view==='contatta') contattaCarica();
   if (view==='affari') caricaOfferteCercoMie();
+  /* i premi fedelta' di adesso, nel carrello e in cassa (30 dic 2026, #155) */
+  if ((view==='pacco' || view==='acquisto') && typeof rileggiPremi === 'function') rileggiPremi();
   /* LA CACCIA A TAPPO (17 nov 2026): come l'assistenza, si richiede al
      server a ogni ingresso — tornando da un annuncio la pagina deve
      dire le occhiate di ADESSO */
@@ -48336,6 +48338,8 @@ function ctrlChiediInfo(){
 let acqDati = null;
 /* le caselle «🎀 Usa il premio» della cassa (12 dic 2026), vedi rigaPremioOmaggio */
 let premiUsati = {};
+/* il negozio di cui il carrello mostra i premi, per rileggiPremi */
+let paccoPremioNegozio = '', premiGiro = 0;
 /* {tipo:'mono'|'set', annuncioId, qta, offertaId,
     preventivo:null|risposta del server, via:'', punto:'',
     puntoAperto:false, errore:''} — puntoAperto e' lo stato del
@@ -50448,7 +50452,7 @@ function renderAcquisto(){
      interpolato, le partenze riunite) vive nei ferri condivisi
      barreCattura/barreCorri, qui sopra */
   const barraDa = barreCattura(box);
-  box.innerHTML = `${articoli}${negoziDellaCassa().map(n => rigaPremioOmaggio(n, true)).join('')}${accQta}${cassettoScelteAcquisto(d)}${fila}${tornaCarrello}${vie}${note}${cassettoDomandeAcquisto(d)}${cassettoNota}${prest ? notaPrestitoCassa(primo) : cassettoCodice}
+  box.innerHTML = `${articoli}<div id="acqPremi">${premiCassaHtml()}</div>${accQta}${cassettoScelteAcquisto(d)}${fila}${tornaCarrello}${vie}${note}${cassettoDomandeAcquisto(d)}${cassettoNota}${prest ? notaPrestitoCassa(primo) : cassettoCodice}
     <div class="section-label conto-tit">Il conto${toggleValuta(sbLegato)}</div>
     <div class="ctrl-conto">${(viaOk && sbOk && !st.chiuso
       && typeof viaEuroContoEuro==='function'
@@ -52095,7 +52099,10 @@ function renderPacco(){
   /* il negozio lo dice un suo annuncio qualsiasi: il carrello e' di
      un venditore solo */
   const pr = el('paccoPremio');
-  if (pr) pr.innerHTML = rigaPremioOmaggio((tutti.find(x => x && x.negozio) || {}).negozio);
+  if (pr) {
+    paccoPremioNegozio = (tutti.find(x => x && x.negozio) || {}).negozio || '';
+    pr.innerHTML = rigaPremioOmaggio(paccoPremioNegozio);
+  }
   renderNoteCarrello();
   aggiornaBarraPacco();
 }
@@ -80928,6 +80935,38 @@ function negoziDellaCassa(){
     : [listings.find(x => x.id === d.annuncioId)
        || myListings.find(x => x.id === d.annuncioId)];
   return [...new Set(righe.map(x => x && x.negozio).filter(Boolean))];
+}
+function premiCassaHtml(){
+  return negoziDellaCassa().map(n => rigaPremioOmaggio(n, true)).join('');
+}
+/* I PREMI SI RILEGGONO ENTRANDO NEL CARRELLO E IN CASSA (30 dic 2026,
+   #155; Andrea: il bot gli diceva due premi e il carrello, ad app
+   rimasta aperta, ne mostrava uno). Arrivavano solo da /api/me,
+   all'apertura dell'app: uno maturato dopo non si poteva scegliere, uno
+   gia' usato restava li'. La chiama go(), quindi vale anche per il gesto
+   indietro. Si ridisegna solo la riga dei premi: chi sta scrivendo
+   l'indirizzo in cassa non perde niente. La scelta gia' fatta resta; se
+   quel premio non c'e' piu' si torna alla scelta di serie. Rete muta:
+   resta quel che si vedeva. Il giro vecchio che arriva dopo il nuovo si
+   butta, e cosi' quello di un account che nel frattempo e' cambiato. */
+async function rileggiPremi(){
+  if (DEMO || VETRINA) return;
+  const giro = ++premiGiro, chi = myTgId;
+  let premi;
+  try {
+    const r = await fetch(`${API_BASE}/me/premi-da-riscuotere`,
+      {headers:{'X-Tg-Init-Data': authHdr()}});
+    if (!r.ok) return;
+    premi = (await r.json()).premi;
+  } catch(e) { return; }
+  if (!Array.isArray(premi) || giro !== premiGiro || chi !== myTgId) return;
+  mieiPremiDaRiscuotere = premi;
+  for (const n of Object.keys(premiUsati))
+    if (premiUsati[n] && !premiDaRiscuotereDi(n).some(p => premioChiave(p) === premiUsati[n]))
+      delete premiUsati[n];
+  const carrello = el('paccoPremio'), cassa = el('acqPremi');
+  if (carrello) carrello.innerHTML = rigaPremioOmaggio(paccoPremioNegozio);
+  if (cassa) cassa.innerHTML = premiCassaHtml();
 }
 /* Le caselle TOLTE della cassa, per il corpo dell'ordine: chiave
    assente se nessuna (il patto della nota) */
