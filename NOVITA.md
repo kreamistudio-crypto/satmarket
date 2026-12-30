@@ -2500,3 +2500,9 @@ frase: Negli scambi P2P chi vende può consigliare una causale non solo per il b
 dove: scambio P2P → «🤝 I vostri recapiti» → «Causale consigliata (facoltativa)».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-29 · vm18-alcolici-nitidi
+frase: Le foto di vino, birra e liquori ora si vedono normalmente, senza sfocatura. Per aprire l'annuncio si conferma sempre di avere almeno 18 anni.
+dove: Mercatino → la card di un annuncio di alcolici in vetrina e nella ricerca.
+leva: nessuna
+pubblico: sì

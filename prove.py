@@ -46970,7 +46970,8 @@ def _monta_velo18(amb, leva=True):
                    "META_RATING_ADULTI = ", "MAGGIORENNI_FORTI = ("):
         i = _SORGENTE.index(blocco)
         exec(_SORGENTE[i:_SORGENTE.index("\n\n", i)], amb)
-    for f in ("parola_per_adulti", "_fermata_maggiorenni", "solo_maggiorenni",
+    for f in ("parola_per_adulti", "_fermata_maggiorenni",
+              "_parole_maggiorenni", "solo_alcolici", "solo_maggiorenni",
               "adulti_perche", "annuncio_per_adulti"):
         exec(pezzo(f), amb)
     return amb
@@ -276285,7 +276286,7 @@ def prove_velo_adulti():
     # capisce nemmeno che cos'e'») il velo copre la sola foto
     prova("la card chiede il velo al suo giudice, copre la foto e lascia "
           "il titolo vero", (True, True, True, False),
-          ("const v18 = velato18(l);" in ch,
+          ("const v18 = fotoVelata18(l);" in ch,
            "${v18?' velata18':''}" in ch,
            '<div class="title">${esc(famigliaCard(l) && l.famigliaTitolo ? '
            'l.famigliaTitolo : l.title)}</div>' in ch,
@@ -276444,14 +276445,14 @@ def prove_velo_adulti():
     cm = pezzo_js(mini, "function cardMensolaHTML(l){", "\n}\n")
     prova("la mensola vela la foto dei «solo maggiorenni» e lascia la frase",
           (True, True, True),
-          ("const v18 = velato18(l);" in cm,
+          ("const v18 = fotoVelata18(l);" in cm,
            "${v18 ? '<span class=\"bollo18\">18+</span>'" in cm,
            '<div class="mc-fr">${esc(l.fraseMensola || l.title)}</div>' in cm))
     prova("...e dopo il «sì» si ridisegna come mensola, non come card della "
           "griglia", True, "c.outerHTML = cardMensolaHTML(m)" in pezzo_js(
               mini, "function svelaCard18(){", "\n}\n"))
     prova("«Altri articoli del negozio»: le foto dei velati restano fuori", True,
-          "const foto = altri.filter(x => !velato18(x))" in mini)
+          "const foto = altri.filter(x => !fotoVelata18(x))" in mini)
     prova("il francobollo del carrello non mostra la foto di un velato", True,
           "const t = x && !v18 &&" in pezzo_js(
               mini, "function facciaMini(x, qta){", "\n}\n"))
@@ -276487,6 +276488,21 @@ def prove_velo_adulti():
     prova("...lontano no: l'alcol da bere resta velato", [True] * 2,
           [sm("Alcol puro 95 gradi per liquori fatti in casa, regalo disinfettante"),
            sm("Alcool per liquori")])
+    # (#148) gli alcolici: ancora «solo maggiorenni», ma con la foto nitida
+    al = lambda t, d="": amb["solo_alcolici"]({"titolo": t, "descrizione": d})
+    prova("solo alcolici: vino, birra, superalcolici, anche con «18+» o "
+          "«vietato ai minori»", [True] * 4,
+          [al("Vino Barolo 2016"), al("Birra artigianale 18+"),
+           al("Cassa di superalcolici"), al("Grappa", "vietato ai minori")])
+    prova("...non lo sono tabacco, CBD, softair, la sigla da sola, l'alcol "
+          "col tabacco, l'alcol dei detersivi", [False] * 6,
+          [al("Sigari cubani"), al("Olio CBD"), al("Gioco da tavolo 18+"),
+           al("Rum e sigari"), al("Birra", "con sigaretta elettronica"),
+           al("Alcol isopropilico")])
+    prova("la foto degli alcolici non si sfoca, i 18 anni si chiedono lo "
+          "stesso", (True, True),
+          ("function fotoVelata18(l){ return velato18(l) && !l.alcolico; }" in mini,
+           "(src && (!l.adulti || l.alcolico))" in mini))
     prova("una promozione pagata e non applicata non dice «⭐ Fatto!» con "
           "la data zero: mostra la scritta del server, se c'e'", (True, True),
           ("if (d.stato === 'pagato' && d.applicata === false){" in mini,
