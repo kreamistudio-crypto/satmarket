@@ -44212,14 +44212,16 @@ MAGGIORENNI_FORTI = (
     "sigaretta elettronica", "sigarette elettroniche", "liquidi svapo",
     "liquido svapo", "superalcolici", "cbd", "softair", "airsoft",
     "vietato ai minori", "solo maggiorenni")
-MAGGIORENNI_TITOLO = MAGGIORENNI_FORTI + (
-    # alcolici
+# GLI ALCOLICI HANNO LA FOTO NITIDA (29 dic 2026, #148): restano «solo
+# maggiorenni» (stessa conferma dei 18 anni), ma la foto non si sfoca.
+ALCOLICI_PAROLE = (
     "alcol", "alcool", "alcolici", "alcolico", "vino", "vini", "birra",
     "birre", "grappa", "grappe", "whisky", "whiskey", "vodka", "rum",
     "gin", "liquore", "liquori", "spumante", "prosecco", "champagne",
     "cognac", "brandy", "tequila", "mezcal", "limoncello", "sambuca",
     "assenzio", "vermouth", "bourbon", "sidro", "distillato",
-    "distillati",
+    "distillati", "superalcolici")
+MAGGIORENNI_TITOLO = MAGGIORENNI_FORTI + ALCOLICI_PAROLE + (
     # tabacco e svapo
     "sigaretta", "sigarette", "sigaro", "sigari", "sigarillo",
     "tabacco", "trinciato", "svapo", "e cig", "ecig", "iqos", "heets",
@@ -44272,6 +44274,27 @@ def _fermata_maggiorenni(testo: str, parola: str) -> bool:
     return comparse > 0 and len(re.findall(rf"(?={innocente})", testo)) >= comparse
 
 
+def _parole_maggiorenni(titolo: str, descrizione: str) -> set:
+    """Le parole «solo maggiorenni» che contano: nel titolo tutte, nella
+    descrizione solo le forti. PURA."""
+    def _prese(testo, parole):
+        testo = f" {normalizza(testo)} "
+        return {p for p in parole
+                if f" {p} " in testo and not _fermata_maggiorenni(testo, p)}
+    return (_prese(titolo, MAGGIORENNI_TITOLO)
+            | _prese(descrizione, MAGGIORENNI_FORTI))
+
+
+def solo_alcolici(r) -> bool:
+    """Di un «solo maggiorenni»: lo e' per il solo alcol? Allora la foto
+    resta nitida. Un tabacco o un CBD insieme all'alcol tengono il velo;
+    «vietato ai minori» e la sigla 18+ non dicono COSA, e non contano."""
+    prese = _parole_maggiorenni(r.get("titolo") or "",
+                                r.get("descrizione") or "")
+    prese -= {"vietato ai minori", "solo maggiorenni"}
+    return bool(prese) and prese <= set(ALCOLICI_PAROLE)
+
+
 def solo_maggiorenni(r) -> bool:
     """Il velo leggero: alcolici, tabacco, CBD, softair (vedi sopra).
     Rispetta la leva del velo e il NO del moderatore (`adulti_moderatore`
@@ -44284,12 +44307,7 @@ def solo_maggiorenni(r) -> bool:
     titolo, descr = r.get("titolo") or "", r.get("descrizione") or ""
     if MAGGIORENNI_SIGLA.search(f"{titolo} {descr}"):
         return True
-    def _presa(testo, parole):
-        return any(f" {p} " in testo and not _fermata_maggiorenni(testo, p)
-                   for p in parole)
-    if _presa(f" {normalizza(titolo)} ", MAGGIORENNI_TITOLO):
-        return True
-    return _presa(f" {normalizza(descr)} ", MAGGIORENNI_FORTI)
+    return bool(_parole_maggiorenni(titolo, descr))
 
 
 def adulti_perche(r) -> str:
@@ -47798,6 +47816,8 @@ def arricchisci_righe_vetrina(righe):
         if not r["adulti_perche"] and solo_maggiorenni(r):
             r["adulti_perche"] = "maggiorenni"
         r["adulti"] = bool(r["adulti_perche"])
+        r["alcolico"] = (r["adulti_perche"] == "maggiorenni"
+                         and solo_alcolici(r))
         # 3-ter) I LINK TOCCABILI della descrizione (set 2026): il
         # verdetto lo da' il server e il client non rifa' nessun
         # giudizio — non e' una preferenza, e' la ragione scritta sopra
@@ -163102,7 +163122,7 @@ def _widget_card(a: dict, cambio: float, cella: bool = False) -> str:
     # ovunque»), e l'indirizzo e' quello senza il titolo dentro. Il
     # verdetto e' `adulti`, scritto da `arricchisci_righe_vetrina` col
     # giudice unico: lo stesso che vela la card nell'app.
-    velato = bool(a.get("adulti"))
+    velato = bool(a.get("adulti")) and not a.get("alcolico")
     if velato:
         url = f"{URL_PUBBLICO}/annuncio/{a['id']}"
     figura_velo = (f'<div class="ph velo" role="img" '
