@@ -2530,3 +2530,9 @@ frase: Nell'ordine del mercatino leggi subito se i sats sono arrivati on-chain o
 dove: Ordini → un ordine concluso → la riga sotto «✅ Pagamento al venditore».
 leva: nessuna
 pubblico: no
+
+## 2026-12-30 · voto-appena-liberi
+frase: Quando compri nel mercatino puoi lasciare il feedback appena liberi i sats, senza aspettare che chi vende apra Barattolo.
+dove: Ordini → l'ordine che hai confermato → il riquadro «Hai confermato ✓».
+leva: nessuna
+pubblico: sì

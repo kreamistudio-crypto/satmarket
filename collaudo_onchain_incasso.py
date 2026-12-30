@@ -391,6 +391,14 @@ def main():
     prova("chi compra conferma: 200, la conferma resta scritta", 200,
           c.post(f"/api/onchain/ordini/{oid5}/rilascio-chiesto",
                  json={"firma": ricevuto5}).status_code)
+    # (30 dic 2026, #154) ha confermato: vota adesso, senza aspettare che
+    # chi vende scelga dove ricevere
+    mio5 = next(x for x in c.get("/api/orders").json()
+                if (x.get("onchain") or {}).get("id") == oid5)
+    prova("...e chi compra puo' gia' votare", (True, 200),
+          (mio5["fb_liberato"],
+           c.post(f"/api/orders/{mio5['id']}/feedback",
+                  json={"voto": 5}).status_code))
     fisso9 = dal_wallet(9)
     r = scegli(888, tipo="indirizzo", valore=fisso9,
                firma=firma_dest(888, "indirizzo", fisso9))

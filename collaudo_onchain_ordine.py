@@ -334,6 +334,22 @@ def main():
     prova("chi non c'entra: 404", 404,
           c.post(f"/api/onchain/ordini/{oid}/controlla").status_code)
 
+    # (30 dic 2026, #154) il voto si apre quando chi compra libera i sats,
+    # non quando chi vende apre l'app
+    def vota(chi, stelle=5):
+        come(chi)
+        r = c.post(f"/api/orders/{ord_id}/feedback", json={"voto": stelle})
+        return r.status_code, r.json().get("detail", "")
+
+    def aperto(chi):
+        come(chi)
+        return next(x for x in c.get("/api/orders").json()
+                    if x["id"] == ord_id).get("fb_liberato")
+
+    CHIUSO = (400, "Il feedback si lascia a affare concluso")
+    prova("prima di liberare i sats il voto resta chiuso", (False, CHIUSO),
+          (aperto(999), vota(999)))
+
     # ---- 3) la prima firma ------------------------------------------------
     print("\n[la prima firma: Libera i sats]")
     o = ordine(999, oid)
@@ -365,6 +381,26 @@ def main():
                                                           "mia": True,
                                                           "barattolo": ""},
           mio["onchain"]["proposta"])
+
+    # ---- 3b) il voto, coi sats liberati e l'ordine ancora aperto (#154) ---
+    print("\n[il voto di chi ha appena liberato i sats]")
+    prova("chi compra puo' votare, chi vende non ancora", (True, False),
+          (aperto(999), aperto(888)))
+    prova("...e il server a chi vende dice di no", CHIUSO, vota(888))
+    con = SRV.db()
+    con.execute("UPDATE ordini SET stato='dispute', disputata=1 WHERE id=?",
+                (ord_id,))
+    con.commit()
+    prova("a disputa aperta il voto nuovo e' chiuso", (False, CHIUSO),
+          (aperto(999), vota(999)))
+    con.execute("UPDATE ordini SET stato='locked', disputata=0 WHERE id=?",
+                (ord_id,))
+    con.commit()
+    con.close()
+    prova("chi compra vota, prima della firma di chi vende", (200, ""),
+          vota(999))
+    prova("...una volta sola",
+          (400, "Hai già lasciato il feedback per questo ordine"), vota(999))
 
     # ---- 4) la seconda firma ------------------------------------------------
     print("\n[la seconda firma e la trasmissione]")
@@ -414,6 +450,12 @@ def main():
     prova("l'ordine di sempre si chiude per la sua porta: released, coi "
           "conti delle due parti", ("released", "uscito", [1, 1]),
           (chiuso["stato"], chiuso["payout_stato"], conti))
+
+    come(999)
+    mio = next(x for x in c.get("/api/orders").json() if x["id"] == ord_id)
+    prova("il voto dato prima resta, e adesso vota anche chi vende",
+          (5, False, (200, "")),
+          (mio["mio_voto"], bool(mio.get("fb_liberato")), vota(888)))
 
     # ---- 5) il rimborso -------------------------------------------------
     print("\n[il rimborso: lo stesso gesto a parti invertite]")

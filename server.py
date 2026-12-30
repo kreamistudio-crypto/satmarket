@@ -145745,6 +145745,12 @@ def miei_ordini(ordine: int = 0, x_tg_init_data: str = Header(""),
     for r in righe:
         if r["id"] in stadi:
             r["pagamento"] = stadi[r["id"]]
+            # (30 dic 2026, #154) chi compra ha gia' liberato i sats: il
+            # voto si apre adesso. L'on-chain lo dice piu' sotto, dalla
+            # sua cassaforte
+            if (r.get("cassaforte") or "") != "onchain":
+                r["fb_liberato"] = _ha_liberato_i_sats(
+                    r, user["id"], None, stadi[r["id"]].get("deciso_da") or "")
         for lato in ("compratore", "venditore"):
             v = volti.get(r[lato + "_id"])
             if v and r[lato + "_id"] != user["id"]:
@@ -145923,6 +145929,8 @@ def miei_ordini(ordine: int = 0, x_tg_init_data: str = Header(""),
                 if (r.get("cassaforte") or "") != CASSAFORTE_ONCHAIN:
                     continue
                 oc = _onchain_di_ordine(con, r["id"])
+                r["fb_liberato"] = bool(
+                    oc and _ha_liberato_i_sats(r, user["id"], oc))
                 r["onchain"] = ({
                     "id": oc["id"], "stato": oc["stato"],
                     "proposta": ({"verso": oc["proposta_verso"],
@@ -147283,6 +147291,52 @@ def _ammette_feedback(stato, disputata, sbloccato_auto_il) -> bool:
             and not sbloccato_auto_il)
 
 
+def _ha_liberato_i_sats(o, chi: int, oc=None, deciso_da: str = "") -> bool:
+    """PURA. CHI COMPRA HA GIA' LIBERATO I SATS, MA L'ORDINE E' ANCORA
+    APERTO (30 dic 2026, #154, Andrea: «dal momento che libero i sats
+    devo essere in grado gia' di fare la recensione»)? La stessa regola
+    di `_ammette_feedback` — l'affare, non l'incasso — dove lo stato non
+    lo dice: on-chain resta 'shipped' finche' il telefono di chi vende
+    non mette la seconda firma, e in Lightning finche' il pagamento e'
+    in volo, in verifica o sospeso.
+    `oc` e' la cassaforte on-chain dell'ordine: vale la firma di chi
+    compra verso chi vende, o la sua conferma che aspetta dove ricevere.
+    Senza, vale la conferma di persona (`deciso_da`, dallo stadio «in
+    pagamento»): un timer o un moderatore no.
+    SOLO CHI COMPRA: e' lui che ha finito. Chi vende vota alla chiusura,
+    che on-chain e' un gesto suo.
+    QUI LO STATO PUO' ANCORA CAMBIARE (on-chain una disputa si apre fino
+    alla seconda firma), e il voto resta: ogni finale di un ordine
+    pagato, 'released' o 'refunded', il voto lo ammette comunque."""
+    if (chi != o["compratore_id"] or _campo(o, "disputata", 0)
+            or _campo(o, "sbloccato_auto_il", 0)
+            or o["stato"] not in ("locked", "shipped", "delivered")):
+        return False
+    if oc is not None:
+        return bool(oc["stato"] in ("pagato", "rilasciato")
+                    and (_campo(oc, "rilascio_chiesto_il", 0)
+                         or (oc["proposta_verso"] == "venditore"
+                             and int(oc["proposta_da"] or 0) == int(chi))))
+    return deciso_da == "conferma" and _in_pagamento(o)
+
+
+def _si_vota(con, o, chi: int) -> bool:
+    """Il cancello del voto nuovo per QUESTA persona: l'affare concluso
+    per tutti e due, o i sats gia' liberati da chi compra. Mai su una
+    fattura annullata e pagata (13 ott 2026): i sats sono tornati, ma fra
+    i due non c'e' stato nessun affare da giudicare — e chi vende di
+    quell'ordine non sa niente."""
+    if _annullata_pagata(o):
+        return False
+    if _ammette_feedback(o["stato"], o["disputata"], o["sbloccato_auto_il"]):
+        return True
+    if (_campo(o, "cassaforte") or "") == CASSAFORTE_ONCHAIN:
+        oc = _onchain_di_ordine(con, o["id"])
+        return oc is not None and _ha_liberato_i_sats(o, chi, oc)
+    stadio = _stadi_ordini(con, [dict(o)]).get(o["id"]) or {}
+    return _ha_liberato_i_sats(o, chi, None, stadio.get("deciso_da") or "")
+
+
 def _ricalcola_rating(con, tg_id: int):
     """Rifa' i conti di rating, n_feedback e n_recensori dalla tabella
     feedback. Nessun commit qui dentro: la transazione e' del chiamante."""
@@ -147790,18 +147844,14 @@ async def lascia_feedback(ordine_id: int, req: Request,
                 (ordine_id, user["id"])).fetchone()
             ritirato = bool(o) and _ritirato_feedback(con, ordine_id,
                                                       user["id"])
+            vota = bool(o) and _si_vota(con, o, user["id"])
         finally:
             con.close()
         if not o:
             raise HTTPException(404, "Ordine non trovato")
         if user["id"] not in (o["compratore_id"], o["venditore_id"]):
             raise HTTPException(403, "Operazione non permessa")
-        # (13 ott 2026) e mai su una fattura annullata e pagata: i sats
-        # sono tornati, ma fra i due non c'e' stato nessun affare da
-        # giudicare — e chi vende di quell'ordine non sa niente
-        if (not _ammette_feedback(o["stato"], o["disputata"],
-                                  o["sbloccato_auto_il"])
-                or _annullata_pagata(o)):
+        if not vota:
             raise HTTPException(400, "Il feedback si lascia a affare concluso")
         if da_ospite(o):
             raise HTTPException(400, MSG_FEEDBACK_OSPITE)
@@ -147825,9 +147875,7 @@ async def lascia_feedback(ordine_id: int, req: Request,
         if user["id"] not in (o["compratore_id"], o["venditore_id"]):
             con.rollback()
             raise HTTPException(403, "Operazione non permessa")
-        if (not _ammette_feedback(o["stato"], o["disputata"],
-                                  o["sbloccato_auto_il"])
-                or _annullata_pagata(o)):
+        if not _si_vota(con, o, user["id"]):
             con.rollback()
             raise HTTPException(400, "Il feedback si lascia a affare concluso")
         if da_ospite(o):        # (28 dic 2026, #131) da nessuna delle due parti
@@ -147891,9 +147939,9 @@ async def lascia_feedback(ordine_id: int, req: Request,
 # e due gemelle per gli scambi P2P: la riga si rilegge DENTRO il lock
 # (una fusione potrebbe spostarla proprio ora), il giudice e' uno solo
 # (`_motivo_no_gesto_feedback`), e gli avvisi partono dopo il commit.
-# Lo STATO dell'ordine non si riguarda: il feedback esiste solo dove lo
-# stato non puo' piu' cambiare (`_ammette_feedback`), quindi «e se nel
-# frattempo e' finito in disputa?» non si pone nemmeno qui.
+# Lo STATO dell'ordine non si riguarda: il feedback esiste solo dove
+# l'affare e' concluso (`_ammette_feedback`) o dove chi compra ha gia'
+# liberato i sats (`_ha_liberato_i_sats`), e li' ogni finale lo ammette.
 def _mio_feedback_ordine(con, ordine_id: int, chi: int):
     return con.execute("SELECT * FROM feedback WHERE ordine_id=? AND "
                        "da_tg_id=? AND scambio=''",

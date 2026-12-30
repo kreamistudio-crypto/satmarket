@@ -11373,6 +11373,18 @@
   chiede di sistemare il wallet. L'argomento contro, onesto: chi vende
   è fermo per una leva sua, quindi il principio «non dipende da chi
   compra» copre il compratore e non lui.
+  CHI COMPRA VOTA APPENA LIBERA I SATS (30 dic 2026, #154, Andrea): dove
+  lo stato non lo dice, lo dice `_ha_liberato_i_sats(o, chi, oc,
+  deciso_da)`, PURO e solo per chi compra. On-chain l'ordine resta
+  'shipped' finché chi vende non mette la seconda firma: vale la prima
+  firma di chi compra verso chi vende, o la sua conferma che aspetta dove
+  ricevere (`rilascio_chiesto_il`). In Lightning vale il pagamento in
+  volo, in verifica o sospeso dopo una conferma di persona (`deciso_da`
+  dello stadio). Mai con un timer o una disputa. Il cancello della rotta
+  è `_si_vota`; `/api/orders` manda `fb_liberato`, e la pagina non ne
+  tiene un gemello. QUI LO STATO PUÒ ANCORA CAMBIARE (on-chain la disputa
+  si apre fino alla seconda firma): il voto già dato resta, perché
+  'released' e 'refunded' lo ammettono comunque.
   ⚠️ SE QUALCUNO ALLARGA LA WHERE DI `risolvi_disputa`, il giudice
   diventa falso IN SILENZIO: a impedirlo c'è LA PROVA REGINA, che
   ESTRAE quella query dal sorgente, la fa GIRARE su un database di

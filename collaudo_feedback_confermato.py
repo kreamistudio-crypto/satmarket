@@ -348,6 +348,62 @@ def main():
     prova("nessuno dei rifiuti ha scritto una riga", 0,
           sum(len(voti(x)) for x in (oid_t, oid_d, oid_r, c["ordine_id"])))
 
+    # ---- 5b. Confermato, col pagamento ancora per strada (#154) ----
+    print("\n[5b. la conferma c'e', il pagamento e' in volo o sospeso]")
+    con = SRV.db()
+    con.execute("UPDATE utenti SET ln_address='vende@wallet.tld' "
+                "WHERE tg_id=222")
+    con.commit()
+    con.close()
+    paga_prima = SRV.paga_venditore
+
+    def spedito(annuncio_id):
+        come(111)
+        o = chiama(SRV.compra, None, corpo={
+            "annuncio_id": annuncio_id, "consegna": "spedizione",
+            "indirizzo": {"nome": "Mario Rossi", "via": "Via Roma 1",
+                          "cap": "27100", "citta": "Pavia", "prov": "PV",
+                          "tel": "3330000000"}})["ordine_id"]
+        scrivi(o, stato="shipped")
+        return o
+
+    def in_lista(o):
+        return next(x for x in SRV.miei_ordini(0, "", "")
+                    if x["id"] == o).get("fb_liberato")
+
+    for nome, esito_nodo in (("in verifica", SRV.INCERTO),
+                             ("sospeso", SRV.NON_CHIESTO)):
+        async def paga_a_meta(*a, _e=esito_nodo, **k):
+            return _e
+        SRV.paga_venditore = paga_a_meta
+        o_v = spedito(ann[5])
+        prova(f"pagamento {nome}: prima della conferma il voto e' chiuso",
+              (None, (400, "Il feedback si lascia a affare concluso")),
+              (in_lista(o_v),
+               errore(SRV.lascia_feedback, o_v, None, corpo={"voto": 5})))
+        chiama(SRV.conferma_ricezione, o_v)
+        prova("...confermato, l'ordine resta 'shipped' e il voto e' aperto",
+              ("shipped", True), (riga(o_v)["stato"], in_lista(o_v)))
+        come(222)
+        prova("...per chi compra e non per chi vende",
+              (False, (400, "Il feedback si lascia a affare concluso")),
+              (in_lista(o_v),
+               errore(SRV.lascia_feedback, o_v, None, corpo={"voto": 5})))
+        come(111)
+        prova("...e il voto passa", None,
+              errore(SRV.lascia_feedback, o_v, None, corpo={"voto": 5}))
+        # lo stesso stadio, ma a chiudere e' stato un timer
+        o_t = spedito(ann[5])
+        asyncio.run(SRV._sblocca_sats(o_t, automatico=True))
+        prova("...se a chiudere e' stato il timer, no",
+              ("shipped", False,
+               (400, "Il feedback si lascia a affare concluso")),
+              (riga(o_t)["stato"], in_lista(o_t),
+               errore(SRV.lascia_feedback, o_t, None, corpo={"voto": 5})))
+        for x in (o_v, o_t):
+            scrivi(x, stato="released", payout_stato="uscito")
+    SRV.paga_venditore = paga_prima
+
     # ---- 6. La ronda del libro mastro tace -------------------------
     print("\n[6. e il libro mastro non ha niente da dire]")
     DETTO.clear()
