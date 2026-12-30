@@ -100420,6 +100420,9 @@ function onchainModuloIncasso(pref){
 
 const onchainIncassoTimer = {};
 let onchainIncassoGiro = 0;
+/* (#153) un salvataggio alla volta: finche' il server non risponde «Firma e
+   salva» resta fermo, anche se intanto si riscrive nel campo */
+let onchainIncassoInCorso = false;
 function onchainIncassoGuardaPresto(pref){
   clearTimeout(onchainIncassoTimer[pref]);
   const b = el(pref + 'Salva'); if (b) b.disabled = true;
@@ -100476,7 +100479,7 @@ async function onchainIncassoGuarda(pref){
     } else {
       dici('✅ <b>Indirizzo valido, e mai usato.</b>', 'var(--ok)');
     }
-    if (salva) salva.disabled = false;
+    if (salva) salva.disabled = onchainIncassoInCorso && String(pref).indexOf('ocP2p') !== 0;
   } catch(e) {
     if (giro === onchainIncassoGiro) dici('⚠️ Rete assente: riprova', 'var(--danger)');
   }
@@ -101243,6 +101246,8 @@ async function onchainIncassoSalva(btn, pref){
      «Prima accendi l'on-chain»: prima il foglio delle 12 parole, lo stesso
      del P2P. Chiuso senza finire, il resto va avanti e dice il suo no */
   if (typeof backupOnchainObbligo === 'function') await backupOnchainObbligo();
+  if (onchainIncassoInCorso) return;
+  onchainIncassoInCorso = true;
   const rip = onchainAttesa(btn, 'Firmo…');
   try {
     /* la chiave del 2-di-3 c'e' gia' quasi sempre (si accende da sola
@@ -101271,7 +101276,12 @@ async function onchainIncassoSalva(btn, pref){
     if (vistaAttivaP2P() === 'view-p2ponchain') renderP2POnchain();
   } catch(e) {
     toast('⚠️ ' + (e.message && e.message.length < 120 ? e.message : 'chiave non leggibile'), 6000);
-  } finally { rip(); }
+  } finally {
+    onchainIncassoInCorso = false;
+    rip();
+    /* il modulo ridisegnato nel frattempo ha un tasto nuovo: si ricontrolla */
+    if (el(pref + 'Salva') !== btn) onchainIncassoGuarda(pref);
+  }
 }
 
 /* L'INDIRIZZO DI PROVA, DETTO IN CHIARO (27 ott 2026, correzione di

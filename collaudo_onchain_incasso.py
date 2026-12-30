@@ -110,7 +110,8 @@ def main():
                     (tg, nome, f"neg{tg}{tg}"))
     annunci = []
     # il sesto (3 nov 2026): la vendita dopo la base delle chiavi di conto
-    for n in range(6):
+    # il settimo (#153): la vendita che aspetta due scelte sovrapposte
+    for n in range(7):
         cur = con.execute(
             "INSERT INTO annunci(venditore_id,titolo,descrizione,prezzo_sats,"
             "categoria,zona,stato,creato,consegna,quantita,valuta,condizione)"
@@ -524,7 +525,75 @@ def main():
     prova("...e la vendita torna a nascere, sul wallet", (True, "xpub"),
           (o4.get("incasso", "").startswith("tb1"),
            (o4.get("destinazione") or {}).get("tipo")))
-    scegli(888, tipo="xpub", valore=vpub, firma=firma_dest(888, "xpub", vpub))
+
+    # VALE L'ULTIMA SCELTA (30 dic 2026, #153): mentre il salvataggio della
+    # xpub legge la rete ne arriva un altro, e finisce prima
+    print("\n[due salvataggi sovrapposti: vale l'ultima scelta]")
+    vpub2 = radice("wallet", b"\x04\x5f\x18\xbc").derive(
+        "m/84h/1h/1h").to_public().to_base58()
+    fisso20 = dal_wallet(20)
+    XPUB = dict(tipo="xpub", valore=vpub, firma=firma_dest(888, "xpub", vpub))
+    INDIRIZZO = dict(tipo="indirizzo", valore=fisso20,
+                     firma=firma_dest(888, "indirizzo", fisso20))
+
+    def senza_freno():
+        SRV._SECCHI.clear()
+
+    def sovrapposti(prima, dopo):
+        """`dopo` parte alla prima lettura in rete di `prima` e finisce
+        mentre `prima` e' ancora ferma li'. Torna le due risposte."""
+        senza_freno()
+        risposte = []
+
+        async def scheda_lenta(indirizzo):
+            SRV.onchain_mempool_indirizzo = scheda_vuota
+            risposte.append(await _aio.to_thread(lambda: scegli(888, **dopo)))
+            return await scheda_vuota(indirizzo)
+        SRV.onchain_mempool_indirizzo = scheda_lenta
+        try:
+            r = scegli(888, **prima)
+        finally:
+            SRV.onchain_mempool_indirizzo = scheda_finta
+        return r, risposte[0]
+
+    def in_vigore():
+        come(888)
+        d = c.get("/api/onchain/prova").json()["incasso"] or {}
+        return d.get("tipo"), d.get("valore")
+
+    senza_freno()
+    scegli(888, tipo="barattolo")
+    o6 = compra(999, annunci[6]).json().get("onchain") or {}
+    prova("una vendita nata senza destinazione aspetta la scelta", (True, ""),
+          (bool(o6.get("id")), o6.get("incasso")))
+    r1, r2 = sovrapposti(XPUB, INDIRIZZO)
+    prova("xpub e subito dopo un indirizzo: l'indirizzo passa, la xpub dice "
+          "che la scelta e' cambiata", (409, True, 200),
+          (r1.status_code, "ultima scelta" in str(r1.json().get("detail")),
+           r2.status_code))
+    prova("...e resta l'indirizzo", ("indirizzo", fisso20), in_vigore())
+    come(999)
+    o6 = next(x for x in c.get("/api/onchain/ordini").json()["ordini"]
+              if x["id"] == o6["id"])
+    prova("...e la vendita che aspettava ha preso l'indirizzo", fisso20,
+          o6.get("incasso"))
+    r1, r2 = sovrapposti(XPUB, dict(tipo="xpub", valore=vpub2,
+                                    firma=firma_dest(888, "xpub", vpub2)))
+    prova("due xpub: resta la seconda", (409, 200, ("xpub", vpub2)),
+          (r1.status_code, r2.status_code, in_vigore()))
+    r1, r2 = sovrapposti(XPUB, dict(tipo="barattolo"))
+    prova("xpub e subito dopo «Togli»: resta tolta", (409, 200, (None, None)),
+          (r1.status_code, r2.status_code, in_vigore()))
+    r1, r2 = sovrapposti(XPUB, dict(INDIRIZZO, firma="00" * 64))
+    prova("una seconda scelta RIFIUTATA non annulla la prima",
+          (200, 400, ("xpub", vpub)),
+          (r1.status_code, r2.status_code, in_vigore()))
+    senza_freno()
+    r = scegli(888, **XPUB)
+    prova("una scelta sola: salvata come prima, e nessun segno resta",
+          (200, ("xpub", vpub), {}),
+          (r.status_code, in_vigore(), SRV._onchain_incasso_in_corso))
+
     semi[888] = semi["nuovo"]
     come(888)
     c.post("/api/onchain/xpub", json={"xpub": conto(888)})

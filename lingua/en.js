@@ -15358,6 +15358,7 @@
   "). {}, e il vincitore lo sceglie il primo blocco Bitcoin dopo la chiusura.": "). {}, and the winner is chosen by the first Bitcoin block after closing.",
   "Prima accendi l'on-chain": "First switch on on-chain",
   "La scelta non è firmata dal tuo seme: rifalla da questo telefono": "The choice is not signed by your seed: redo it from this phone",
+  "Nel frattempo hai cambiato dove ricevere: vale l'ultima scelta, questa chiave non è stata salvata": "You changed where you receive in the meantime: your latest choice applies, this key was not saved",
   "Con chi? Manca la controparte": "With whom? The other party is missing",
   "Qualcun altro ti ha preceduto su questo annuncio: riprova tra poco": "Someone else got there first on this listing: try again shortly",
   "{}. Il compratore ha pagato on-chain e ora la rete deve confermarlo (di solito fra dieci minuti e un'ora). L'oggetto è prenotato per lui.": "{}. The buyer paid on-chain and now the network must confirm it (usually between ten minutes and an hour). The item is reserved for them.",
