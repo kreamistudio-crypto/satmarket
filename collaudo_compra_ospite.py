@@ -12,7 +12,8 @@ usa-e-getta (`collaudo_accesso_di_casa.avvio`). Le domande:
   · l'ospite compra, e da un altro browser col suo link ritrova l'ordine;
   · un link che non apre piu' niente non fa nascere un account vuoto;
   · fuori dal suo elenco non scrive niente, qualunque rotta sia;
-  · un oggetto alla volta, fino al tetto, mai codici, 18+, prestiti, carrelli;
+  · un oggetto alla volta, a qualunque prezzo, mai codici, 18+, prestiti, carrelli;
+  · a ordine concluso punti e recensioni come per chi compra da Telegram (#159);
   · gli euro solo dai salvadanai, e pochi ospiti insieme tengono fermi i sats;
   · unito a Telegram, il vecchio link non apre l'account Telegram;
   · a leva spenta non ne nascono e non comprano, ma l'ordine si segue.
@@ -85,7 +86,6 @@ def main():
     me = c.get("/api/me").json()
     prova("entra, e /api/me dice che e' un ospite", (200, True, True),
           (r.status_code, me["ospite"], me["tg_id"] < 0))
-    prova("...senza distintivi", [], [x for x in me.get("distintivi") or [] if x.get("ottenuto")])
     stato, d = compra(c, lampada)
     prova("compra un oggetto", (200, 20_000), (stato, fatture[-1] if fatture else None))
     oid = d.get("ordine_id") or d.get("id")
@@ -133,12 +133,16 @@ def main():
             prova(f"{cosa} ({scelta}): no", True, compra(c, n, consegna=scelta)[0] >= 400)
     caro = annuncio("Bici", 101_000)
     stato, d = compra(c, caro)
-    prova("oltre 100 €: no, e si dice perche'", (400, True), (stato, "fino a 100 €" in d.get("detail", "")))
+    prova("OLTRE 100 €: si' (#159), con la sua fattura intera", (200, 101_000), (stato, fatture[-1]))
+    prova("...ma da pagare uno alla volta, anche questo", (429, 200), (compra(c, libro)[0], compra(c, caro)[0]))
+    con.execute("UPDATE ordini SET stato='annullato' WHERE compratore_id=? AND stato='creato'", (me["tg_id"],))
+    con.commit()
+    prima_no = len(fatture)
     prova("un carrello, o gli euro del libro P2P: no", [400, 400], [
         c.post("/api/orders", json={"righe": [{"annuncio_id": libro, "quantita": 1}],
                                     "consegna": "ritiro"}).status_code,
         compra(c, libro, metodo="giroconto", sats_giroconto=20_000)[0]])
-    prova("fin qui nessuna fattura in piu'", 2, len(fatture))
+    prova("fin qui nessuna fattura in piu'", prima_no, len(fatture))
 
     print("\n[i sats dei salvadanai]")
     SRV._tabelle_salvadanaio(con)
@@ -219,7 +223,7 @@ def main():
         c2.get("/api/me").status_code,
         con.execute("SELECT COUNT(*) FROM push_iscrizioni WHERE tg_id=777").fetchone()[0]))
 
-    print("\n[niente punti da un acquisto senza account (#131)]")
+    print("\n[punti e recensioni come per tutti (#159)]")
 
     async def pagato(*a, **k):
         return SRV.PAGATO
@@ -229,39 +233,57 @@ def main():
     SRV.paga_venditore, SRV.invoice_da_ln_address = pagato, bolt
     SRV._SECCHI.clear()
 
-    def chi_vende():
-        u = con.execute("SELECT vendite_ok, xp, n_feedback FROM utenti WHERE tg_id=222").fetchone()
-        return (*u, SRV._dati_distintivi(con, 222)["vendite"], SRV._vendite_concluse(con, 222),
-                SRV._dati_classifica(con)[3].get(222, 0), len(SRV._conta_settimana(con, 0)[2]))
+    def con_telegram(tg_id):
+        c = browser()
+        c.cookies.set("barattolo_sessione", SRV.crea_sessione(tg_id))
+        return c
+
+    def conti(tg_id):
+        u = con.execute("SELECT vendite_ok, acquisti_ok, xp, n_feedback FROM utenti WHERE tg_id=?",
+                        (tg_id,)).fetchone()
+        d = SRV._dati_distintivi(con, tg_id)
+        return (*u, d["vendite"], d["acquisti"], SRV._vendite_concluse(con, tg_id),
+                SRV._dati_classifica(con)[3].get(tg_id, 0))
 
     def concluso(chi, cosa):
         n = compra(chi, cosa)[1]["ordine_id"]
+        presto = voto(chi, n)[0]
         con.execute("UPDATE ordini SET stato='delivered' WHERE id=?", (n,))
         con.commit()
         chi.post(f"/api/orders/{n}/conferma", json={})
-        return n, con.execute("SELECT stato FROM ordini WHERE id=?", (n,)).fetchone()[0]
+        return n, presto, con.execute("SELECT stato FROM ordini WHERE id=?", (n,)).fetchone()[0]
 
     def voto(chi, n):
         r = chi.post(f"/api/orders/{n}/feedback", json={"voto": 5, "commento": "Ottimo"})
         return r.status_code, r.json().get("detail", "")
+
+    def giro(chi, id_chi):
+        """Un ordine intero coi due voti: quanto si muovono chi vende e chi compra."""
+        prima = conti(222), conti(id_chi)
+        n, presto, stato = concluso(chi, libro)
+        voti = [voto(chi, n)[0], voto(vende, n)[0], voto(chi, n)[0]]
+        dopo = conti(222), conti(id_chi)
+        return n, [presto, stato, voti] + [tuple(b - a for a, b in zip(x, y)) for x, y in zip(prima, dopo)]
     con.execute("UPDATE ordini SET stato='annullato'")
+    con.execute("INSERT INTO utenti(tg_id,nome,negozio,registrato) VALUES(555,'Sempronio','neg55555',1)")
     con.commit()
-    partenza = chi_vende()
-    osp, sk_osp = browser(), nuova_chiave()
+    vende, osp, sk_osp = con_telegram(222), browser(), nuova_chiave()
     entra(osp, sk_osp, ospite=True)
     id_osp = osp.get("/api/me").json()["tg_id"]
-    n1, stato = concluso(osp, libro)
-    prova("un ospite conferma: l'ordine si chiude e i sats escono", "released", stato)
-    prova("...e il profilo di chi vende non si muove di un punto", partenza, chi_vende())
-    prova("...ne' quello di chi compra", (0, 0), tuple(con.execute(
-        "SELECT acquisti_ok, xp FROM utenti WHERE tg_id=?", (id_osp,)).fetchone()))
-    SRV.DIGITALE_MIN_VENDITE = 1     # spenta di serie (#133): qui accesa
-    prova("niente codici digitali da una vendita cosi'", False, SRV.venditore_puo_digitale(222))
-    prova("la recensione no, e si dice perche'", (400, SRV.MSG_FEEDBACK_OSPITE), voto(osp, n1))
-    prova("...l'ordine lo dice alla pagina", 1,
-          [o["da_ospite"] for o in osp.get("/api/orders").json() if o["id"] == n1][0])
+    _, di_telegram = giro(con_telegram(555), 555)
+    n1, di_ospite = giro(osp, id_osp)
+    prova("un ospite conclude: XP e vendite a chi vende, XP e acquisti a chi compra",
+          (True, True, 1, 1), (di_ospite[3][2] > 0, di_ospite[4][2] > 0, di_ospite[3][0], di_ospite[4][1]))
+    prova("I DUE FEEDBACK PASSANO, uno a testa; prima della fine no", (400, "released", [200, 200, 400]),
+          tuple(di_ospite[:3]))
+    prova("TUTTO COME SE AVESSE COMPRATO DA TELEGRAM, numero per numero", di_telegram, di_ospite)
+    prova("...i distintivi li guarda lo stesso giudice", True, SRV.controlla_distintivi(con, id_osp) == []
+          and con.execute("SELECT COUNT(*) FROM badge_utente WHERE tg_id=?", (id_osp,)).fetchone()[0] > 0)
+    con.commit()
+    podio = SRV._conta_settimana(con, 0)[2]
+    prova("...e il pezzo conta fra i piu' venduti", True, any(r["annuncio_id"] == libro for r in podio))
 
-    print("[...ne' dai sats del salvadanaio]")
+    print("[...e i sats del salvadanaio]")
 
     def vendita_sats(ordine, compratore):
         con.execute("DELETE FROM salvadanaio_impegni")
@@ -275,49 +297,30 @@ def main():
         asyncio.run(SRV.giro_xp_salvadanaio())
         return (SRV.riacquisto_credito_di(con, 333)["residuo"], len(SRV.ricarica_vendite(con, 333, 0)),
                 con.execute("SELECT xp FROM utenti WHERE tg_id=333").fetchone()[0] > 0)
-    prova("a un ospite: niente credito, niente ricarica, niente XP", (0, 0, False), vendita_sats(n1, id_osp))
+    prova("credito, ricarica e XP a chi li ha venduti", (20_000, 1, True), vendita_sats(n1, id_osp))
 
-    print("[chi si cancella non si porta via il segno]")
-    via, sk_via = browser(), nuova_chiave()
-    entra(via, sk_via, ospite=True)
-    id_via = via.get("/api/me").json()["tg_id"]
-    n2, _ = concluso(via, libro)
-    SRV.esegui_cancellazione(id_via)
-    prova("cancellato l'ospite, chi vende resta com'era", partenza, chi_vende())
-    prova("...e il salvadanaio anche", (0, 0, False), vendita_sats(n2, id_via))
-
-    print("[collegato a Telegram torna un ordine come gli altri]")
+    print("[collegato a Telegram si porta dietro punti e recensioni]")
     con.execute("INSERT INTO utenti(tg_id,nome,negozio,registrato) VALUES(888,'Caio','neg88888',1)")
     con.commit()
+    suoi = conti(id_osp)
     SRV.esegui_fusione(888, id_osp)
-    segno = lambda n: con.execute("SELECT da_ospite FROM ordini WHERE id=?", (n,)).fetchone()[0]
-    prova("il segno se ne va", 0, segno(n1))
-    furbo, sk_furbo = browser(), nuova_chiave()
-    entra(furbo, sk_furbo, ospite=True)
-    n3, _ = concluso(furbo, libro)
-    SRV.esegui_fusione(222, furbo.get("/api/me").json()["tg_id"])
-    prova("MA NON SE A COLLEGARLO E' CHI GLI HA VENDUTO", 1, segno(n3))
+    prova("gli stessi numeri, sull'account Telegram", suoi, conti(888))
+    prova("...e il voto dato resta uno solo", 400, voto(con_telegram(888), n1)[0])
 
-    print("[gli ordini nati prima del segno lo prendono all'avvio]")
-    con.execute("DROP TRIGGER ordini_da_ospite")
-    con.execute("ALTER TABLE ordini DROP COLUMN da_ospite")
+    print("[un database di ieri, col segno di #131]")
+    if "da_ospite" not in [r[1] for r in con.execute("PRAGMA table_info(ordini)")]:
+        con.execute("ALTER TABLE ordini ADD COLUMN da_ospite INTEGER DEFAULT 0")
+    con.execute("CREATE TRIGGER ordini_da_ospite AFTER INSERT ON ordini BEGIN "
+                "UPDATE ordini SET da_ospite=1 WHERE id=NEW.id; END")
     con.commit()
     tardi = browser()
     entra(tardi, nuova_chiave(), ospite=True)
-    n5, n6 = compra(tardi, libro)[1]["ordine_id"], compra(normale, libro)[1]["ordine_id"]
+    n5 = concluso(tardi, libro)[0]
     SRV.init_db()
-    prova("quello dell'ospite si', quello di chi ha un account no", (1, 0), (segno(n5), segno(n6)))
-
-    print("[chi ha un account conta come sempre]")
-    con.execute("UPDATE ordini SET stato='annullato'")
-    con.commit()
-    n4, _ = concluso(normale, libro)
-    prima, dopo = partenza, chi_vende()
-    prova("vendite, XP, distintivi, link, classifica, podio", [True] * 6,
-          [dopo[i] > prima[i] for i in (0, 1, 3, 4, 5, 6)])
-    prova("...il feedback, e i codici digitali", (200, True), (voto(normale, n4)[0], SRV.venditore_puo_digitale(222)))
-    prova("...e il salvadanaio: credito, ricarica, XP", (20_000, 1, True),
-          vendita_sats(n4, normale.get("/api/me").json()["tg_id"]))
+    prova("all'avvio il trigger se ne va", 0, con.execute(
+        "SELECT COUNT(*) FROM sqlite_master WHERE name='ordini_da_ospite'").fetchone()[0])
+    prova("...e un ordine segnato ammette il feedback", (1, 200), (
+        con.execute("SELECT da_ospite FROM ordini WHERE id=?", (n5,)).fetchone()[0], voto(tardi, n5)[0]))
 
     print("\n[la leva, e il freno]")
     SRV.COMPRA_DA_OSPITE = False

@@ -2548,3 +2548,9 @@ frase: Quando incassi una vendita in Lightning e il pagamento scade prima di arr
 dove: Ordini → la vendita → «💸 In pagamento al venditore»
 leva: nessuna
 pubblico: no
+
+## 2026-12-30 · ospite-come-gli-altri
+frase: Chi compra senza account ora non ha più il tetto di 100 €: compra a qualunque prezzo. E i suoi ordini valgono come tutti gli altri: a ordine concluso chi compra e chi vende possono lasciarsi un feedback, e tutti e due prendono gli XP.
+dove: Dal browser, senza essere entrati: un annuncio → «Acquista» → «Compra senza account»; a ordine concluso, nella scheda «Ordini», «⭐ Lascia un feedback».
+leva: COMPRA_DA_OSPITE accesa di serie
+pubblico: no
