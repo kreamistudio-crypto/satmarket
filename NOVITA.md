@@ -2536,3 +2536,9 @@ frase: Quando compri nel mercatino puoi lasciare il feedback appena liberi i sat
 dove: Ordini → l'ordine che hai confermato → il riquadro «Hai confermato ✓».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-30 · modifica-offerta-p2p
+frase: Hai un'offerta nel P2P che nessuno ha ancora preso? Ora la modifichi senza ritirarla a mano: si apre il foglio già pieno, cambi quel che serve e pubblichi. Quella di prima esce dal libro solo in quel momento. Il link cambia: condividi quello nuovo.
+dove: P2P → «I miei scambi» → il tuo ordine ancora libero → «✏️ Modifica», sotto «🔗 Condividi».
+leva: nessuna
+pubblico: sì
