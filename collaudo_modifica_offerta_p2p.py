@@ -168,7 +168,7 @@ def main():
     r = pubblica(premio=10, euro_cent=50000, sostituisce=nuova["id"])
     prova("la modifica si ferma e lo dice: 409, lo scambio e' identico in ogni colonna, nessuna offerta "
           "nuova", [409, True, True, n],
-          [r.status_code, "preso" in r.json()["detail"], riga(nuova["id"]) == presa, quanti()])
+          [r.status_code, "preso" in str(r.json().get("detail")), riga(nuova["id"]) == presa, quanti()])
     for stato in ("depositato", "euro_inviati", "disputa", "concluso", "annullato"):
         con = SRV.db()
         con.execute("UPDATE p2p_onchain_ordini SET stato=? WHERE id=?", (stato, nuova["id"]))
@@ -228,7 +228,7 @@ def main():
     SRV._riserva_p2p = riserva
     prova("tenuta per chi si e' visto accettare un'offerta: 409, resta nel libro",
           [409, True, "pending", n],
-          [r.status_code, "accettato un'offerta" in r.json()["detail"], riga(oid)["stato"], quanti()])
+          [r.status_code, "accettato un'offerta" in str(r.json().get("detail")), riga(oid)["stato"], quanti()])
     prova("...e libera di nuovo si modifica", 200, pubblica(sostituisce=oid).status_code)
 
     print("\n" + "=" * 58)
