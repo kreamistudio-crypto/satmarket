@@ -2480,6 +2480,11 @@ P2P_GRAM_XRP_HYPE_ATTIVO = True
 # soltanto. ACCESA di serie (regola del 14 nov 2026): False la toglie, e il
 # libro nasconde gli ordini che la portano.
 P2P_DASH_ATTIVO = True
+# XAUT (TETHER GOLD) NEL P2P E IN $₿ARATTO (#150): solo l'ERC-20 di Tether su
+# Ethereum (indirizzi 0x, controllo su Etherscan). L'interruttore d'emergenza
+# di XAUT soltanto. ACCESA di serie: False lo toglie, e il libro nasconde gli
+# ordini che lo portano.
+P2P_XAUT_ATTIVO = True
 # «₿ BITCOIN ONLY» NEL FILTRO DEL LIBRO P2P (18 nov 2026, cantiere
 # bitcoin-only): le pillole «No altcoin» (via ETH e XMR) e «No
 # stablecoin» (via USDT e USDe). Per chi guarda nascono SPENTE e il

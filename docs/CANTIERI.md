@@ -106249,3 +106249,21 @@ TROVATO LÌ. Il dettaglio di un ordine appena creato non si apriva (non era anco
 SECONDA CONFERMA (il titolare, al sì per il merge). La prima versione faceva nascere l'ordine con la commissione nuova e un avviso prima del deposito, dopo una riprova automatica. Ora no: vale per la richiesta, per l'annuncio e per chi compra da un annuncio, e se cambia ancora si richiede ancora. Se dopo un `fee_changed` la rilettura tace o dà lo stesso numero non c'è niente da mostrare: errore chiaro e nessun ordine. Chi prende una richiesta già nata non c'entra: quell'ordine tiene la sua commissione.
 SCARTATO. Provare i valori a ventaglio fra 400 e 800; tenere la leva come ultimo valore noto; riprovare con la `private_fee`. Erano le prime versioni, prima delle risposte di Bitpost e del titolare.
 PROVATO. `collaudo_bitpost_gift_card`, sezione nuova, rossa sul codice di prima. MAI PROVATO: questo codice con Bitpost vero.
+
+## XAUT (Tether Gold) nel P2P (30 dic 2026, #150)
+
+Un utente voleva vendere bitcoin contro XAUT. Il requisito: entra solo se il
+pagamento è verificabile in rete come per le altre. SCELTA: l'ERC-20 di
+Tether su Ethereum (contratto 0x68749665FF8D2d112Fa859AA293F07A622782F38,
+letto in catena: `XAUt`, «Tether Gold», 6 decimali), esploratore Etherscan,
+che mostra le transazioni in attesa e confermate e dice a chi e quanto. È la
+stessa rete di ETH, USDC e USDe: indirizzo 0x col controllo EIP-55, id
+0x+64, QR EIP-681, nessuna verifica nuova. SCARTATE: XAUt0 (la versione
+«omnichain» via LayerZero, su TON e altre reti: un token diverso, da un
+ponte) e le copie su BNB Chain o Tron, per le quali le fonti pubbliche non
+concordano. DECISO come per Dash: leva sua `P2P_XAUT_ATTIVO`, accesa di
+serie, anche dietro `P2P_MONETE_NUOVE_ATTIVO`; come gli altri token su
+Ethereum, dal salvadanaio almeno 10 €. NON FATTO: la coppia ₿+XAUT della
+card (le sorelle sono disegnate in Flow); la card usa
+quella di base, come GRAM, XRP e HYPE. NON PROVATO DAL VIVO: un invio vero
+di XAUT, il QR letto da un wallet.

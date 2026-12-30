@@ -38,6 +38,7 @@ nessun tetto in euro
 - Monete nuove nel P2P (SOL, BNB, LTC, TRX, DOGE, ZEC, USDC, e gli USDT anche su Solana): {}.
 - GRAM (ex Toncoin), XRP e HYPE nel P2P, col memo o il tag obbligatorio: {}.
 - Dash (DASH) nel P2P e in $₿aratto: {}.
+- XAUT (Tether Gold, su Ethereum) nel P2P e in $₿aratto: {}.
 - Pillole «No altcoin» e «No stablecoin» nel Filtro del P2P: {}.
 - P2P su un'altra rete (ordine Lightning e ricevi on-chain, o il contrario, con uno swap): {}.
 - Import in blocco da CSV (Profilo → «📥 Carica tanti annunci insieme»: il modello CSV, una riga per annuncio, fino a 500 per volta, almeno una foto per riga con un link o uno ZIP): disponibile.

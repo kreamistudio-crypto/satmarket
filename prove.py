@@ -66254,6 +66254,8 @@ LEVE_NEL_LIBRO = {
     "P2P_GRAM_XRP_HYPE_ATTIVO": "GRAM, XRP e HYPE",
     # (14 dic 2026, cantiere dash)
     "P2P_DASH_ATTIVO": "Dash nel P2P",
+    # (#150) Tether Gold
+    "P2P_XAUT_ATTIVO": "XAUT (Tether Gold)",
     "P2P_BITCOIN_ONLY_ATTIVO": "No altcoin",
     "P2P_ONCHAIN_ATTIVO": "scambi P2P on-chain",
     "P2P_ONCHAIN_USDT_ATTIVO": "USDT",
@@ -133741,9 +133743,9 @@ console.log(JSON.stringify(out));
           # (7 dic 2026 sera, ton-xrp-hype) GRAM, XRP e HYPE; (14 dic 2026,
           # cantiere dash) Dash
           == ["", "EUR", "CHF", "USDT", "ETH", "XMR", "USDE", "SOL", "BNB", "LTC", "TRX", "DOGE", "ZEC", "USDC",
-              "GRAM", "XRP", "HYPE", "DASH"]
+              "GRAM", "XRP", "HYPE", "DASH", "XAUT"]
           and ('VALUTE_AVVISI_NUOVI_P2P = ("EUR", "CHF", "USDT", "ETH", "XMR", "USDE", "SOL", "BNB", '
-               '"LTC", "TRX", "DOGE", "ZEC", "USDC", "GRAM", "XRP", "HYPE", "DASH")') in src
+               '"LTC", "TRX", "DOGE", "ZEC", "USDC", "GRAM", "XRP", "HYPE", "DASH", "XAUT")') in src
           and '"avvisi_nuovi_valuta TEXT DEFAULT \'\'",' in src
           and "avvisi_nuovi_rete=?, avvisi_nuovi_valuta=?, " in src)
     prova("...e i due giri la passano al giudice: la valuta dell'ordine Lightning, "
@@ -181121,14 +181123,14 @@ console.log(JSON.stringify(out));
               # (20 nov 2026) SEPA Instant no: si vede subito, sotto SEPA;
               # (7 dic 2026) ...e le dieci reti delle monete nuove; (7 dic
               # 2026 sera) ...e GRAM, XRP e HYPE; (14 dic 2026) ...e Dash
-              [["SEPA", "SEPA Instant", "Revolut", "Satispay", "Contanti"], 4 + 21], o.get("chiusa"))
-        prova("...aperta ci sono tutte, euro e monete", 9 + 21, o.get("aperta"))
+              [["SEPA", "SEPA Instant", "Revolut", "Satispay", "Contanti"], 4 + 22], o.get("chiusa"))
+        prova("...aperta ci sono tutte, euro e monete", 9 + 22, o.get("aperta"))
         prova("...e una moneta gia' scelta resta in vista, al suo posto",
               ["SEPA", "SEPA Instant", "Revolut", "Satispay", "Contanti", "USDe (Solana)"], o.get("scelta"))
-        prova("le voci delle monete sono ventuno (ETH, XMR, cinque reti di USDe e, dal 7 dic, "
+        prova("le voci delle monete sono ventidue (ETH, XMR, cinque reti di USDe e, dal 7 dic, "
               "SOL, BNB, LTC, TRX, DOGE, ZEC, quattro reti di USDC, e la sera GRAM, XRP e HYPE; "
-              "dal 14 dic DASH)",
-              [21, 30], o.get("solo"))
+              "dal 14 dic DASH; XAUT, #150)",
+              [22, 31], o.get("solo"))
     rn = pezzo_js(mini, "function paroleUsdtHtmlP2P(o, html, dove){", "\n}\n")
     prova("anche l'HTML della pagina e delle card passa dal traduttore con una moneta",
           True, "coinParoleP2P(o)" in rn)
@@ -185408,7 +185410,9 @@ def prove_p2p_monete_nuove():
            amb["P2P_METODI_NUOVI"] == frozenset(NUOVE + ["USDT (Solana)", "GRAM (TON)", "XRP (XRP Ledger)",
                                                          "HYPE (HyperEVM)",
                                                          # (14 dic 2026) ...e Dash (prove_dash)
-                                                         "DASH (Dash)"]),
+                                                         "DASH (Dash)",
+                                                         # (#150) ...e XAUT (prove_xaut)
+                                                         "XAUT (Ethereum)"]),
            [amb["P2P_ONCHAIN_RETI_USDT"]["USDT (Solana)"][k] for k in ("nome", "contratto")],
            "USDT (BNB Chain)" in amb["P2P_ONCHAIN_RETI_USDT"]])
     prova("LA FAMIGLIA SUL SERVER: Litecoin (ltc1 v0 e taproot, L, M), Dogecoin (D, A), Zcash "
@@ -185676,7 +185680,9 @@ def prove_p2p_monete_nuove():
            # (7 dic 2026 sera, ton-xrp-hype)
            "gram": "the-open-network", "xrp": "ripple", "hype": "hyperliquid",
            # (14 dic 2026, cantiere dash)
-           "dash": "dash"}, amb["P2P_COIN_GECKO"])
+           "dash": "dash",
+           # (#150) Tether Gold
+           "xaut": "tether-gold"}, amb["P2P_COIN_GECKO"])
     amb2 = {"time": __import__("time"), "CAMBIO_COIN_VALIDO_S": 900, "P2P_COIN_GECKO": amb["P2P_COIN_GECKO"],
             "_cambio_coin_cache": dict({k: 2.0 for k in amb["P2P_COIN_GECKO"]}, quando=0.0, tentato=0.0)}
     exec(pezzo("cambio_coin_noto_ora"), amb2)
@@ -185795,7 +185801,8 @@ console.log(JSON.stringify(out));
     prova("...gli USDT su Solana col mint del vero USDT, nuovi", ["USDT (Solana)",
           "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", True, "solana"], o["usdtSol"])
     prova("...le sette valute nuove coi loro decimali (due per TRX, DOGE e il dollaro)",
-          [["SOL", 6], ["BNB", 6], ["LTC", 6], ["TRX", 2], ["DOGE", 2], ["ZEC", 6], ["USDC", 2]], o["valuteNuove"])
+          [["SOL", 6], ["BNB", 6], ["LTC", 6], ["TRX", 2], ["DOGE", 2], ["ZEC", 6], ["USDC", 2],
+           ["XAUT", 6]], o["valuteNuove"])
     _vs = re.search(r"VALUTE_AVVISI_NUOVI_P2P = \(([^)]*)\)", src)
     prova("...e le chip degli avvisi sono le gemelle di quelle del server",
           re.findall(r'"([A-Z]+)"', _vs.group(1)) if _vs else ["non trovate"], o["avvisi"])
@@ -240685,7 +240692,7 @@ def _banco_assistente(**leve):
            # (7 dic 2026 sera, cantiere ton-xrp-hype) GRAM, XRP e HYPE
            "P2P_GRAM_XRP_HYPE_ATTIVO": True,
            # (14 dic 2026, cantiere dash) Dash
-           "P2P_DASH_ATTIVO": True,
+           "P2P_DASH_ATTIVO": True, "P2P_XAUT_ATTIVO": True,
            # (10 dic 2026, cantiere codici-tetti) i due tetti dei codici
            "TETTO_DIGITALE_NUOVI": 150_000, "DIGITALE_MIN_VENDITE": 1,
            "_fmt_sats": lambda n: f"{int(n):,}".replace(",", ".")}
@@ -255491,7 +255498,7 @@ def _ambiente_avviso_commissione():
     src = _SORGENTE
     amb = {"json": json, "re": re, "time": time, "sqlite3": __import__("sqlite3"),
            "asyncio": __import__("asyncio"), "P2P_MONETE_NUOVE_ATTIVO": True,
-           "P2P_GRAM_XRP_HYPE_ATTIVO": True, "P2P_DASH_ATTIVO": True,
+           "P2P_GRAM_XRP_HYPE_ATTIVO": True, "P2P_DASH_ATTIVO": True, "P2P_XAUT_ATTIVO": True,
            "MAX_ORDINI_P2P": 200, "FOTO_DOPPIA_PREMIO_MAX": 3.0,
            "URL_PUBBLICO": "https://barattolo.store"}
     for testa, coda in (("P2P_COIN_METODI = {", "\n}\n"), ("P2P_METODI_NUOVI = frozenset({", "\n})\n"),
@@ -274414,10 +274421,10 @@ def prove_sbaratto_crypto():
     amb["p2p_coin_ammesso"] = lambda t: False
     senza_porta = ammessi(7)
     amb["p2p_coin_ammesso"] = lambda t: True
-    prova("LE LEVE: con tutte accese le 21 monete del salvadanaio (Dash dal 14 dic 2026); spenta "
+    prova("LE LEVE: con tutte accese le 22 monete del salvadanaio (Dash dal 14 dic 2026, XAUT con #150); spenta "
           "quella di GRAM, XRP e HYPE spariscono solo loro; spenta quella di Dash solo Dash; spenta "
           "VIA_EURO_CRYPTO nessuna; a chi le monete del P2P non le vede nessuna",
-          [21, ["GRAM (TON)", "HYPE (HyperEVM)", "XRP (XRP Ledger)"], ["DASH (Dash)"], 0, 0],
+          [22, ["GRAM (TON)", "HYPE (HyperEVM)", "XRP (XRP Ledger)"], ["DASH (Dash)"], 0, 0],
           [sum(m in amb["SALVADANAIO_METODI_COIN"] for m in tutte_m),
            sorted(set(tutte_m) - set(senza_gxh)), sorted(set(tutte_m) - set(senza_dash)),
            sum(m in amb["SALVADANAIO_METODI_COIN"] for m in senza_leva),
@@ -276925,7 +276932,7 @@ def prove_dash():
     exec(src[i:src.index("\n", i)], avv)
     prova("GLI AVVISI: «DASH» fra le valute degli avvisi dei nuovi ordini, e nel filtro di chi la vede",
           (True, True), ("DASH" in avv["VALUTE_AVVISI_NUOVI_P2P"],
-                         '"GRAM", "XRP", "HYPE", "DASH"):' in src))
+                         '"GRAM", "XRP", "HYPE", "DASH", "XAUT"):' in src))
     prova("la rotta della coppia della card c'e' e il disegno anche",
           (1, True), (src.count('@app.get("/assets/p2p-coppia-dash.webp")'),
                       os.path.isfile(os.path.join("assets", "p2p-coppia-dash.webp"))))
@@ -277032,6 +277039,122 @@ console.log(JSON.stringify(out));
           (o2 or {}).get("famiglie", [0])[2])
 
 
+def prove_xaut():
+    """XAUT (TETHER GOLD) NEL P2P (#150): l'ERC-20 di Tether su Ethereum, con
+    la forma delle altre monete a token e la sua leva `P2P_XAUT_ATTIVO`. Il
+    server: catalogo, indirizzo e id come su Ethereum, contratto, leva,
+    minimo su Ethereum, cambio. Il telefono in node: la voce della rete, il
+    QR del token coi sei decimali, il link a Etherscan, la leva che lo
+    toglie."""
+    print("\n🪙 XAUT (Tether Gold) nel P2P")
+    src = _SORGENTE
+    mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
+    CONTRATTO = "0x68749665FF8D2d112Fa859AA293F07A622782F38"
+    EVM = "0x52908400098527886E0F7030069857D2E4169EE7"
+    TXID = "0x" + "ab" * 32
+    amb = {"re": re, "hashlib": __import__("hashlib"), "base64": __import__("base64")}
+    for testa, chiude in (("CHARSET_BECH32 = ", "\n"), ("_BASE58_ALFABETO = ", "\n"),
+                          ("_XRP_ALFABETO = ", "\n"), ("P2P_COIN_METODI = {", "\n}\n"),
+                          ("P2P_COIN_FORMA = {", "\n}\n"), ("P2P_METODI_NUOVI = frozenset({", "\n})\n"),
+                          ("P2P_METODI_GXH = ", "\n"), ("P2P_METODI_DASH = ", "\n"),
+                          ("P2P_METODI_XAUT = ", "\n"), ("P2P_NOME_FORMA_COIN = {", "}\n"),
+                          ("P2P_COIN_GECKO = {", "}\n"), ("SALVADANAIO_COIN_CONTRATTI = {", "\n}\n"),
+                          ("SALVADANAIO_TOKEN_ETHEREUM = (", ")\n"), ("SALVADANAIO_METODI_COIN = (", ")\n")):
+        i = src.index("\n" + testa) + 1
+        exec(src[i:src.index(chiude, i) + len(chiude)], amb)
+    for f in ("_bech32_polymod", "_base58_byte", "_base58check_byte", "_bech32_dati", "_tron_valido",
+              "_crc16_xmodem", "_ton_indirizzo", "_xrp_valido",
+              "p2p_onchain_forma_indirizzo_coin", "p2p_onchain_giudica_recapito_coin",
+              "p2p_onchain_giudica_txid_coin", "p2p_metodi_nuovi_spenti"):
+        exec(pezzo(f), amb)
+    M = "XAUT (Ethereum)"
+    prova("IL CATALOGO: «XAUT (Ethereum)» e' la moneta XAUT, forma evm, nuova e con la sua leva; "
+          "cambio «tether-gold»; il contratto di Tether nel recapito; in cassa e nel minimo su Ethereum",
+          ["XAUT", "evm", True, "tether-gold", CONTRATTO, True, True],
+          [amb["P2P_COIN_METODI"].get(M), amb["P2P_COIN_FORMA"].get(M), M in amb["P2P_METODI_NUOVI"],
+           amb["P2P_COIN_GECKO"].get("xaut"), amb["SALVADANAIO_COIN_CONTRATTI"].get(M),
+           M in amb["SALVADANAIO_METODI_COIN"], M in amb["SALVADANAIO_TOKEN_ETHEREUM"]])
+    prova("INDIRIZZO E ID come su Ethereum: un 0x va, un bitcoin no; l'id 0x+64 va, uno corto no",
+          [True, False, True, False],
+          [not amb["p2p_onchain_giudica_recapito_coin"](EVM, [M]),
+           not amb["p2p_onchain_giudica_recapito_coin"]("1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2", [M]),
+           not amb["p2p_onchain_giudica_txid_coin"](TXID, M)[0],
+           not amb["p2p_onchain_giudica_txid_coin"]("0x" + "ab" * 31, M)[0]])
+    SP = amb["p2p_metodi_nuovi_spenti"]
+
+    def spenti(metodi, **leve):
+        amb.update(leve)
+        try:
+            return SP(metodi)
+        finally:
+            for k in leve:
+                amb.pop(k)
+    prova("LA SUA LEVA: spenta ferma XAUT (anche con la cifra), non ETH ne' Dash; spente le nuove lo "
+          "ferma comunque; accesa passa",
+          [True, False, False, True, False],
+          [spenti([M + " 0.015"], P2P_XAUT_ATTIVO=False), spenti(["ETH (Ethereum)"], P2P_XAUT_ATTIVO=False),
+           spenti(["DASH (Dash)"], P2P_XAUT_ATTIVO=False), spenti([M], P2P_MONETE_NUOVE_ATTIVO=False),
+           spenti([M])])
+    esempio = open("config_esempio.py", encoding="utf-8").read()
+    prova("la leva sta nel pannello, nei numeri di Tappo, nel config d'esempio (accesa) e in /api/me",
+          (1, 1, 1, 1),
+          (src.count('_leva("XAUT (Tether Gold) nel P2P", "P2P_XAUT_ATTIVO",'),
+           src.count('f"- XAUT (Tether Gold, su Ethereum) nel P2P e in $₿aratto: "'),
+           len(re.findall(r"(?m)^P2P_XAUT_ATTIVO = True$", esempio)),
+           src.count('profilo["p2p_coin_xaut"] = P2P_XAUT_ATTIVO is True')))
+
+    ini = mini.index("/* ═══ GLI ORDINI IN USDT (1 nov 2026")
+    blocco = mini[ini:mini.index("/* ---- IL PERCORSO BARATTOZON (23 set 2026")]
+    i = mini.index("const P2P_VALUTE = [")
+    valute = mini[i:mini.index("];", i) + 2]
+    js = ("var cambioVivo = true, eurPerSat = 0.001, usdPerSat = 0.00108;\n"
+          "var myP2PUsdt = true, myP2PCoin = true, myP2PCoinNuove = true, myP2PCoinXaut = true, TETTO = 250;\n"
+          "const P2P_VALUTA = 'EUR';\n"
+          "const P2P_METODI = ['SEPA', 'Revolut', 'Contanti', 'Contanti al tabacchino'];\n"
+          "const P2P_TABACCHINO = 'Contanti al tabacchino';\n"
+          "const maxEuroP2P = () => TETTO;\n"
+          "const esc = s => String(s);\n"
+          "const fmtEur = n => Number(n).toFixed(2);\n"
+          "const fmt = n => String(n);\n"
+          "const rigaDato = (et, v, op) => '[' + et + '=' + v + ']';\n"
+          "const vesteMetodoP2P = () => null;\n"
+          "const P2P_STELLE_EU = '<svg-eu>', P2P_TETHER_SEGNO = '<svg-t>';\n"
+          "var p2pTxidBozza = {};\n"
+          + valute + "\n" + blocco + "\n"
+          + "const EVM = " + json.dumps(EVM) + ", TX = " + json.dumps(TXID) + ";\n"
+          + r"""
+const out = {};
+const X = reteCoinDaMetodoP2P('XAUT (Ethereum)');
+out.rete = [X.coin, X.forma, X.catena, X.token, X.decimaliToken, X.esploraNome];
+out.giudici = [giudiceIndirizzoCoinP2P(EVM, X), giudiceTxidCoinP2P(TX, X), contrattoTokenP2P(X.token)];
+out.qr = qrCoinP2P(X, EVM, '0.015000');
+out.esplora = esploraCoinP2P(X, 'tx', TX);
+const V = P2P_VALUTE_COIN.find(v => v.cod === 'XAUT');
+out.valuta = [V.coin, V.decimali, P2P_LOGHI_COIN.xaut.length > 0];
+out.acceso = [metodiCoinValutaP2P('XAUT'), !!reteNuovaSpentaP2P(X)];
+myP2PCoinXaut = false;
+out.spento = [metodiCoinValutaP2P('XAUT'), !!reteNuovaSpentaP2P(X)];
+console.log(JSON.stringify(out));
+""")
+    o = _node_banco(js)
+    if o is None:
+        salta("il banco di XAUT", "node assente")
+        return
+    if "rete" not in o:
+        prova("il banco di XAUT gira in node", True, False)
+        return
+    prova("LA RETE DEL TELEFONO: XAUT su Ethereum, il contratto di Tether, sei decimali, Etherscan",
+          ["XAUT", "evm", 1, CONTRATTO, 6, "Etherscan"], o["rete"])
+    prova("indirizzo e id buoni passano; il contratto incollato come destinatario si riconosce",
+          ["", "", "XAUT"], o["giudici"])
+    prova("IL QR: il trasferimento del token (EIP-681), 0,015 XAUT = 15000 unita' da sei decimali",
+          "ethereum:" + CONTRATTO + "@1/transfer?address=" + EVM + "&uint256=15000", o["qr"])
+    prova("il link apre la transazione su Etherscan", "https://etherscan.io/tx/" + TXID, o["esplora"])
+    prova("la valuta «Tether Gold»: sei decimali e il suo disegno", ["XAUT", 6, True], o["valuta"])
+    prova("la leva sul telefono: accesa si offre, spenta no",
+          [[["XAUT (Ethereum)"], False], [[], True]], [o["acceso"], o["spento"]])
+
+
 CATEGORIE = {
     "p2p": """
     foto_doppia nome_doppio blocco_p2p segnalati streak_moderatori niente_bitsa gruppo_influencer influencer_referral influencer_mai_rimetterci influencer_pannello fuori_da_subito vetrina_pulita apri_ordine_notifica chiavi_ovunque chiavi_dal_conto
@@ -277079,7 +277202,7 @@ CATEGORIE = {
     logo_compra_vendi tempo_di_chi_pubblica tempo_pubblica_app
     disputa_automatica_p2p pausa_in_vista paracadute_p2p paracadute_app
     selettore_di_casa ordine_in_pausa relay_per_mostro
-    notifica_porta_allo_scambio barre_paycode screenshot_paycode estensione_barattozon estensione_porta estensione_zip barattozon_onchain intervallo_onchain resto_intervallo fai_offerta sconto_solo_scambio premio_fasce intervallo_monete gram_xrp_hype dash importo_copia
+    notifica_porta_allo_scambio barre_paycode screenshot_paycode estensione_barattozon estensione_porta estensione_zip barattozon_onchain intervallo_onchain resto_intervallo fai_offerta sconto_solo_scambio premio_fasce intervallo_monete gram_xrp_hype dash xaut importo_copia
     barattozon_in_compra cambio_p2p cambio_onchain_p2p deposito_ln_p2p
     presa_ln_p2p mappa_contanti p2p_usdt p2p_chf usdt_due_reti usdt_moderatori novita_usdt_p2p novita_coin_p2p novita_45_giorni p2p_monete_valute icone_valute_filtro p2p_onchain_commissione versato_p2p p2p_onchain_valute p2p_reti_onchain p2p_monete_nuove tasti_rete_foglio ritocchi_sera_p2p usdt_foglio_presa rete_scelta_p2p prezzo_btc_libro card_p2p_monete usdt_cifra_copia convenienza_monete onchain_come_lightning premio_conto_onchain mercato_conto_onchain onchain_esiti_recuperati onchain_promemoria onchain_txid_moneta chat_onchain chat_spunte chat_risposte onchain_rimborso_liscio onchain_tempo_bonifico onchain_ritiro onchain_contanti onchain_contanti_scambio onchain_cauzione usdt_totale_euro
     sconto_fisso_decimale
@@ -285163,6 +285286,7 @@ def main():
               prove_intervallo_monete,
               prove_gram_xrp_hype,
               prove_dash,
+              prove_xaut,
               prove_allegati_chat,
               prove_pdf_allegati,
               prove_stampa_e_salti,

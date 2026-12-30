@@ -26418,7 +26418,8 @@ SALVADANAIO_METODI_USDT = ("USDT (Tron)", "USDT (Ethereum)", "USDT (Solana)")
 # Ethereum si usano da questa cifra in su; sotto, le altre reti. Il telefono
 # non li sceglie (`viaEuroMinimoRete`), il server li rifiuta.
 SALVADANAIO_MIN_ETHEREUM = 10
-SALVADANAIO_TOKEN_ETHEREUM = ("USDT (Ethereum)", "USDC (Ethereum)", "USDe (Ethereum)")
+SALVADANAIO_TOKEN_ETHEREUM = ("USDT (Ethereum)", "USDC (Ethereum)", "USDe (Ethereum)",
+                              "XAUT (Ethereum)")
 SALVADANAIO_SOTTO_ETHEREUM = ("Su Ethereum la rete costa più di questa cifra: "
                               "scegli un'altra rete")
 
@@ -26445,7 +26446,9 @@ SALVADANAIO_METODI_COIN = (
     "TRX (Tron)", "DOGE (Dogecoin)", "ZEC (Zcash)", "GRAM (TON)", "XRP (XRP Ledger)",
     "HYPE (HyperEVM)",
     # (14 dic 2026, cantiere dash) Dash, con la sua leva `P2P_DASH_ATTIVO`
-    "DASH (Dash)")
+    "DASH (Dash)",
+    # (#150) Tether Gold, con la sua leva `P2P_XAUT_ATTIVO`
+    "XAUT (Ethereum)")
 # il contratto vero dei token (USDC, USDe) nel recapito, come nel P2P
 # (`P2P_RETI_COIN` del telefono): contro i token falsi con lo stesso nome
 SALVADANAIO_COIN_CONTRATTI = {
@@ -26458,6 +26461,7 @@ SALVADANAIO_COIN_CONTRATTI = {
     "USDC (Arbitrum)": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
     "USDC (Base)": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
     "USDC (Solana)": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "XAUT (Ethereum)": "0x68749665FF8D2d112Fa859AA293F07A622782F38",
 }
 SALVADANAIO_METODI = (("SEPA Instant", "Satispay", "Revolut", "TWINT") + SALVADANAIO_METODI_USDT
                       + SALVADANAIO_METODI_COIN)
@@ -41597,6 +41601,9 @@ def numeri_assistente() -> str:
         # (14 dic 2026, cantiere dash) Dash, con la sua leva
         f"- Dash (DASH) nel P2P e in $₿aratto: "
         f"{si(P2P_MONETE_NUOVE_ATTIVO is True and P2P_DASH_ATTIVO is True and p2p_coin_ammesso(0))}.",
+        # (#150) Tether Gold, con la sua leva
+        f"- XAUT (Tether Gold, su Ethereum) nel P2P e in $₿aratto: "
+        f"{si(P2P_MONETE_NUOVE_ATTIVO is True and P2P_XAUT_ATTIVO is True and p2p_coin_ammesso(0))}.",
         # (18 nov 2026, cantiere bitcoin-only) l'interruttore del Filtro
         f"- Pillole «No altcoin» e «No stablecoin» nel Filtro del P2P: "
         f"{si(bool(P2P_BITCOIN_ONLY_ATTIVO))}.",
@@ -61896,6 +61903,16 @@ def _leve_stato():
                          "con X o 7, controllo su Blockchair; valgono anche "
                          "i cancelli delle monete nuove",
                   spento="Dash non si offre e il libro nasconde gli ordini "
+                         "che lo portano; le altre monete restano"),
+            # XAUT (#150): accesa di serie, l'interruttore d'emergenza di
+            # Tether Gold soltanto
+            _leva("XAUT (Tether Gold) nel P2P", "P2P_XAUT_ATTIVO",
+                  P2P_XAUT_ATTIVO is True,
+                  acceso="si paga anche in XAUT (Tether Gold) su Ethereum, "
+                         "nel P2P Lightning e on-chain e in $₿aratto; "
+                         "indirizzi 0x, controllo su Etherscan; valgono anche "
+                         "i cancelli delle monete nuove",
+                  spento="XAUT non si offre e il libro nasconde gli ordini "
                          "che lo portano; le altre monete restano"),
             # «₿ BITCOIN ONLY» (18 nov 2026, cantiere bitcoin-only)
             _leva("No altcoin e No stablecoin nel Filtro P2P", "P2P_BITCOIN_ONLY_ATTIVO",
@@ -88810,6 +88827,8 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # ...e Dash (14 dic 2026, cantiere dash): la sua leva, insieme a quella
     # delle monete nuove
     profilo["p2p_coin_dash"] = P2P_DASH_ATTIVO is True
+    # ...e XAUT (#150): la sua leva, insieme a quella delle monete nuove
+    profilo["p2p_coin_xaut"] = P2P_XAUT_ATTIVO is True
     # ...e l'intervallo nelle monete su Lightning (7 dic 2026 sera, cantiere
     # range-monete): la sua leva (on-chain la porta la busta del libro)
     profilo["p2p_intervallo_monete"] = P2P_INTERVALLO_MONETE is True
@@ -100545,6 +100564,19 @@ except ImportError:
 if not isinstance(P2P_DASH_ATTIVO, bool):
     print("[p2p] P2P_DASH_ATTIVO non e' True/False: Dash resta spento", flush=True)
     P2P_DASH_ATTIVO = False
+# XAUT NEL P2P E IN $₿ARATTO (#150): Tether Gold, il token d'oro di Tether
+# (un XAUT = un'oncia troy), SOLO l'ERC-20 di Tether su Ethereum, contratto
+# 0x6874…2F38 e sei decimali: stessi indirizzi 0x, stesso Etherscan e stesso
+# id di ETH e USDC, nessuna verifica nuova. XAUt0 e i ponti sulle altre reti
+# restano fuori. Una moneta NUOVA (`P2P_METODI_NUOVI`), con la sua leva
+# d'emergenza: ACCESA di serie. Storta: spenta, e si dice.
+try:
+    from config import P2P_XAUT_ATTIVO
+except ImportError:
+    P2P_XAUT_ATTIVO = True
+if not isinstance(P2P_XAUT_ATTIVO, bool):
+    print("[p2p] P2P_XAUT_ATTIVO non e' True/False: XAUT resta spento", flush=True)
+    P2P_XAUT_ATTIVO = False
 # «₿ BITCOIN ONLY» NEL LIBRO P2P (18 nov 2026, cantiere bitcoin-only, dal
 # gruppo Telegram: «per quelli come me ai quali interessa solo bitcoin»).
 # Due pillole nelle Valute del Filtro: «No altcoin» nasconde gli scambi
@@ -101508,6 +101540,8 @@ P2P_COIN_METODI = {
     "GRAM (TON)": "GRAM", "XRP (XRP Ledger)": "XRP", "HYPE (HyperEVM)": "HYPE",
     # Dash (14 dic 2026, cantiere dash)
     "DASH (Dash)": "DASH",
+    # Tether Gold (#150)
+    "XAUT (Ethereum)": "XAUT",
 }
 # ...e la FORMA dell'id della transazione su ogni rete (17 nov 2026,
 # cantiere onchain-chat-sollecito): quella del giudice del telefono
@@ -101522,6 +101556,7 @@ P2P_COIN_FORMA = {
     "USDC (Solana)": "solana",
     "GRAM (TON)": "ton", "XRP (XRP Ledger)": "xrp", "HYPE (HyperEVM)": "evm",
     "DASH (Dash)": "dash",
+    "XAUT (Ethereum)": "evm",
 }
 # ...e quali metodi sono NUOVI (7 dic 2026, cantiere p2p-reti-monete): li
 # spegne da soli `P2P_MONETE_NUOVE_ATTIVO`, anche la rete Solana degli USDT
@@ -101531,12 +101566,15 @@ P2P_METODI_NUOVI = frozenset({
     "USDC (Base)", "USDC (Solana)", "USDT (Solana)",
     "GRAM (TON)", "XRP (XRP Ledger)", "HYPE (HyperEVM)",
     "DASH (Dash)",
+    "XAUT (Ethereum)",
 })
 # ...e fra le nuove le tre con la loro leva in piu' (7 dic 2026 sera,
 # cantiere ton-xrp-hype), `P2P_GRAM_XRP_HYPE_ATTIVO`
 P2P_METODI_GXH = frozenset({"GRAM (TON)", "XRP (XRP Ledger)", "HYPE (HyperEVM)"})
 # ...e Dash con la sua (14 dic 2026, cantiere dash), `P2P_DASH_ATTIVO`
 P2P_METODI_DASH = frozenset({"DASH (Dash)"})
+# ...e XAUT con la sua (#150), `P2P_XAUT_ATTIVO`
+P2P_METODI_XAUT = frozenset({"XAUT (Ethereum)"})
 # ...e quelle dove chi riceve deve dire se l'indirizzo vuole il memo (TON) o
 # il tag (XRP): il nome della cosa, per le frasi
 P2P_COIN_MEMO = {"GRAM (TON)": "memo", "XRP (XRP Ledger)": "tag"}
@@ -101568,6 +101606,8 @@ def p2p_metodi_nuovi_spenti(metodi) -> bool:
             nuovi += [n.lower() for n in globals().get("P2P_METODI_GXH", ())]
         if globals().get("P2P_DASH_ATTIVO", True) is not True:
             nuovi += [n.lower() for n in globals().get("P2P_METODI_DASH", ())]
+        if globals().get("P2P_XAUT_ATTIVO", True) is not True:
+            nuovi += [n.lower() for n in globals().get("P2P_METODI_XAUT", ())]
         if not nuovi:
             return False
     else:
@@ -101784,7 +101824,9 @@ P2P_COIN_GECKO = {"eth": "ethereum", "xmr": "monero", "usde": "ethena-usde",
                   "gram": "the-open-network", "xrp": "ripple",
                   "hype": "hyperliquid",
                   # (14 dic 2026, cantiere dash)
-                  "dash": "dash"}
+                  "dash": "dash",
+                  # (#150) Tether Gold
+                  "xaut": "tether-gold"}
 _cambio_coin_cache = dict({k: 0.0 for k in P2P_COIN_GECKO}, quando=0.0, tentato=0.0)
 
 
@@ -118212,7 +118254,7 @@ NOMI_TIPI_AVVISI_NUOVI_P2P = {"vendita": "vendita BTC", "acquisto": "acquisto BT
 # X% meglio» col segno girato — il giudice resta `conv >= soglia`
 SOGLIE_AVVISI_NUOVI_P2P = ("-10", "-5", "-2", "0", "2", "5")   # le sei chip, gemelle di P2P_AVVISI_SOGLIE nel client
 RETI_AVVISI_NUOVI_P2P = ("onchain", "ln")   # '' = tutte; gemelle di P2P_AVVISI_RETI nel client
-VALUTE_AVVISI_NUOVI_P2P = ("EUR", "CHF", "USDT", "ETH", "XMR", "USDE", "SOL", "BNB", "LTC", "TRX", "DOGE", "ZEC", "USDC", "GRAM", "XRP", "HYPE", "DASH")   # [] = tutte; gemelle di P2P_AVVISI_VALUTE nel client; una riga sola (la legge prove_avvisi_nuovi_ordini)
+VALUTE_AVVISI_NUOVI_P2P = ("EUR", "CHF", "USDT", "ETH", "XMR", "USDE", "SOL", "BNB", "LTC", "TRX", "DOGE", "ZEC", "USDC", "GRAM", "XRP", "HYPE", "DASH", "XAUT")   # [] = tutte; gemelle di P2P_AVVISI_VALUTE nel client; una riga sola (la legge prove_avvisi_nuovi_ordini)
 # LE ALTRE VALUTE DEGLI AVVISI, A SCELTA MULTIPLA (24 nov 2026, cantiere
 # avvisi-p2p-valute, Andrea: «poter selezionare in VALUTA oltre a euro anche
 # eventualmente qualche shitcoin»). Fino ad allora una scelta sola fra euro,
@@ -118614,7 +118656,7 @@ def _pref_rete_vista_p2p(riga) -> dict:
             # ...e GRAM, XRP e HYPE (7 dic 2026 sera, cantiere ton-xrp-hype)
             # nello stesso modo, con la loro leva
             if v in ("SOL", "BNB", "LTC", "TRX", "DOGE", "ZEC", "USDC",
-                     "GRAM", "XRP", "HYPE", "DASH"):
+                     "GRAM", "XRP", "HYPE", "DASH", "XAUT"):
                 return bool(coin and coin(tg))
             return True
         pref["valute"] = [v for v in pref["valute"] if _vista(v)]

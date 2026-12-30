@@ -42227,6 +42227,17 @@ DASH NEL P2P E IN $₿ARATTO (14 dic 2026, cantiere dash; il perche' in
   `/assets/p2p-coppia-dash.webp` (Flow), fondo `.p2p-vt-dash`. Prove:
   `prove_dash`, `collaudo_eth_xmr` (il cambio).
 
+XAUT (TETHER GOLD) NEL P2P E IN $₿ARATTO (#150; il perche' in CANTIERI). La
+  stessa forma di Dash e di USDC: «XAUT (Ethereum)» nei cataloghi, forma
+  'evm', `token` 0x68749665FF8D2d112Fa859AA293F07A622782F38 con
+  `decimaliToken` 6 (EIP-681 nel QR), Etherscan, cambio CoinGecko
+  «tether-gold», sei decimali, leva `P2P_XAUT_ATTIVO` (`P2P_METODI_XAUT`,
+  `p2p_coin_xaut`, `coinXautVistoP2P`, `r.xaut`). Come gli altri token su
+  Ethereum, dal salvadanaio servono almeno 10 € (`SALVADANAIO_TOKEN_ETHEREUM`
+  e il gemello `VIA_EURO_TOKEN_ETHEREUM`). Nessuna coppia disegnata per la
+  card: come GRAM, XRP e HYPE usa quella di base. Prove: `prove_xaut`,
+  `collaudo_eth_xmr`.
+
 ## I PREZZI IN FRANCHI NEL MERCATINO (9 dic 2026, cantiere prezzi-chf)
 
 Terza valuta del listino, accanto a sats ed euro: `annunci.valuta = 'chf'`.
