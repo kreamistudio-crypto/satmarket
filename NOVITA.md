@@ -2518,3 +2518,9 @@ frase: Quando chiedi, vendi o compri una gift card vedi la commissione di Bitpos
 dove: P2P → una card «Gift card» → «Pubblica la richiesta» o «Compra» → il conto in fondo al modulo e la conferma.
 leva: BITPOST_ATTIVO spenta di serie
 pubblico: no
+
+## 2026-12-30 · xaut
+frase: Nel P2P e in $₿aratto si paga anche in XAUT (Tether Gold, l'oro di Tether) su Ethereum. Si sceglie la valuta «XAUT» quando pubblichi, l'indirizzo comincia con 0x e l'app lo controlla; chi vende verifica l'invio su Etherscan.
+dove: P2P → «Pubblica» → la valuta in cima; in cassa $₿aratto, «Crypto ▾».
+leva: P2P_XAUT_ATTIVO (con P2P_MONETE_NUOVE_ATTIVO)
+pubblico: sì
