@@ -68,12 +68,12 @@ Comprare senza account (dal 27 dicembre 2026, se nelle REGOLAZIONI del pannello 
 3. prima di pagare salva il suo link personale, con «📤 Mandalo a te stesso» o «📋 Copia il link»: è l'unico modo per ritrovare l'ordine, anche da un altro telefono;
 4. paga. L'ordine sta nella scheda «Ordini», dove conferma quando ha ricevuto l'oggetto, scrive a chi vende e apre una disputa se qualcosa non va, come tutti. Da lì accende anche le notifiche sul telefono.
 Il link personale non si dà a nessuno: chi lo ha può confermare la consegna al posto suo. Se lo perde e cambia telefono o svuota il browser, Barattolo non può ridarglielo, perché non lo ha: la chiave sta solo nel link. Se chi compra non conferma, valgono i promemoria di sempre e poi decide un moderatore.
-I limiti: solo oggetti spediti o ritirati a mano (niente codici ed ebook, servizi, abbonamenti, prestiti, articoli 18+, aste, estrazioni, prenotazioni), un acquisto non pagato alla volta, fino a 100 € spedizione compresa, niente carrello e niente offerte, non dal sito Tor. In euro si paga solo quando un salvadanaio $₿aratto ha i sats. Un rimborso arriva in sats, quindi in quel caso serve un wallet: l'app spiega come crearlo. Niente distintivi e niente primi sats di $₿aratto.
+I limiti: solo oggetti spediti o ritirati a mano (niente codici ed ebook, servizi, abbonamenti, prestiti, articoli 18+, aste, estrazioni, prenotazioni), un acquisto non pagato alla volta, niente carrello e niente offerte, non dal sito Tor. In euro si paga solo quando un salvadanaio $₿aratto ha i sats. Un rimborso arriva in sats, quindi in quel caso serve un wallet: l'app spiega come crearlo. Niente primi sats di $₿aratto. Non c'è un tetto di spesa (dal 30 dicembre 2026).
 
 <!-- pezzo libro-007 | libro -->
 ## Libro · Entrare e il profilo (3/16)
 
-Un acquisto senza account non dà reputazione a nessuno (dal 28 dicembre 2026): né chi compra né chi vende può lasciare un feedback, e la vendita non dà XP, non si aggiunge alle vendite contate, non conta per i distintivi, per i più venduti della settimana e per sbloccare la vendita di codici digitali; se i sats venivano da un salvadanaio $₿aratto, quella vendita non dà XP né il credito «riacquisto a 0%». Il motivo: chi vende potrebbe comprare da sé stesso senza account e gonfiarsi il profilo. I soldi, la garanzia e le dispute sono quelli di sempre. Se chi ha comprato collega Telegram, il feedback si può lasciare; se lo fa prima che l'ordine si chiuda, la vendita conta del tutto.
+Punti e recensioni comprando senza account (dal 30 dicembre 2026): l'account nato con «Compra senza account» vale come gli altri. Quando i sats sono liberati chi compra e chi vende possono lasciare un feedback, dalla pagina dell'ordine, e l'ordine dà XP, si aggiunge alle vendite e agli acquisti contati e vale per i distintivi, come ogni altro ordine. Vale anche per gli ordini di prima già conclusi: il feedback si può lasciare, ma gli XP non arrivano dopo. Se poi chi ha comprato collega Telegram, punti e recensioni passano al suo account Telegram insieme agli ordini.
 Per avere tutto il resto (vendere, offrire, usare il carrello) si tocca «✈️ Collega Telegram» nella scheda Ordini: gli ordini passano all'account Telegram e il vecchio link smette di funzionare. Su un altro telefono o browser dove l'ordine era aperto col link, da lì in poi si entra con Telegram.
 
 Comprare dal sito con Telegram: chi guarda un annuncio dal browser e tocca «Acquista» trova anche il tasto di Telegram; con «Paga con Satispay», «Aggiungi al carrello» o «Fai un'offerta», o se l'articolo non si compra senza account, vede il foglio «🫙 Ti aspettiamo su Telegram». Dal 10 dicembre 2026 il tasto «Apri @ilbarattolobot» apre Barattolo dentro Telegram già su quell'annuncio, e lì si compra; prima apriva la home e l'annuncio andava ritrovato con la ricerca. Chi è arrivato col link d'invito di qualcuno entra invece dalla chat del bot (così l'invito resta), e l'annuncio lo ritrova cercandolo in «Esplora». Un link che apre direttamente un annuncio dentro Telegram è fatto così: https://t.me/ilbarattolobot?startapp=annuncio_ seguito dal numero dell'annuncio.
@@ -6124,4 +6124,12 @@ pubblico: sì
 frase: Quando incassi una vendita in Lightning e il pagamento scade prima di arrivare al tuo wallet, Barattolo continua a riprovare da solo circa ogni ora, per due giorni. Se metti il Lightning address di un altro wallet, prova subito da lì.
 dove: Ordini → la vendita → «💸 In pagamento al venditore»
 leva: nessuna
+pubblico: no
+
+<!-- pezzo novita-419 | novita -->
+## Novità · 2026-12-30 · ospite-come-gli-altri
+
+frase: Chi compra senza account ora non ha più il tetto di 100 €: compra a qualunque prezzo. E i suoi ordini valgono come tutti gli altri: a ordine concluso chi compra e chi vende possono lasciarsi un feedback, e tutti e due prendono gli XP.
+dove: Dal browser, senza essere entrati: un annuncio → «Acquista» → «Compra senza account»; a ordine concluso, nella scheda «Ordini», «⭐ Lascia un feedback».
+leva: COMPRA_DA_OSPITE accesa di serie
 pubblico: no

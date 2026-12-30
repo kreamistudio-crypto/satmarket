@@ -3352,9 +3352,6 @@ LOGIN_DAL_BOT = False
 # per seguire l'ordine. Solo oggetti spediti o a mano, uno alla volta, mai
 # dal sito Tor. False = per comprare serve Telegram o Nostr
 COMPRA_DA_OSPITE = True
-# ...e quanto puo' costare al massimo un acquisto cosi', spedizione
-# compresa, in euro; 0 = nessun tetto
-OSPITE_MAX_EURO = 100
 
 # LA RICERCA NON HA PIU' UNA QUOTA (ago 2026): `TETTO_RICERCHE_AI_ORA`
 # frenava le chiamate ad Anthropic della ricerca, e la ricerca non
