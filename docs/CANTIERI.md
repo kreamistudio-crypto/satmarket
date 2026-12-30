@@ -106281,3 +106281,12 @@ COSA. I premi da riscuotere arrivavano al telefono solo con `/api/me`, all'apert
 DECISO. Si ridisegna solo la riga dei premi, mai la cassa intera: chi scrive l'indirizzo non perde niente. La scelta già fatta resta; se quel premio non c'è più si torna al primo. Rete muta: resta quel che si vedeva. Nessun testo nuovo, e la regola «uno per ordine» non cambia.
 SCARTATO. Rileggere `/api/me`: è la busta intera, e butta le bozze dei cassetti del Profilo. Rileggere anche a ogni scheda aperta: una richiesta in più per ogni annuncio guardato; la nota della scheda si aggiorna dopo il primo passaggio dal carrello o dalla cassa.
 PROVATO. `_prove_premi_riletti` (sei rotture apposta, tutte rosse), `collaudo_premi_fedelta` col server vero, e nel browser a 390 e 1280: secondo premio maturato ad app aperta, carrello, cassa, scelta che resta. MAI: su un telefono, dentro Telegram.
+
+## Il voto di chi compra appena libera i sats (30 dic 2026, #154)
+DA DOVE. Andrea, sull'ordine #385: ha confermato, la pagina dice «Hai confermato ✓», e per la recensione doveva aspettare che chi vende aprisse Barattolo.
+PERCHÉ. La regola di agosto («il feedback riguarda l'affare, non l'incasso») guardava lo stato `confirmed`, che on-chain non esiste: fra le due firme l'ordine resta `shipped`. Stesso buco in Lightning col pagamento in volo o sospeso.
+COSA. Chi compra vota dalla sua firma (o dalla conferma che aspetta dove ricevere chi vende). Il modulo sta nel riquadro «Hai confermato ✓», anche nella pagina di chi paga in euro. Nella pagina in sats quel riquadro diceva ancora «quando arriva, conferma» a chi aveva già firmato: ora dice «Hai confermato ✓». Nessun testo nuovo, nessuna colonna, nessuna leva.
+DECISO. Solo chi compra: è quello che ha chiesto Andrea, e on-chain chi vende chiude con un gesto suo. Il voto già dato resta in vista anche se dopo si apre una disputa. Nel riquadro il voto viene prima della disputa: prima non stavano mai insieme.
+SCARTATO. Passare l'ordine a `confirmed` alla prima firma: i sats on-chain si liberano solo da locked, shipped e delivered, e la disputa si chiuderebbe prima della seconda firma.
+RESTA. Gli scambi P2P on-chain hanno lo stesso schema (chi libera i sats aspetta la seconda firma per recensire): non toccati.
+PROVATO. `collaudo_onchain_ordine`, `collaudo_onchain_incasso`, `collaudo_feedback_confermato` (server vero, firme vere; rossi senza la cura), `prove_feedback_confermato`, `prove_pagina_a_passi_ovunque`; la pagina in Chromium. MAI: un telefono vero.

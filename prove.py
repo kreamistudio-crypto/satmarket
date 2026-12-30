@@ -15427,6 +15427,7 @@ def prove_nascondi_ordine():
                "EBOOK_PREFISSO": "ebook/",
                "time": __import__("time"),
                "json": __import__("json"), **ambiente_in_pagamento()}
+        exec(pezzo("_ha_liberato_i_sats"), amb)
         exec(pezzo("prima_foto"), amb)      # la miniatura delle righe (#74)
         exec(pezzo("_titolo_ordine"), amb)
         exec(pezzo("_motivo_no_gesto_feedback"), amb)
@@ -120952,6 +120953,40 @@ def prove_feedback_confermato():
         prova(f"{s}: l'affare non e' finito, niente voto", False,
               giudice(s, 0, 0))
 
+    # ---- 1b. CHI COMPRA HA GIA' LIBERATO I SATS (30 dic 2026, #154):
+    # l'ordine e' ancora aperto perche' manca la firma, o il pagamento,
+    # dall'altra parte. Il giro vero sta in `collaudo_onchain_ordine`.
+    amb.update(ambiente_in_pagamento())
+    exec(pezzo("_ha_liberato_i_sats"), amb)
+
+    def lib(chi=111, oc=None, da="", **o):
+        return amb["_ha_liberato_i_sats"](
+            {"compratore_id": 111, "venditore_id": 222, "stato": "shipped",
+             "disputata": 0, "sbloccato_auto_il": 0, **o}, chi, oc, da)
+
+    def oc(**c):
+        return {"stato": "pagato", "rilascio_chiesto_il": 0,
+                "proposta_verso": "", "proposta_da": 0, **c}
+    firmata = oc(proposta_verso="venditore", proposta_da=111)
+    volo = {"payout_verso": "venditore", "payout_stato": "in_volo"}
+    prova("on-chain: firmato da chi compra, o confermato in attesa di dove",
+          (True, True), (lib(oc=firmata), lib(oc=oc(rilascio_chiesto_il=9))))
+    prova("...niente firma, un rimborso, la firma di Barattolo: no",
+          (False, False, False),
+          (lib(oc=oc()), lib(oc=oc(proposta_verso="compratore",
+                                   proposta_da=222)),
+           lib(oc=oc(proposta_verso="venditore", proposta_da=0))))
+    prova("...chi vende no, e nemmeno con una disputa", (False, False, False),
+          (lib(222, firmata), lib(oc=firmata, disputata=1),
+           lib(oc=firmata, stato="dispute")))
+    prova("Lightning: pagamento in volo dopo la conferma di persona", True,
+          lib(da="conferma", **volo))
+    prova("...dal timer, da un moderatore, o senza pagamento: no",
+          (False, False, False, False),
+          (lib(da="timer", **volo), lib(da="disputa", **volo),
+           lib(da="conferma", sbloccato_auto_il=9, **volo),
+           lib(da="conferma")))
+
     # ---- 2. LA PROVA REGINA — il giudice e la PORTA DEL MODERATORE
     # non sono MAI veri insieme. La WHERE non si ricopia: si ESTRAE da
     # risolvi_disputa e si fa GIRARE, cosi' il giorno che qualcuno la
@@ -120994,8 +121029,11 @@ def prove_feedback_confermato():
 
     # ---- 3. Il gate chiama il giudice, e STATI_FEEDBACK non mente.
     lf = codice(pezzo("lascia_feedback"))
-    prova("il gate passa dal giudice", True,
-          "_ammette_feedback(o[\"stato\"], o[\"disputata\"]," in lf)
+    sv = codice(pezzo("_si_vota"))
+    prova("il gate passa dal giudice, prima delle foto e nella "
+          "transazione", (2, True),
+          (lf.count("_si_vota(con, o, user[\"id\"])"),
+           "_ammette_feedback(o[\"stato\"], o[\"disputata\"]," in sv))
     prova("...e non da un `in STATI_FEEDBACK` a mano", False,
           "in STATI_FEEDBACK" in lf)
     prova("STATI_FEEDBACK resta la lista degli ASSORBENTI", True,
@@ -121087,7 +121125,10 @@ def prove_feedback_confermato():
     ordine = pezzo_js(mini, "function openOrder(", fine="\n  go('ordine');")
     prova("il pannello passa dal giudice", True,
           # (28 dic 2026, #131) dentro, chi ha comprato senza account
-          "${puoiLasciareFeedback(o) ? (o.daOspite && !o.mioVoto ? "
+          # (30 dic 2026, #154) e il voto gia' dato da chi compra resta
+          # in vista anche se dopo si apre una disputa
+          "${puoiLasciareFeedback(o) || (o.mioVoto && o.role==='buyer') ? "
+          "(o.daOspite && !o.mioVoto ? "
           "notaFeedbackOspite(o) : feedbackPanel(o)) : ''}" in ordine)
     prova("...e il letterale non torna", False,
           "['released','refunded'].includes(s) && o.role!=='admin'" in ordine)
@@ -214218,8 +214259,10 @@ def prove_annullata_pagata():
            'r["compratore_id"] != user["id"]' in mo,
            "WHERE o.compratore_id=? OR o.venditore_id=?" in mo])
     prova("il feedback e' chiuso nelle DUE porte della rotta", 2,
-          codice(pezzo("lascia_feedback")).count(
-              "or _annullata_pagata(o)):"))
+          # (30 dic 2026, #154) la chiude `_si_vota`, chiesto due volte
+          codice(pezzo("lascia_feedback")).count("_si_vota(con, o,")
+          if "if _annullata_pagata(o):\n        return False"
+          in codice(pezzo("_si_vota")) else 0)
     prova("l'annullo a ordine non pagato non promette piu' che «riparte "
           "da solo»", (False, True),
           ("riparte da solo" in pezzo("annulla_vendita"),
@@ -280859,6 +280902,8 @@ def prove_pagina_a_passi_ovunque():
              + "let SEGNO = '€'; function segnoValutaP2P(f){ return SEGNO; }\n"
              + _riga_js(mini, "const RIQ_QUI = ")
              + _riga_js(mini, "const RIQ_ORDINE = ")
+             + _riga_js(mini, "const RIQ_VOTO_QUI = ")
+             + _fn_js(mini, "function confermataAspettaVenditore(o){")
              + _riga_js(mini, "const RIQ_QUI_P2P = ")
              + _riga_js(mini, "const RIQ_ORDINE_P2P = ")
              + _riga_js(mini, "function nettoVenditore(o){")
@@ -280898,9 +280943,13 @@ console.log(JSON.stringify({
   giorni: [ilGiorno(giorno(7)), ilGiorno(giorno(8)), ilGiorno(giorno(11)), ilGiorno(0)],
   rq: [rq('buyer', 'creato'), rq('buyer', 'locked'), rq('buyer', 'shipped'), rq('buyer', 'released'),
        rq('seller', 'released'), rq('seller', 'locked', {spedireEntro: giorno(8)}), rq('seller', 'shipped'),
+       rq('buyer', 'shipped', {onchain: {stato: 'pagato', proposta: {mia: true, verso: 'venditore'}}}),
        rq('buyer', 'dispute'), rq('buyer', 'locked', {consegnaScelta: 'ritiro'})],
   trasloco: [dentroRiquadroOrdine('A<!--riq-qui-->B<!--riq:conferma-->C<!--/riq:conferma-->D<!--riq:vendita-->V<!--/riq:vendita-->'),
              dentroRiquadroOrdine('X<!--riq:voto-->Y<!--/riq:voto-->'),
+             // (30 dic 2026, #154) il voto coi sats appena liberati
+             dentroRiquadroOrdine('A<!--riq-qui-->B<!--riq:disputa-->D<!--/riq:disputa--><!--riq:voto-->V<!--/riq:voto-->'),
+             dentroRiquadroOrdine('A<!--riq-voto-qui-->B<!--riq:disputa-->D<!--/riq:disputa-->C<!--riq:voto-->V<!--/riq:voto-->'),
              dentroRiquadroP2P('<!--riq-qui-->|<!--riq:gesto-->G<!--/riq:gesto--><!--riq:recapito-->R<!--/riq:recapito--><!--riq:rilascio-->L<!--/riq:rilascio-->')],
   card: [passiCardOrdine(ord('buyer', 'creato')).indexOf('tocca a te') >= 0,
          passiCardOrdine(ord('seller', 'shipped')).indexOf('tocca a te') >= 0,
@@ -280947,10 +280996,15 @@ console.log(JSON.stringify({
           "verde a cose fatte, e fuori strada la testata di sempre",
           [None, ["ok", "Pagato ✓"], ["vivo", "Il pacco è in viaggio"], ["ok", "Affare concluso ✓"],
            ["ok", "Hai incassato 900 sats ✓"], ["vivo", "Spedisci entro l'8 dic"],
-           ["", "Il pacco è in viaggio"], ["", "TESTA"], ["vivo", "Vi incontrate"]], r.get("rq"))
+           ["", "Il pacco è in viaggio"],
+           # (30 dic 2026, #154) ha gia' firmato: niente «quando arriva, conferma»
+           ["ok", "Hai confermato ✓"], ["", "TESTA"], ["vivo", "Vi incontrate"]], r.get("rq"))
     prova("i gesti traslocano nel riquadro nel loro ordine (la spedizione prima della "
           "conferma); senza segnaposto la pagina resta com'e'; nel P2P i dati prima del tasto",
-          ["AVCBD", "X<!--riq:voto-->Y<!--/riq:voto-->", "RGL|"], r.get("trasloco"))
+          ["AVCBD", "X<!--riq:voto-->Y<!--/riq:voto-->",
+           # (30 dic 2026, #154) il voto prima della disputa; nella pagina
+           # in euro sotto «Hai confermato» ci va solo lui
+           "AVDB", "AVB<!--riq:disputa-->D<!--/riq:disputa-->C", "RGL|"], r.get("trasloco"))
     # (7 dic 2026, Andrea: «ste linee confondono solo... levale») la barra
     # delle card non c'e' piu': resta la frase del passo di adesso
     prova("la card dice «tocca a te» solo quando tocca (pagare, confermare il pacco); "

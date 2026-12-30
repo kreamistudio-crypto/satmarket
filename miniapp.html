@@ -29432,6 +29432,9 @@ function mapOrder(o){
        l'indirizzo, qui solo i FATTI — il testo da /risposte */
     risposteIl:o.risposte_il||0, rispostePurgateIl:o.risposte_purgate_il||0,
     /* il feedback che ho lasciato io e quello che ho ricevuto */
+    /* (30 dic 2026, #154) chi compra ha gia' liberato i sats e l'ordine e'
+       ancora aperto: lo decide il server, e il voto si apre */
+    fbLiberato:!!o.fb_liberato,
     mioVoto:o.mio_voto||0, mioCommento:o.mio_commento||'',
     suoVoto:o.suo_voto||0, suoCommento:o.suo_commento||'',
     /* LA MODIFICA DEI FEEDBACK (14 nov 2026): i due gesti sul mio li
@@ -59806,6 +59809,10 @@ function riquadroOrdineSemplice(o, s, testa){
   const titolo = '«' + esc(o.listing.title) + '»';
   const pagina = {cls:'', h3:testa.b, p:testa.d};
   if (inPagamento(o)) return pagina;
+  /* ha gia' firmato il rilascio (30 dic 2026, #154): il voto entra qui, e
+     sopra non puo' esserci ancora «quando arriva, conferma» */
+  if (confermataAspettaVenditore(o))
+    return {cls:'ok', h3:'Hai confermato ✓', p:'Il pagamento parte appena chi vende apre Barattolo. Non devi fare altro.'};
   /* da pagare il riquadro e' quello della fattura (`pannelloDaPagare`) */
   if (compro && s === 'creato') return null;
   if (o.prestito) { const rp = riquadroPrestito(o, s, testa); if (rp) return rp; }
@@ -59889,8 +59896,13 @@ const RIQ_QUI = '<!--riq-qui-->';
    `<!--riq:nome-->`. Con la pagina a passi i pezzi segnati traslocano,
    nell'ordine di `RIQ_ORDINE`, al segnaposto del riquadro. PURA sulle
    stringhe: senza segnaposto la pagina resta com'e'. */
-const RIQ_ORDINE = ['vendita', 'prestito', 'conferma', 'disputa', 'voto'];
-function dentroRiquadroOrdine(html){ return traslocaNelRiquadro(html, RIQ_QUI, RIQ_ORDINE); }
+/* il voto prima della disputa (30 dic 2026, #154): da quando si vota coi
+   sats appena liberati i due stanno insieme, e l'uscita di sicurezza e'
+   l'ultima. La pagina di chi paga in euro non ha il segnaposto dei gesti:
+   sotto «Hai confermato» ci va solo il voto */
+const RIQ_ORDINE = ['vendita', 'prestito', 'conferma', 'voto', 'disputa'];
+const RIQ_VOTO_QUI = '<!--riq-voto-qui-->';
+function dentroRiquadroOrdine(html){ return traslocaNelRiquadro(traslocaNelRiquadro(html, RIQ_VOTO_QUI, ['voto']), RIQ_QUI, RIQ_ORDINE); }
 
 function openOrder(id){
   /* il documento scelto e non ancora depositato non passa da un
@@ -60325,8 +60337,8 @@ function openOrder(id){
           /* (22 dic 2026, prova 47) chi ha gia' confermato non deve piu'
              «dire che e' tutto ok» */
           confermataAspettaVenditore(o)
-          ? `<div class="pe-card ok"><h3>Hai confermato ✓</h3><p>Il pagamento parte appena chi vende apre Barattolo. Non devi fare altro.</p></div>`
-          : confermataAspettaDove(o) ? CONFERMATA_ASPETTA_HTML
+          ? `<div class="pe-card ok"><h3>Hai confermato ✓</h3><p>Il pagamento parte appena chi vende apre Barattolo. Non devi fare altro.</p>${RIQ_VOTO_QUI}</div>`
+          : confermataAspettaDove(o) ? CONFERMATA_ASPETTA_HTML + RIQ_VOTO_QUI
           : `<div class="pe-card ok"><h3>${testa.b}</h3><p>${s==='locked'
             ? 'Ora ' + esc(viaEuroChiConsegna(o)) + ' «' + esc(o.listing.title) + '». I soldi restano fermi finché non dici che è tutto ok.'
             : testa.d}</p></div>`
@@ -60695,7 +60707,7 @@ function openOrder(id){
       ${notaChiusoDalTimer(o, s)}
       ${notaFermo(o)}
       ${bottoneSollecito(o)}
-      <!--riq:voto-->${puoiLasciareFeedback(o) ? (o.daOspite && !o.mioVoto ? notaFeedbackOspite(o) : feedbackPanel(o)) : ''}<!--/riq:voto-->
+      <!--riq:voto-->${puoiLasciareFeedback(o) || (o.mioVoto && o.role==='buyer') ? (o.daOspite && !o.mioVoto ? notaFeedbackOspite(o) : feedbackPanel(o)) : ''}<!--/riq:voto-->
       ${pannelloMancia(o)}
       ${/* UN CODICE ALLA VOLTA (16 nov 2026): a codici aperti la
             disputa e' il «⚠️ Non funziona» del codice di turno, nel
@@ -80788,6 +80800,9 @@ function puoiLasciareFeedback(o){
      affare da giudicare: il server rifiuta, e qui il riquadro non esce */
   if (annullataPagata(o)) return false;
   if (['released','refunded'].includes(o.state)) return true;
+  /* (30 dic 2026, #154) chi compra ha liberato i sats e manca solo la
+     firma, o il pagamento, dall'altra parte: `_ha_liberato_i_sats` */
+  if (o.fbLiberato) return true;
   return o.state==='confirmed'
       && !decidibileDalModeratore(o.state, o.disputata, o.sbloccatoAuto);
 }

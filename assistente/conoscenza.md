@@ -548,7 +548,7 @@ La chat uguale su ogni dispositivo (dal 18 dicembre 2026): le chiavi delle chat 
 <!-- pezzo libro-092 | libro -->
 ## Libro · Comprare nel mercatino (67/69)
 
-Il feedback: ad affare concluso, dalla pagina dell'ordine, compratore e venditore si lasciano a vicenda un voto da 1 a 5 stelle con un commento breve (nel mercatino si possono aggiungere fino a 3 foto). Lo stesso vale per la recensione a fine scambio P2P, che va nella stessa media del profilo. Chi l'ha lasciato può modificarlo una volta sola (stelle e commento, e nel feedback del mercatino può anche aggiungere foto, fino a 3 in tutto; quelle già messe restano) oppure cancellarlo, entro 7 giorni da quando l'ha scritto: sotto il voto ci sono «✏️ Modifica» e «🗑 Cancella», con la data fino a cui valgono. Dopo diventa definitivo. Chi ha ricevuto il feedback viene avvisato del cambio, e sul profilo la riga porta la scritta «modificato». Cancellato è per sempre: su quell'affare non se ne può lasciare un altro. Il feedback lasciato da un altro non si può cambiare: se è offensivo o falso, lo può togliere solo un moderatore (scrivi allo staff). Nessuno può chiederti di cambiare un voto in cambio di qualcosa: se succede, segnalalo allo staff. Le recensioni che hai ricevuto le trovi tutte in un posto: Profilo → «Livello e recensioni» → «⭐ Recensioni ricevute» (oppure tocca le stelle sotto il tuo nome in cima al Profilo). Ci sono le ultime 50, del mercatino e degli scambi P2P insieme, come le vedono gli altri nel tuo negozio.
+Il feedback: ad affare concluso, dalla pagina dell'ordine, compratore e venditore si lasciano a vicenda un voto da 1 a 5 stelle con un commento breve (nel mercatino si possono aggiungere fino a 3 foto). Chi compra può votare appena libera i sats (o sblocca il pagamento, se ha pagato in euro con $₿aratto), senza aspettare che chi vende apra Barattolo (dal 30 dicembre 2026): il modulo compare subito nella pagina dell'ordine, sotto «Hai confermato ✓». Chi vende vota quando l'ordine è concluso. Se poi si apre una disputa, il voto già dato resta. Lo stesso vale per la recensione a fine scambio P2P, che va nella stessa media del profilo. Chi l'ha lasciato può modificarlo una volta sola (stelle e commento, e nel feedback del mercatino può anche aggiungere foto, fino a 3 in tutto; quelle già messe restano) oppure cancellarlo, entro 7 giorni da quando l'ha scritto: sotto il voto ci sono «✏️ Modifica» e «🗑 Cancella», con la data fino a cui valgono. Dopo diventa definitivo. Chi ha ricevuto il feedback viene avvisato del cambio, e sul profilo la riga porta la scritta «modificato». Cancellato è per sempre: su quell'affare non se ne può lasciare un altro. Il feedback lasciato da un altro non si può cambiare: se è offensivo o falso, lo può togliere solo un moderatore (scrivi allo staff). Nessuno può chiederti di cambiare un voto in cambio di qualcosa: se succede, segnalalo allo staff. Le recensioni che hai ricevuto le trovi tutte in un posto: Profilo → «Livello e recensioni» → «⭐ Recensioni ricevute» (oppure tocca le stelle sotto il tuo nome in cima al Profilo). Ci sono le ultime 50, del mercatino e degli scambi P2P insieme, come le vedono gli altri nel tuo negozio.
 
 <!-- pezzo libro-093 | libro -->
 ## Libro · Comprare nel mercatino (68/69)
@@ -6093,3 +6093,11 @@ frase: Nell'ordine del mercatino leggi subito se i sats sono arrivati on-chain o
 dove: Ordini → un ordine concluso → la riga sotto «✅ Pagamento al venditore».
 leva: nessuna
 pubblico: no
+
+<!-- pezzo novita-416 | novita -->
+## Novità · 2026-12-30 · voto-appena-liberi
+
+frase: Quando compri nel mercatino puoi lasciare il feedback appena liberi i sats, senza aspettare che chi vende apra Barattolo.
+dove: Ordini → l'ordine che hai confermato → il riquadro «Hai confermato ✓».
+leva: nessuna
+pubblico: sì
