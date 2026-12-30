@@ -20747,20 +20747,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '5f4b8dd749';
+const LINGUA_VER = 'd0085a072c';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'f06859ce06';
+const LINGUA_VER_ES = '7ad5d472f6';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = 'a009bcb74e';
-const LINGUA_VER_FR = 'cb5b9f2e64';
+const LINGUA_VER_DE = 'b05b3fc354';
+const LINGUA_VER_FR = 'c92d56fa1e';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -29234,9 +29234,6 @@ function mapOrder(o){
        passato di qui (0 = mai). Su 'confirmed' dice che a chiudere
        l'affare e' stato il TEMPO e non una persona */
     sbloccatoAuto:o.sbloccato_auto_il||0,
-    /* l'ha comprato chi non ha un account (28 dic 2026, #131): niente
-       feedback da nessuna delle due parti (`da_ospite` del server) */
-    daOspite:!!o.da_ospite,
     /* il conto scomposto (lug 2026): listing.price resta il TOTALE
        in cassaforte, le quote dicono com'e' fatto */
     consegnaScelta:o.consegna_scelta||'', spedSats:o.spedizione_sats||0,
@@ -30056,7 +30053,7 @@ async function loadListings(anonimo){
   if (j.nostrconnect_apri !== undefined) nostrconnectApri = j.nostrconnect_apri === true;
   /* comprare senza account (27 dic 2026, #117) */
   if (j.compra_ospite && typeof j.compra_ospite === 'object')
-    compraOspite = {attivo: j.compra_ospite.attivo === true, max_euro: Number(j.compra_ospite.max_euro) || 0};
+    compraOspite = {attivo: j.compra_ospite.attivo === true};
   if (Array.isArray(j.relay_copia_p2p)) relayCopiaP2P = j.relay_copia_p2p.map(String);
   if (typeof j.pub_casa === 'string' && /^[0-9a-f]{64}$/.test(j.pub_casa)) pubCasa = j.pub_casa;
   /* la leva dello scambio P2P per chi /api/me non ce l'ha (la vetrina
@@ -60710,7 +60707,7 @@ function openOrder(id){
       ${notaChiusoDalTimer(o, s)}
       ${notaFermo(o)}
       ${bottoneSollecito(o)}
-      <!--riq:voto-->${puoiLasciareFeedback(o) || (o.mioVoto && o.role==='buyer') ? (o.daOspite && !o.mioVoto ? notaFeedbackOspite(o) : feedbackPanel(o)) : ''}<!--/riq:voto-->
+      <!--riq:voto-->${puoiLasciareFeedback(o) || (o.mioVoto && o.role==='buyer') ? feedbackPanel(o) : ''}<!--/riq:voto-->
       ${pannelloMancia(o)}
       ${/* UN CODICE ALLA VOLTA (16 nov 2026): a codici aperti la
             disputa e' il «⚠️ Non funziona» del codice di turno, nel
@@ -64251,13 +64248,6 @@ function feedbackPanel(o){
       <button class="btn primary fb-invia" onclick="inviaFeedback(this)">⭐ Invia il feedback</button>
       ${ricevuto}
     </div>`;
-}
-/* al posto del modulo, quando ha comprato chi non ha un account (28 dic
-   2026, #131): il server rifiuta il voto delle due parti */
-function notaFeedbackOspite(o){
-  return `<div class="trust-note">⭐ <span>${o.role==='buyer'
-    ? 'Per lasciare un feedback collega Telegram, qui in Ordini: senza account non si può.'
-    : 'Chi ha comprato non ha un account: quest\'ordine non dà feedback, XP o vendite contate.'}</span></div>`;
 }
 /* la scelta delle foto, uguale nel modulo nuovo e nella modifica (25 dic
    2026): il bottone con le miniature e chi le vedra' */
@@ -111359,7 +111349,7 @@ async function giaApertoNostr(firmatario){
    CHI HA IL LINK HA GLI ORDINI: lo si dice prima di pagare, e si paga solo
    dopo averlo salvato. Quel che un ospite non puo' fare lo decide il server
    (`ospite_scrive`); qui si offre la porta giusta, Telegram. */
-let compraOspite = {attivo: false, max_euro: 0};
+let compraOspite = {attivo: false};
 /* `var`, che la leggano come `globalThis.myOspite` anche i pezzi che stanno su
    questa pagina molto prima (e i banchi di prova, dove non c'e') */
 var myOspite = false;
@@ -111367,14 +111357,12 @@ let ospiteAnnuncio = null, ospiteInCorso = false, ospiteDopo = null;
 const OSPITE_MARCA = 'barattolo_ospite', OSPITE_SALVATO = 'barattolo_link_ospite',
       OSPITE_RIPRENDI = 'barattolo_ospite_riprendi';
 
-/* Il giudice della porta: gli stessi no del server (`ospite_annuncio_no`,
-   `ospite_troppo_caro`), detti prima. La spedizione la sa solo la cassa. */
+/* Il giudice della porta: gli stessi no del server (`ospite_annuncio_no`),
+   detti prima. */
 function ospitePuo(l){
   if (!l || !compraOspite.attivo || !VETRINA || DEMO || suOnion() || tg?.initData) return false;
-  if (l.stato !== 'attivo' || l.astaFine || l.adulti || l.prestito || l.abbonamento
-      || l.bnbNottiMin > 0 || l.inPalio || !['', 'spedizione', 'ritiro', 'entrambe'].includes(l.consegna || ''))
-    return false;
-  return !(compraOspite.max_euro > 0) || szEuro(l) <= compraOspite.max_euro;
+  return !(l.stato !== 'attivo' || l.astaFine || l.adulti || l.prestito || l.abbonamento
+      || l.bnbNottiMin > 0 || l.inPalio || !['', 'spedizione', 'ritiro', 'entrambe'].includes(l.consegna || ''));
 }
 
 /* L'ultima mano su `invitoTelegram`: a chi compra la porta senza account per

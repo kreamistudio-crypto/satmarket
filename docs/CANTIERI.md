@@ -106322,3 +106322,11 @@ PERCHÉ. `swap_auto_giro` guardava solo i pagamenti «in volo» o «pagati». Co
 COSA. Il giro prende anche «da verificare». I controlli del ritiro non cambiano: lockup confermato, byte che tornano, almeno 12 blocchi alla scadenza. «Fallito» resta fuori.
 SCARTATO. Rimettere a mano l'ordine «in volo» nel database di produzione: una scrittura su sats in viaggio, e il prossimo caso si rifermerebbe.
 PROVATO. `collaudo_swap_auto` (server vero, fornitore di cartone): rosso senza la cura. Il #342 è la prova dal vivo, dopo la promozione.
+
+## Chi compra senza account vale come gli altri (30 dic 2026, #159)
+COSA. Deciso dal titolare: tutti gli account sono veri. L'account nato da «Compra senza account» non ha più il tetto di 100 €, e i suoi ordini danno punti e recensioni a chi compra e a chi vende. Rovescia, sapendolo, #131 e il tetto di #117.
+COME. Via il segno `da_ospite` da ogni conto (è il commit di #131 rovesciato, coi ritocchi venuti dopo tenuti) e via la leva `OSPITE_MAX_EURO` con la sua riga nel pannello: una riga rimasta nel config del VPS è inerte. L'account prende anche i distintivi, che si guadagnano con gli ordini.
+DECISO. La colonna resta nei database già nati, e il trigger che la scriveva se ne va all'avvio: togliere una colonna è cancellare dati, e non serve. Gli ordini di prima già conclusi ammettono il feedback, ma XP e vendite contate non si danno dopo.
+SCARTATO. Portare il tetto a 0 lasciando la leva: un valore scritto nel config lo avrebbe tenuto acceso.
+RESTA COM'ERA. Solo oggetti spediti o a mano, un acquisto da pagare alla volta, euro solo dai salvadanai, i freni, niente sito Tor; niente posto fra i primi iscritti, niente primi sats di $₿aratto, fuori dalla classifica pubblica e Profilo ridotto finché non si collega Telegram.
+PROVATO. `collaudo_compra_ospite` (server vero, firme vere: ordine sopra i 100 €, punti e recensioni a confronto con chi compra da Telegram, database di ieri), `prove_compra_ospite`, la pagina in Chromium. MAI: un telefono vero, un pagamento vero.
