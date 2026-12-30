@@ -172238,6 +172238,31 @@ async def p2p_onchain_uno(oid: int, x_tg_init_data: str = Header(""),
         con.close()
 
 
+P2P_ONCHAIN_NON_MODIFICABILE = ("Qualcuno ha appena preso quest'ordine, o non è più nel libro: "
+                                "la modifica si ferma e non ho pubblicato niente")
+
+
+def p2p_onchain_giudica_modifica(con, oid: int, tg_id: int, adesso: int):
+    """MODIFICARE UN'OFFERTA (30 dic 2026, #107): la riga da sostituire, o
+    un HTTPException. Solo chi l'ha pubblicata, solo ancora libera: non
+    presa, non scaduta, non tenuta per chi si e' visto accettare un'offerta,
+    e senza la cauzione gia' pagata di chi la sta prendendo. Uno scambio
+    preso ha i suoi patti, e una modifica non li tocca mai."""
+    o = _p2p_onchain_carica(con, oid)
+    if int(o["maker_id"]) != int(tg_id):
+        raise HTTPException(403, "Lo modifica solo chi l'ha pubblicato")
+    if o["stato"] != "pending" or int(o["scade"]) <= int(adesso) or int(o["visti_sats"] or 0):
+        raise HTTPException(409, P2P_ONCHAIN_NON_MODIFICABILE)
+    if (_riserva_p2p(con, [o["ordine"]], adesso)
+            or _accettata_su_ordine_p2p(con, o["ordine"], 0, adesso)):
+        raise HTTPException(409, "Hai accettato un'offerta su quest'ordine: è tenuto per chi "
+                                 "l'ha fatta, e adesso non si modifica.")
+    if con.execute("SELECT 1 FROM p2p_onchain_cauzioni WHERE ordine_id=? AND stato IN "
+                   "('tenuta','saldando')", (int(o["id"]),)).fetchone():
+        raise HTTPException(409, "Qualcuno sta prendendo quest'ordine: adesso non si modifica")
+    return o
+
+
 @app.post("/api/p2p/onchain/pubblica")
 async def p2p_onchain_pubblica_rotta(req: Request, x_tg_init_data: str = Header(""),
                                      barattolo_sessione: str = Cookie("")):
@@ -172254,11 +172279,18 @@ async def p2p_onchain_pubblica_rotta(req: Request, x_tg_init_data: str = Header(
     (`P2P_ONCHAIN_MAX_EURO` dal 17 nov 2026; dal 12 nov era quello del
     mercatino on-chain, `ONCHAIN_MAX_EURO`, e prima quello del P2P
     Lightning, `P2P_MAX_EURO`), quello in sats dell'istanza di prova. L'ordine nasce nel nostro
-    libro e parte verso i relay; la risposta non aspetta i relay."""
+    libro e parte verso i relay; la risposta non aspetta i relay.
+    `sostituisce` (30 dic 2026, #107) e' il numero di un MIO ordine ancora
+    libero: esce dal libro nella stessa scrittura che fa nascere il nuovo,
+    o non succede niente. Il nuovo ha un nome suo: chi stava prendendo il
+    vecchio non si trova mai patti che non ha letto."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     _p2p_onchain_serve(user)
     _frena("p2p_onchain_pubblica", user["id"])
     d = await leggi_json(req)
+    sostituisce = d.get("sostituisce")
+    if sostituisce is not None and (type(sostituisce) is not int or not 0 < sostituisce < 2 ** 53):
+        raise HTTPException(400, "Non so quale ordine modificare")
     lato = str(d.get("lato") or "")
     metodi = d.get("metodi")
     if isinstance(metodi, list):
@@ -172487,6 +172519,17 @@ async def p2p_onchain_pubblica_rotta(req: Request, x_tg_init_data: str = Header(
                            (user["id"],)).fetchone():
             raise HTTPException(409, "La tua chiave on-chain non c'è ancora: "
                                      "apri Profilo → On-chain e riprova")
+        if sostituisce is not None:
+            # il lucchetto PRIMA di rileggere: fra il giudizio e la scrittura
+            # non ci passa la presa di nessuno. Un errore da qui in giu' butta
+            # via tutto, e il vecchio resta com'era
+            con.execute("BEGIN IMMEDIATE")
+            p2p_onchain_giudica_modifica(con, sostituisce, user["id"], adesso)
+            if con.execute(
+                    "UPDATE p2p_onchain_ordini SET stato='annullato', chiuso_perche='modificato',"
+                    " chiuso_il=?, aggiornato=? WHERE id=? AND maker_id=? AND stato='pending'",
+                    (adesso, adesso, sostituisce, user["id"])).rowcount != 1:
+                raise HTTPException(409, P2P_ONCHAIN_NON_MODIFICABILE)
         if _p2p_onchain_vivi_di(con, user["id"]) >= P2P_ONCHAIN_APERTI_MAX:
             raise HTTPException(409, f"Hai già {P2P_ONCHAIN_APERTI_MAX} scambi "
                                      "on-chain aperti: chiudine uno prima")
@@ -172522,6 +172565,8 @@ async def p2p_onchain_pubblica_rotta(req: Request, x_tg_init_data: str = Header(
     finally:
         con.close()
     _p2p_onchain_rifai_foto()
+    if sostituisce is not None:
+        asyncio.create_task(_p2p_onchain_pubblica(sostituisce))
     asyncio.create_task(_p2p_onchain_pubblica(oid))
     # 🔔 chi aspetta gli ordini nuovi: in coda adesso, il messaggio lo
     # manda l'orologio del P2P al suo minuto (fail-open: l'ordine c'e' gia')
