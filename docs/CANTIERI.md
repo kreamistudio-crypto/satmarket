@@ -106290,3 +106290,10 @@ DECISO. Solo chi compra: è quello che ha chiesto Andrea, e on-chain chi vende c
 SCARTATO. Passare l'ordine a `confirmed` alla prima firma: i sats on-chain si liberano solo da locked, shipped e delivered, e la disputa si chiuderebbe prima della seconda firma.
 RESTA. Gli scambi P2P on-chain hanno lo stesso schema (chi libera i sats aspetta la seconda firma per recensire): non toccati.
 PROVATO. `collaudo_onchain_ordine`, `collaudo_onchain_incasso`, `collaudo_feedback_confermato` (server vero, firme vere; rossi senza la cura), `prove_feedback_confermato`, `prove_pagina_a_passi_ovunque`; la pagina in Chromium. MAI: un telefono vero.
+
+## La xpub d'incasso non scavalca più una scelta più recente (30 dic 2026, #153)
+DA DOVE. Salvare una xpub legge la rete per qualche secondo e scriveva alla fine senza riguardare: un indirizzo salvato nel frattempo veniva sostituito dalla xpub di prima, e gli ordini in attesa prendevano quella.
+COSA. `onchain_incasso_scegli` lascia un segno per persona prima delle letture; un'altra xpub lo cambia, un indirizzo o «Togli» lo levano. Chi torna dalla rete e non ritrova il suo risponde 409 senza scrivere né toccare ordini e scambi. Nell'app «Firma e salva» resta fermo fino alla risposta: prima bastava riscrivere nel campo per riaccenderlo.
+DECISO. Il segno si mette DOPO i controlli: una scelta rifiutata (firma o chiave storta) non annulla quella buona in corso. Sta in memoria, come gli altri lucchetti: il processo è uno solo.
+SCARTATO. Registrare subito la xpub e leggere la rete dopo: in quei secondi un ordine nuovo poteva prendere un indirizzo già usato fuori da Barattolo.
+PROVATO. `collaudo_onchain_incasso`, sezione «vale l'ultima scelta», rossa senza il controllo; `prove_incasso_un_salvataggio` per il tasto. MAI: un telefono vero, la rete vera.
