@@ -20400,5 +20400,27 @@
   "Restano fermi solo per il tempo dell'affare, su un nodo Lightning separato dal server. Non li mettiamo a rendere.": "They stay locked only for as long as the deal lasts, on a Lightning node separate from the server. We do not put them to earn interest.",
   ": anche cosa succede se Barattolo sparisce e come controllare l'app Android.": ": also what happens if Barattolo disappears and how to check the Android app.",
   "Guide e novità": "Guides and news (in Italian)",
+
+  /* ---- Tappo sul sito (#166) ---- */
+  "Tappo sul sito": "Tappo on the website",
+  ", quando è acceso: quello che scrivi nella chat in basso a destra arriva ad": ", when it is on: what you write in the bottom-right chat goes to",
+  "con le nostre guide, anche qui senza il tuo nome né i tuoi ordini. La conversazione resta nella scheda del browser e se ne va quando la chiudi; noi non la salviamo. Per non far consumare tutto a una persona sola, contiamo le domande per indirizzo IP, solo in memoria e per un giorno.": "with our guides, here too without your name or your orders. The conversation stays in the browser tab and is gone when you close it; we do not save it. So that one person cannot use it all up, we count questions per IP address, only in memory and for one day.",
+  "Assistente automatico: è un'intelligenza artificiale, può sbagliare.": "Automatic assistant: it is an artificial intelligence and can be wrong.",
+  "Chiudi la chat": "Close the chat",
+  "Ciao! Chiedimi come funziona Barattolo. Non scrivere mai chiavi o parole di recupero.": "Hi! Ask me how Barattolo works. Never write keys or recovery words.",
+  "Scrivi la tua domanda": "Write your question",
+  "Tappo sta scrivendo…": "Tappo is typing…",
+  "🙋 Scrivi a una persona": "🙋 Write to a person",
+  "Vai alla vetrina": "Go to the listings",
+  "Vai a Vendi": "Go to Sell",
+  "Vai agli Ordini": "Go to Orders",
+  "Vai al Profilo": "Go to Profile",
+  "Leggi la pagina Sicurezza": "Read the Safety page",
+  "Leggi la pagina Privacy": "Read the Privacy page",
+  "Troppe domande in poco tempo: riprova fra un minuto.": "Too many questions in a short time: try again in a minute.",
+  "Per oggi ho risposto a tutte le domande che potevo. Scrivi a una persona.": "I have answered all the questions I could for today. Write to a person.",
+  "Per oggi ho già risposto a tante domande. Scrivi a una persona.": "I have already answered many questions today. Write to a person.",
+  "In questo momento non riesco a rispondere. Riprova fra poco o scrivi a una persona.": "I cannot answer right now. Try again shortly or write to a person.",
+  "Apri lo Swap": "Open the Swap"
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('en');

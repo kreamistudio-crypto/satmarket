@@ -241577,6 +241577,144 @@ console.log(JSON.stringify(fuori));
     prova("...e «La prima foto è la copertina» prende tutta la riga sotto le schede", True,
           "html.fuori-telegram #view-vendi #photoPreview .foto-copertina{grid-column:1 / -1}" in mini)
 
+def prove_tappo_sito():
+    """TAPPO SUL SITO (#166): la chat nel browser. Le rotte, i freni e le
+    origini li gira il collaudo_assistente_bot; qui i pezzi puri del
+    server e il JavaScript della chat, fatto girare in node."""
+    print("\n[Tappo sul sito]")
+    import shutil
+    server = open(os.path.join(QUI, "server.py"), encoding="utf-8").read()
+    mini = open(os.path.join(QUI, "miniapp.html"), encoding="utf-8").read()
+    esempio = open(os.path.join(QUI, "config_esempio.py"), encoding="utf-8").read()
+    prova("la leva ASSISTENTE_SITO_ATTIVO e' spenta di serie, coi tetti 10 e 150",
+          (True, True, True),
+          tuple(f"\n{riga}" in esempio and f"\n    {riga}" in server for riga in
+                ("ASSISTENTE_SITO_ATTIVO = False",
+                 "ASSISTENTE_SITO_MAX_PER_IP = 10",
+                 "ASSISTENTE_SITO_TETTO_GIORNO = 150")))
+    prova("le origini ammesse non si cambiano dal pannello, e non c'e' «*»",
+          (True, False),
+          ('    "ASSISTENTE_SITO_ORIGINI", "ASSISTENTE_SITO_CONTATTO",\n})' in server,
+           '"*"' in server[server.index("class CorsTappo:"):
+                           server.index("app.add_middleware(TettoCorpo)")]))
+    blocco = mini[mini.index("/* ---------------- TAPPO SUL SITO (#166)"):
+                  mini.index("/* ---------------- 🔩 LA CACCIA A TAPPO")]
+    prova("quel che si scrive e quel che risponde l'AI non diventa mai HTML",
+          [], [m for m in ("innerHTML", "outerHTML", "insertAdjacentHTML",
+                           "document.write") if m in blocco])
+    chiavi_server = set(re.findall(
+        r'\n    "([a-z0-9]+)": \(',
+        server[server.index("TAPPO_SITO_VAI = {"):
+               server.index("CONTORNO_TAPPO_SITO = ")]))
+    chiavi_client = set(re.findall(
+        r"\n  ([a-z0-9]+): +\['", blocco[blocco.index("const TAPPO_VAI"):
+                                          blocco.index("const TAPPO_ERRORI")]))
+    prova("server e pagina offrono le stesse sezioni", sorted(chiavi_server),
+          sorted(chiavi_client))
+    node = shutil.which("node")
+    if not node:
+        return salta("la chat di Tappo gira", "node non c'e'")
+    finto = r"""
+const fatti = [], classi = new Set(), store = {};
+const nodo = () => ({children: [], attr: {}, value: '', style: {},
+  setAttribute(k, v){ this.attr[k] = v; }, focus(){ fatti.push('focus'); },
+  appendChild(c){ this.children.push(c); },
+  set textContent(t){ this._t = String(t); this.children = []; },
+  get textContent(){ return this._t; }});
+const pezzi = {};
+const el = id => (pezzi[id] ||= nodo());
+const document = {createElement: nodo, activeElement: null,
+  querySelectorAll: () => [],
+  documentElement: {style: {setProperty(){}}, classList: {
+    add: (...c) => c.forEach(x => classi.add(x)),
+    remove: (...c) => c.forEach(x => classi.delete(x)),
+    contains: c => classi.has(c), toggle: (c, si) => si ? classi.add(c) : classi.delete(c)}}};
+const window = {}, innerWidth = 390, innerHeight = 800, tg = null;
+const sessionStorage = {setItem: (k, v) => store[k] = v, getItem: k => store[k] ?? null,
+  removeItem: k => delete store[k]};
+const matchMedia = () => ({matches: false});
+const getComputedStyle = e => ({display: e.style.display || 'none'});
+const t = x => x, API_BASE = '/api';
+const vaiEsplora = () => fatti.push('esplora'), go = v => fatti.push('go:' + v),
+  vaiP2P = () => fatti.push('p2p'), toccaSwap = () => fatti.push('swap'),
+  apriSicurezza = () => fatti.push('sicurezza'), apriPrivacy = () => fatti.push('privacy');
+let prossima, mandato;
+const fetch = async (u, o) => { mandato = JSON.parse(o.body);
+  return {ok: prossima[0] === 200, json: async () => prossima[1]}; };
+"""
+    giro = r"""
+(async () => {
+  const out = {};
+  tappoContatto = 'https://t.me/barattolostore?direct';
+  const manda = async (testo, risposta) => { prossima = risposta;
+    el('tappoCampo').value = testo; await tappoSitoManda(); };
+  tappoSitoApri();
+  await manda('<img src=x onerror=alert(1)>',
+    [200, {risposta: '<b>ciao</b>', vai: [{chiave: 'vendi'}, {chiave: 'admin'}]}]);
+  const bolle = () => el('tappoFila').children;
+  out.testi = [bolle()[1].children[0].textContent, bolle()[2].children[0].textContent];
+  out.tasti = bolle()[2].children.slice(1).map(b => b.textContent);
+  bolle()[2].children[1].onclick();
+  out.vai = [fatti.includes('go:vendi'), classi.has('tappo-aperto')];
+  tappoSitoApri(); tappoSitoChiudi();
+  out.chiusa = classi.has('tappo-aperto');
+  tappoMessaggi = tappoSitoLeggi(store.tappoChat);   // la pagina ricaricata
+  tappoSitoApri();
+  out.riaperta = [classi.has('tappo-aperto'), bolle().length];
+  await manda('e poi?', [429, {errore: 'limite_persona'}]);
+  out.storia = mandato.storia.length;
+  const no = bolle()[bolle().length - 1].children;
+  out.persona = [no[0].textContent === TAPPO_ERRORI.limite_persona, no[1].href];
+  await manda('ancora', [503, 'storto']);
+  out.muta = tappoMessaggi.at(-1).errore;
+  out.soloRiuscite = tappoSitoStoria(tappoMessaggi).length;
+  out.sporco = tappoSitoLeggi('{non json').length
+    + tappoSitoLeggi('[{"chi":"x","t":"a"},{"chi":"io"}]').length;
+  let fermato = 0;
+  const esc = () => tappoSitoEsc({key: 'Escape', preventDefault(){},
+    stopImmediatePropagation(){ fermato++; }});
+  el('sheetBg').style.display = 'block'; esc();
+  out.foglioSopra = classi.has('tappo-aperto');
+  el('sheetBg').style.display = ''; esc();
+  out.esc = [classi.has('tappo-aperto'), fermato];
+  tappoSitoScorda();
+  out.scordata = [tappoMessaggi.length, 'tappoChat' in store];
+  console.log(JSON.stringify(out));
+})();
+"""
+    import subprocess as _sp
+    import tempfile as _tf
+    with _tf.NamedTemporaryFile("w", suffix=".js", delete=False,
+                                encoding="utf-8") as fh:
+        fh.write(finto + blocco + giro)
+        percorso = fh.name
+    r = _sp.run([node, percorso], capture_output=True, text=True,
+                encoding="utf-8", errors="replace")
+    os.unlink(percorso)
+    try:
+        out = json.loads(r.stdout.strip().splitlines()[-1])
+    except Exception:
+        out = {"errore": r.stderr[-800:]}
+    prova("il testo resta testo, anche con dentro dell'HTML",
+          ["<img src=x onerror=alert(1)>", "<b>ciao</b>"], out.get("testi", out))
+    prova("il tasto solo per una sezione della lista", ["Vai a Vendi"],
+          out.get("tasti"))
+    prova("...porta li', e sul telefono la chat si toglie", [True, False],
+          out.get("vai"))
+    prova("la × chiude", False, out.get("chiusa"))
+    prova("riaprendo (anche dopo una ricarica) i messaggi ci sono",
+          [True, 3], out.get("riaperta"))
+    prova("al server va la battuta riuscita", 1, out.get("storia"))
+    prova("finite le domande: l'invito a una persona col suo tasto",
+          [True, "https://t.me/barattolostore?direct"], out.get("persona"))
+    prova("risposta storta: l'AI non risponde", "ai_non_risponde", out.get("muta"))
+    prova("gli errori non entrano nella storia", 1, out.get("soloRiuscite"))
+    prova("una scheda sporca non arriva al disegno", 0, out.get("sporco"))
+    prova("Esc chiude, ma un foglio aperto sopra ha la precedenza",
+          (True, [False, 1]), (out.get("foglioSopra"), out.get("esc")))
+    prova("uscendo dall'account la conversazione se ne va", [0, False],
+          out.get("scordata"))
+
 def prove_assistente_bot():
     """L'ASSISTENTE DEL BOT (28 ott 2026, cantiere bot-assistente,
     richiesta di Andrea). A leva accesa chi scrive una domanda al bot
@@ -278214,7 +278352,7 @@ CATEGORIE = {
     bundle_bitcoin journal_senza_buffer istanza_prova
     collaudo_segue_develop avvisi_nostr_arrivano notifiche_telefono filtro_10050
     semina_collaudo relay_risolti certificati_relay config_esempio
-    assistente_bot assistenza_id_nostr assistenza_risposte sentinella_server_fermo lingua_inglese bot_inglese
+    assistente_bot tappo_sito assistenza_id_nostr assistenza_risposte sentinella_server_fermo lingua_inglese bot_inglese
     """.split(),
     "swap": """
     swap_cella swap_preventivo swap_telefono swap_fornitori
@@ -286229,6 +286367,7 @@ def main():
               prove_filtro_10050,
               prove_semina_collaudo, prove_leva_mercato_lavoro,
               prove_assistente_bot,
+              prove_tappo_sito,
               prove_assistenza_id_nostr,
               prove_assistenza_risposte,
               prove_incasso_onchain_visto,

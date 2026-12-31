@@ -106410,3 +106410,10 @@ COSA. Nella pagina del Podcast, sotto l'ultima puntata, «🎧 Ascolta su Spotif
 DECISO DAL CANTIERE. Un tasto solo per lo show e non uno per puntata: Spotify prende le puntate dal nostro feed, e il link di ognuna non lo sappiamo. L'indirizzo è una costante nella pagina (`PODCAST_SPOTIFY`): vuota, il tasto sparisce. Niente leva, niente server.
 FUORI DAL CODICE, 31 dic. Le puntate N° 1 e N° 2 mandate al bot e nel feed vero (mp3 riscaricati, uguali agli originali); feed iscritto a Podcast Index e a Spotify, account «Barattolo».
 PROVATO. `prove_podcast` col banco del tasto e tre rotture apposta (link vuoto, tasto fuori posto, aperto dentro la Mini App), tutte rosse; le sezioni della lingua e dei documenti; i collaudi podcast e lingua. La pagina di Spotify si è aperta in meno di un'ora, con le due puntate. DA GUARDARE. Il tasto su un telefono vero.
+
+## Tappo sul sito (31 dic 2026, #166)
+DA DOVE. Il titolare: il logo di Tappo in basso a destra, si tocca e si chiede lì, senza passare da Telegram. Aggiunte di Alan in corsa: anche su barattolo.online, e finite le domande l'invito a scrivere a una persona. Come funziona: Architettura, «TAPPO SUL SITO».
+DECISO. Solo il browser (dentro Telegram c'è già il bot). Motore di `server.py`, non quello di n8n: stesse promesse, stessa chiave. Leva sua, spenta. 10 al giorno per IP e 150 delle 300: i visitatori anonimi non lasciano senza risposte chi usa il bot. La persona è la chat diretta di @barattolostore.
+SCARTATO. La memoria delle conversazioni sul server, per IP: dietro lo stesso IP stanno persone diverse. La destinazione «carrello»: senza un carrello pieno non c'è una pagina da aprire. Nascondere il logo nelle pagine di pagamento: sta sopra le barre e sotto i fogli, e in fondo a ogni pagina c'è lo spazio per scorrere via.
+PROVATO. `prove_tappo_sito` (il JS della chat in node), `collaudo_assistente_bot` (rotte, freni, origini), Chromium a 390 e 1280 con l'AI finta. MAI: l'API di Anthropic vera, un telefono vero con la tastiera su, barattolo.online contro questa API.
+DA GUARDARE. La spesa sulla chiave nei primi giorni; `barattolo.online` dipende da barattolo-online#8.

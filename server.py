@@ -384,6 +384,8 @@ LEVE_MAI_DAL_PANNELLO = frozenset({
     # porta di scrittura accettava un dizionario intero da un telefono
     # admin: un indirizzo d'incasso si cambia solo sul VPS.
     "SATISPAY_ABBONAMENTO", "CANALI_ABBONAMENTO",
+    # (#166) chi puo' usare la chat di Tappo dal browser: una serratura
+    "ASSISTENTE_SITO_ORIGINI", "ASSISTENTE_SITO_CONTATTO",
 })
 # ...e le loro FORME entrano nella rete (SERVER, CERT, AVVISA in coda):
 # la prossima leva fatta cosi' resta fuori anche se nessuno la elenca.
@@ -3558,9 +3560,51 @@ class TettoCorpo:
         await send({"type": "http.response.body", "body": corpo})
 
 
+class CorsTappo:
+    """IL PERMESSO DEL BROWSER PER LA CHAT DI TAPPO (#166). Il CORS di
+    casa e' aperto a tutti (`*`); questa rotta spende soldi sulla chiave
+    dell'assistente, quindi ha un elenco chiuso: il sito stesso e
+    `ASSISTENTE_SITO_ORIGINI`. Sta FUORI dal CORSMiddleware e gli toglie
+    le sue righe."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["path"] != ROTTA_TAPPO_SITO:
+            return await self.app(scope, receive, send)
+        h = dict(scope["headers"])
+        origine = h.get(b"origin", b"").decode("latin-1")
+        ammessa = [(b"vary", b"Origin")]
+        if origine:
+            casa = urlparse(origine).netloc == h.get(b"host", b"").decode("latin-1")
+            if not casa and origine not in ASSISTENTE_SITO_ORIGINI:
+                return await JSONResponse(
+                    {"errore": "origine", "detail": "Origine non consentita"},
+                    status_code=403)(scope, receive, send)
+            ammessa.append((b"access-control-allow-origin",
+                            origine.encode("latin-1")))
+        if scope["method"] == "OPTIONS":
+            await send({"type": "http.response.start", "status": 204,
+                        "headers": ammessa + [
+                            (b"access-control-allow-methods", b"GET, POST"),
+                            (b"access-control-allow-headers", b"content-type"),
+                            (b"access-control-max-age", b"600")]})
+            return await send({"type": "http.response.body", "body": b""})
+
+        async def con_permesso(m):
+            if m["type"] == "http.response.start":
+                m = dict(m, headers=[
+                    (k, v) for k, v in m.get("headers", [])
+                    if not k.lower().startswith(b"access-control-")] + ammessa)
+            await send(m)
+        await self.app(scope, receive, con_permesso)
+
+
 app.add_middleware(TettoCorpo)
 app.add_middleware(CORSMiddleware, allow_origins=["*"],
                    allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(CorsTappo)
 ai = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
 
 
@@ -41408,7 +41452,9 @@ ASSISTENTE_PERSONA_OGNI_S = 600    # un avviso ai moderatori a persona ogni 10'
 ASSISTENTE_DI_FILA = (6, 60)       # domande in un minuto, poi «piano»
 CALLBACK_PERSONA = "ass:persona"
 _ASSISTENTE = {"giorno": "", "conti": {}, "totale": 0, "memoria": {},
-               "in_corso": set(), "sapere": None}
+               "in_corso": set(), "sapere": None,
+               # Tappo sul sito (#166): domande del giorno per IP e in tutto
+               "ip": {}, "sito": 0}
 # I lavori che partono DOPO la risposta a Telegram (vedi
 # `telegram_aggiornamenti`): una risposta di Claude chiede da tre a
 # venti secondi, e il campanello deve dire 200 subito o Telegram
@@ -41676,7 +41722,7 @@ def _assistente_giorno(adesso: float) -> None:
     """A mezzanotte UTC i conti del giorno ripartono da zero."""
     oggi = time.strftime("%Y-%m-%d", time.gmtime(adesso))
     if _ASSISTENTE["giorno"] != oggi:
-        _ASSISTENTE.update(giorno=oggi, conti={}, totale=0)
+        _ASSISTENTE.update(giorno=oggi, conti={}, totale=0, ip={}, sito=0)
 
 
 def _assistente_memoria(tg_id: int, adesso: float) -> list:
@@ -41691,7 +41737,7 @@ def _assistente_memoria(tg_id: int, adesso: float) -> list:
     return list(mem.get(tg_id, {}).get("battute", []))
 
 
-async def _risposta_di_claude(storia: list, domanda: str):
+async def _risposta_di_claude(storia: list, domanda: str, contorno: str = ""):
     """UNA chiamata all'API: il libro (in cache), i numeri di oggi e la
     conversazione. Torna (testo, motivo dello stop). NESSUNO STRUMENTO,
     ed e' la promessa 3: senza `tools` il modello puo' solo scrivere.
@@ -41708,7 +41754,9 @@ async def _risposta_di_claude(storia: list, domanda: str):
          "text": ISTRUZIONI_ASSISTENTE + "\n\nLIBRO DEL SAPERE:\n\n"
                  + sapere_assistente(),
          "cache_control": {"type": "ephemeral"}},
-        {"type": "text", "text": numeri_assistente()},
+        # `contorno` (#166): dove si sta rispondendo, se non e' il bot;
+        # sta nel blocco FUORI cache, cosi' il libro resta in comune
+        {"type": "text", "text": contorno + numeri_assistente()},
     ]
     r = await asyncio.to_thread(
         _cliente_assistente().messages.create,
@@ -48402,6 +48450,193 @@ def assistente_numeri():
     return JSONResponse({"numeri": numeri_assistente(),
                          "tappo": modelli_tappo()},
                         headers={"Cache-Control": "public, max-age=60"})
+
+
+# ===================================================================
+# TAPPO SUL SITO (#166): lo stesso assistente del bot, in una chat sul
+# sito aperto dal browser (barattolo.store, e barattolo.online che e' un
+# altro repo). Stesso motore (`_risposta_di_claude`), stesso libro,
+# stessa chiave, stesso tetto del giorno. Le differenze:
+#  - risponde anche a chi NON ha fatto l'accesso: l'identita' non si
+#    legge proprio, quindi non c'e' modo di ricevere dati di qualcuno;
+#  - il freno e' per indirizzo IP (`_ip_di`, tenuto solo in RAM), e il
+#    sito non puo' prendersi piu' della sua parte del tetto comune, cosi'
+#    i visitatori anonimi non lasciano senza risposte chi usa il bot;
+#  - il server NON ricorda le conversazioni: le ultime battute le manda
+#    il browser insieme alla domanda (tra due persone dietro lo stesso
+#    IP non c'e' niente che possa passare dall'una all'altra);
+#  - ha la SUA leva, spenta di serie: quella del bot non c'entra.
+try:
+    from config import ASSISTENTE_SITO_ATTIVO
+except ImportError:
+    ASSISTENTE_SITO_ATTIVO = False
+try:
+    from config import ASSISTENTE_SITO_MAX_PER_IP
+except ImportError:
+    ASSISTENTE_SITO_MAX_PER_IP = 10
+try:
+    from config import ASSISTENTE_SITO_TETTO_GIORNO
+except ImportError:
+    ASSISTENTE_SITO_TETTO_GIORNO = 150
+# le ALTRE origini che il browser puo' usare, a elenco chiuso (il sito
+# stesso passa sempre). Mai l'asterisco: `CorsTappo` non lo conosce
+try:
+    from config import ASSISTENTE_SITO_ORIGINI
+except ImportError:
+    ASSISTENTE_SITO_ORIGINI = ["https://barattolo.online",
+                               "https://www.barattolo.online"]
+# dove si scrive a una persona (deciso da Alan, #166: i messaggi diretti
+# del canale): lo dice l'API, cosi' i due siti usano lo stesso
+try:
+    from config import ASSISTENTE_SITO_CONTATTO
+except ImportError:
+    ASSISTENTE_SITO_CONTATTO = CONTATTO_PRIVATO
+if not (isinstance(ASSISTENTE_SITO_CONTATTO, str)
+        and ASSISTENTE_SITO_CONTATTO.startswith("https://t.me/")):
+    ASSISTENTE_SITO_CONTATTO = CONTATTO_PRIVATO
+
+ROTTA_TAPPO_SITO = "/api/tappo/sito"
+# le sezioni verso cui Tappo puo' mettere un tasto: chiave -> (cosa c'e',
+# indirizzo sul sito). Il browser ha la sua lista e ignora il resto
+TAPPO_SITO_VAI = {
+    "esplora": ("la vetrina degli annunci", "/"),
+    "vendi": ("mettere in vendita un oggetto", "/?vai=vendi"),
+    "ordini": ("la scheda «Ordini»", "/?vai=ordini"),
+    "profilo": ("il Profilo", "/?vai=profilo"),
+    "p2p": ("lo scambio P2P di bitcoin", "/p2p"),
+    "swap": ("la pagina «Swap»", "/?vai=swap"),
+    "sicurezza": ("la pagina sulla sicurezza", "/sicurezza"),
+    "privacy": ("la pagina sulla privacy", "/privacy"),
+}
+
+CONTORNO_TAPPO_SITO = """STAI RISPONDENDO SUL SITO, non nel bot Telegram: ti chiami Tappo. Il tasto «Scrivi a una persona» sta nella chat del sito, al posto di «Parla con una persona», e apre i messaggi diretti del canale @barattolostore.
+Se la risposta porta a una delle sezioni qui sotto, aggiungi in fondo, da sola, l'etichetta [[VAI:chiave]] (al massimo due, solo con le chiavi di questo elenco): il sito la toglie dal testo e ne fa un tasto. Non scrivere altri link.
+{sezioni}
+
+"""
+
+
+def tappo_sito_acceso() -> bool:
+    """La leva del sito, la chiave e il libro, tutti e tre."""
+    return bool(ASSISTENTE_SITO_ATTIVO is True and assistente_chiave()
+                and sapere_assistente())
+
+
+def tappo_sito_sezioni() -> list:
+    """Le chiavi che oggi esistono per chiunque (tg 0)."""
+    vive = {"p2p": bool(_p2p_leve()["attivo"]),
+            "swap": bool(cambio_libero_per(0))}
+    return [k for k in TAPPO_SITO_VAI if vive.get(k, True)]
+
+
+def tappo_sito_vai(testo: str, ammesse: list):
+    """(testo senza etichette, [{chiave, url}]): solo chiavi ammesse, al
+    massimo due, senza doppioni. PURA."""
+    viste = []
+    for k in re.findall(r"\[\[\s*VAI\s*:\s*([a-z0-9_]+)\s*\]\]", testo):
+        if k in ammesse and k not in viste:
+            viste.append(k)
+    testo = re.sub(r"\[\[\s*VAI\s*:[^\]]*\]\]", "", testo)
+    testo = re.sub(r"\n{3,}", "\n\n", testo).strip()
+    base = str(URL_PUBBLICO).rstrip("/")
+    return testo, [{"chiave": k, "url": base + TAPPO_SITO_VAI[k][1]}
+                   for k in viste[:2]]
+
+
+def tappo_sito_storia(grezza) -> list:
+    """Le ultime battute mandate dal browser, ripulite: tre al massimo,
+    ognuna col suo tetto, e niente di storto. Arriva da fuori: chi la
+    falsa cambia solo la risposta che riceve lui. PURA."""
+    buone = []
+    for b in grezza if isinstance(grezza, list) else []:
+        d = b.get("domanda") if isinstance(b, dict) else None
+        r = b.get("risposta") if isinstance(b, dict) else None
+        if isinstance(d, str) and isinstance(r, str) and d.strip() and r.strip():
+            buone.append((d.strip()[:ASSISTENTE_DOMANDA_MAX],
+                          r.strip()[:ASSISTENTE_RISPOSTA_MAX]))
+    return buone[-ASSISTENTE_MEMORIA_BATTUTE:]
+
+
+def _tappo_sito_no(stato: int, errore: str, detto: str):
+    """Ogni «no» porta con se' il contatto di una persona."""
+    return JSONResponse({"errore": errore, "detail": detto,
+                         "contatto": ASSISTENTE_SITO_CONTATTO},
+                        status_code=stato,
+                        headers={"Cache-Control": "no-store"})
+
+
+@app.get(ROTTA_TAPPO_SITO)
+def tappo_sito_stato():
+    return JSONResponse({"attivo": tappo_sito_acceso(),
+                         "contatto": ASSISTENTE_SITO_CONTATTO},
+                        headers={"Cache-Control": "no-store"})
+
+
+@app.post(ROTTA_TAPPO_SITO)
+async def tappo_sito_domanda(request: Request):
+    """Una domanda dalla chat del sito. NESSUNA identita' si legge."""
+    if not tappo_sito_acceso():
+        return _tappo_sito_no(404, "spento", "Tappo sul sito è spento.")
+    # solo JSON: un modulo di un sito altrui non puo' farlo partire senza
+    # il permesso del browser (CorsTappo)
+    tipo = (request.headers.get("content-type") or "").split(";")[0]
+    try:
+        if tipo.strip().lower() != "application/json":
+            raise ValueError
+        d = await request.json()
+        domanda = d["domanda"].strip()
+        if not domanda:
+            raise ValueError
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+        return _tappo_sito_no(422, "domanda_mancante", "Scrivi una domanda.")
+    adesso = time.time()
+    _assistente_giorno(adesso)
+    # l'onion e un IP che non si legge stanno insieme in un secchio solo
+    ip = _ip_di(request) or "senza-ip"
+    chi = "sito:" + ip
+    if chi in _ASSISTENTE["in_corso"]:
+        return _tappo_sito_no(429, "piano",
+                              "Sto ancora rispondendo alla domanda di prima.")
+    if not _secchio_passa(f"assistente:{chi}", *ASSISTENTE_DI_FILA, adesso):
+        return _tappo_sito_no(429, "piano", "Troppe domande in poco tempo: "
+                                            "riprova fra un minuto.")
+    if _ASSISTENTE["ip"].get(ip, 0) >= int(ASSISTENTE_SITO_MAX_PER_IP or 0):
+        return _tappo_sito_no(429, "limite_persona",
+                              "Per oggi ho risposto a tutte le domande che "
+                              "potevo. Scrivi a una persona.")
+    if (_ASSISTENTE["sito"] >= int(ASSISTENTE_SITO_TETTO_GIORNO or 0)
+            or _ASSISTENTE["totale"] >= int(ASSISTENTE_TETTO_GIORNO or 0)):
+        return _tappo_sito_no(429, "limite_giorno",
+                              "Per oggi ho già risposto a tante domande. "
+                              "Scrivi a una persona.")
+    # si conta PRIMA della chiamata, come nel bot
+    _ASSISTENTE["ip"][ip] = _ASSISTENTE["ip"].get(ip, 0) + 1
+    _ASSISTENTE["sito"] += 1
+    _ASSISTENTE["totale"] += 1
+    ammesse = tappo_sito_sezioni()
+    contorno = CONTORNO_TAPPO_SITO.format(sezioni="\n".join(
+        f"- {k}: {TAPPO_SITO_VAI[k][0]}" for k in ammesse))
+    _ASSISTENTE["in_corso"].add(chi)
+    try:
+        testo, motivo = await _risposta_di_claude(
+            tappo_sito_storia(d.get("storia")),
+            domanda[:ASSISTENTE_DOMANDA_MAX], contorno)
+    except Exception as e:
+        print(f"⚠️ Tappo sul sito: risposta non arrivata ({type(e).__name__})",
+              flush=True)
+        testo, motivo = "", "errore"
+    finally:
+        _ASSISTENTE["in_corso"].discard(chi)
+    testo, vai = tappo_sito_vai(testo.replace("**", ""), ammesse)
+    if motivo == "refusal" or not testo:
+        return _tappo_sito_no(503, "ai_non_risponde",
+                              "In questo momento non riesco a rispondere. "
+                              "Riprova fra poco o scrivi a una persona.")
+    if len(testo) > ASSISTENTE_RISPOSTA_MAX:
+        testo = testo[:ASSISTENTE_RISPOSTA_MAX].rstrip() + "…"
+    return JSONResponse({"risposta": testo, "vai": vai,
+                         "contatto": ASSISTENTE_SITO_CONTATTO},
+                        headers={"Cache-Control": "no-store"})
 
 
 _MODELLO_TAPPO_FORMA = re.compile(r"claude-[a-z0-9.-]{3,40}")
@@ -62579,6 +62814,25 @@ def _leve_stato():
             _leva("Assistente: domande al giorno in tutto",
                   "ASSISTENTE_TETTO_GIORNO", int(ASSISTENTE_TETTO_GIORNO or 0),
                   spento="a 0 non risponde a nessuno"),
+            _leva("Tappo sul sito (chat in basso a destra)",
+                  "ASSISTENTE_SITO_ATTIVO", ASSISTENTE_SITO_ATTIVO is True,
+                  acceso="chi visita il sito dal browser vede il logo di "
+                         "Tappo e può fargli domande anche senza accesso; "
+                         "vuole la chiave qui sopra",
+                  spento="il logo non si vede e l'API risponde «spento»"),
+            _leva("Tappo sul sito: domande al giorno per indirizzo IP",
+                  "ASSISTENTE_SITO_MAX_PER_IP",
+                  int(ASSISTENTE_SITO_MAX_PER_IP or 0),
+                  spento="a 0 non risponde a nessuno"),
+            _leva("Tappo sul sito: quota del tetto del giorno",
+                  "ASSISTENTE_SITO_TETTO_GIORNO",
+                  int(ASSISTENTE_SITO_TETTO_GIORNO or 0),
+                  spento="a 0 non risponde a nessuno"),
+            _leva("Tappo sul sito: altre origini ammesse",
+                  "ASSISTENTE_SITO_ORIGINI",
+                  str(ASSISTENTE_SITO_ORIGINI)),
+            _leva("Tappo sul sito: dove si scrive a una persona",
+                  "ASSISTENTE_SITO_CONTATTO", ASSISTENTE_SITO_CONTATTO),
         ]},
         {"gruppo": "🫙 Tappo (il bot del canale, su n8n)", "voci": [
             _leva("Tappo: modello di base", "TAPPO_MODELLO_BASE",

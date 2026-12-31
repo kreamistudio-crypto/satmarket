@@ -138,6 +138,18 @@ ASSISTENTE_MODELLO = "claude-sonnet-5-5"
 ASSISTENTE_MAX_AL_GIORNO = 30    # domande al giorno per persona
 ASSISTENTE_TETTO_GIORNO = 300    # domande al giorno in tutto (RAM: un
                                  # riavvio li azzera, il limite di spesa no)
+# --- Tappo sul sito (#166) ------------------------------------------
+# La chat in basso a destra sul sito aperto dal browser, per chiunque
+# (anche senza accesso). Stesso motore, chiave e tetto del giorno
+# dell'assistente qui sopra, ma leva SUA: ASSISTENTE_AI_ATTIVO non c'entra.
+ASSISTENTE_SITO_ATTIVO = False
+ASSISTENTE_SITO_MAX_PER_IP = 10     # domande al giorno per indirizzo IP
+ASSISTENTE_SITO_TETTO_GIORNO = 150  # quanta parte dei 300 puo' usare il sito
+# altri siti che possono usare la chat dal browser (elenco chiuso, mai «*»)
+ASSISTENTE_SITO_ORIGINI = ["https://barattolo.online",
+                           "https://www.barattolo.online"]
+# dove si scrive a una persona: i messaggi diretti del canale
+ASSISTENTE_SITO_CONTATTO = "https://t.me/barattolostore?direct"
 # Tappo, il bot del canale su n8n (13 nov 2026, cantiere tappo-economico):
 # il modello di BASE risponde a tutto, l'ESPERTO solo quando quello di
 # base non e' sicuro. n8n li rilegge da /api/assistente/numeri; si

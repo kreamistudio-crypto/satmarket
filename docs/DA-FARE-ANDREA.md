@@ -2088,3 +2088,17 @@ rifà. A ogni puntata nuova resta un gesto, dopo il sì dell'ospite all'audio:
 
 **La prova:** il bot risponde «✅ N° 3 in audio», e dopo qualche ora la puntata
 è su Spotify e nelle app di podcast.
+
+## 63. Accendere Tappo sul sito (31 dic 2026, #166)
+
+**Perché.** La chat di Tappo sul sito nasce spenta: finché la leva non è
+accesa il logo non si vede, né qui né su barattolo.online. Ogni domanda
+costa sulla chiave dell'assistente: prima si controlla che la chiave ci sia
+e che in Console abbia il suo limite di spesa. Va fatto DOPO la promozione.
+
+**Sola lettura:** pannello admin «⚙️ Stato delle leve», gruppo
+«🤖 Assistente del bot»: «Chiave dell'assistente» accesa?
+
+**Si accende:** nello stesso gruppo, «Tappo sul sito» → accesa (oppure
+`ASSISTENTE_SITO_ATTIVO = True` in `/srv/barattolo/config.py` e riavvio).
+La leva del bot (`ASSISTENTE_AI_ATTIVO`) non c'entra.

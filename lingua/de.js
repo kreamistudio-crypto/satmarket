@@ -20391,5 +20391,27 @@
   "Restano fermi solo per il tempo dell'affare, su un nodo Lightning separato dal server. Non li mettiamo a rendere.": "Sie bleiben nur für die Dauer des Geschäfts gesperrt, auf einem vom Server getrennten Lightning-Knoten. Wir legen sie nicht zinsbringend an.",
   ": anche cosa succede se Barattolo sparisce e come controllare l'app Android.": ": auch, was passiert, wenn Barattolo verschwindet, und wie du die Android-App prüfst.",
   "Guide e novità": "Anleitungen und Neuigkeiten (auf Italienisch)",
+
+  /* ---- Tappo sul sito (#166) ---- */
+  "Tappo sul sito": "Tappo auf der Website",
+  ", quando è acceso: quello che scrivi nella chat in basso a destra arriva ad": ", wenn es eingeschaltet ist: Was du unten rechts im Chat schreibst, geht an",
+  "con le nostre guide, anche qui senza il tuo nome né i tuoi ordini. La conversazione resta nella scheda del browser e se ne va quando la chiudi; noi non la salviamo. Per non far consumare tutto a una persona sola, contiamo le domande per indirizzo IP, solo in memoria e per un giorno.": "mit unseren Anleitungen, auch hier ohne deinen Namen und deine Bestellungen. Das Gespräch bleibt im Browser-Tab und verschwindet, wenn du ihn schließt; wir speichern es nicht. Damit nicht eine Person alles verbraucht, zählen wir die Fragen pro IP-Adresse, nur im Speicher und für einen Tag.",
+  "Assistente automatico: è un'intelligenza artificiale, può sbagliare.": "Automatischer Assistent: eine künstliche Intelligenz, sie kann sich irren.",
+  "Chiudi la chat": "Chat schließen",
+  "Ciao! Chiedimi come funziona Barattolo. Non scrivere mai chiavi o parole di recupero.": "Hallo! Frag mich, wie Barattolo funktioniert. Schreib niemals Schlüssel oder Wiederherstellungswörter.",
+  "Scrivi la tua domanda": "Schreib deine Frage",
+  "Tappo sta scrivendo…": "Tappo schreibt…",
+  "🙋 Scrivi a una persona": "🙋 Schreib einem Menschen",
+  "Vai alla vetrina": "Zu den Angeboten",
+  "Vai a Vendi": "Zu Verkaufen",
+  "Vai agli Ordini": "Zu den Bestellungen",
+  "Vai al Profilo": "Zum Profil",
+  "Leggi la pagina Sicurezza": "Seite Sicherheit lesen",
+  "Leggi la pagina Privacy": "Seite Datenschutz lesen",
+  "Troppe domande in poco tempo: riprova fra un minuto.": "Zu viele Fragen in kurzer Zeit: Versuch es in einer Minute noch einmal.",
+  "Per oggi ho risposto a tutte le domande che potevo. Scrivi a una persona.": "Für heute habe ich alle Fragen beantwortet, die ich konnte. Schreib einem Menschen.",
+  "Per oggi ho già risposto a tante domande. Scrivi a una persona.": "Heute habe ich schon viele Fragen beantwortet. Schreib einem Menschen.",
+  "In questo momento non riesco a rispondere. Riprova fra poco o scrivi a una persona.": "Ich kann gerade nicht antworten. Versuch es gleich noch einmal oder schreib einem Menschen.",
+  "Apri lo Swap": "Swap öffnen"
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('de');
