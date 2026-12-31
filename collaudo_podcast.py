@@ -15,6 +15,7 @@ USO:  python collaudo_podcast.py
 import asyncio
 import io
 import sys
+import tempfile
 import time
 
 import collaudo_lnbits_muto as banco
@@ -250,7 +251,122 @@ def main():
     giro()
     prova("una uscita da piu' di due giorni compare senza suonare, e nemmeno dopo", (4, [], 0),
           (numeri()[0], mandati, con.execute("SELECT COUNT(*) FROM podcast_puntate WHERE avvisata=0").fetchone()[0]))
+    print("\n7) il podcast in audio: l'mp3 dal bot, e il feed per le app")
+    import xml.etree.ElementTree as ET
+    IT, POD = "{http://www.itunes.com/dtds/podcast-1.0.dtd}", "{https://podcastindex.org/namespace/1.0}"
+    detto, mp3 = [], b"ID3" + bytes(range(256)) * 40
+    scarica = {"che": mp3}
+
+    async def bot_api(metodo, dati):
+        detto.append(dati.get("text", ""))
+        return {"ok": True}
+
+    async def _scarica(_id):
+        if scarica["che"] is None:
+            raise OSError("rete")
+        return scarica["che"]
+    SRV.bot_api, SRV._podcast_scarica = bot_api, _scarica
+    # mai nella foto/ vera: gli mp3 di un giro prima falserebbero il conto
+    SRV.PODCAST_AUDIO_DIR = tempfile.mkdtemp(prefix="barattolo-podcast-audio-")
+
+    def manda(didascalia, chi=999, tipo="audio", peso=None, chat="private"):
+        """Un messaggio al bot, dal campanello vero: torna quel che risponde."""
+        detto.clear()
+        m = {"message_id": 1, "from": {"id": chi, "first_name": "X"}, "chat": {"id": chi, "type": chat}}
+        if tipo:
+            m.update({"caption": didascalia, tipo: {"file_id": "f", "file_size": peso or 9, "duration": 179}})
+        else:
+            m["text"] = didascalia
+        r = c.post("/api/telegram/aggiornamenti", json={"message": m},
+                   headers={"x-telegram-bot-api-secret-token": "collaudo"})
+        return (r.status_code, " ".join(detto))
+
+    def righe():
+        return [tuple(r) for r in con.execute("SELECT numero, byte, secondi, testo FROM podcast_audio ORDER BY numero")]
+
+    def leggi():
+        r = c.get("/podcast/feed.xml")
+        return ET.fromstring(r.content).find("channel") if r.status_code == 200 else r.status_code
+
+    def in_feed():
+        ch = leggi()
+        return ch if isinstance(ch, int) else [int(i.findtext(IT + "episode")) for i in ch.findall("item")]
+    prova("senza audio il feed non c'e'", 404, in_feed())
+    prova("un mp3 da chi non e' moderatore non entra, e nemmeno da un gruppo", (["", ""], []),
+          ([manda("/podcast 1", chi=111)[1], manda("/podcast 1", chat="group")[1]], righe()))
+    prova("un comando senza file, da chi non e' moderatore: come un comando che non esiste", True,
+          "podcast" not in manda("/podcast", chi=111, tipo=None)[1].lower())
+    prova("un mp3 senza numero, o con un numero storto: lo dice e non salva", ([True] * 3, []),
+          (["numero della puntata" in manda(t)[1] for t in ("/podcast", "/podcast 0", "/podcast 1 2")], righe()))
+    prova("troppo pesante per il bot", (True, []), ("20 MB" in manda("/podcast 1", peso=21 * 1024 * 1024)[1], righe()))
+    scarica["che"] = b"<html>non un mp3"
+    prova("un file che non e' un mp3", (True, []), ("non è un mp3" in manda("/podcast 1", tipo="document")[1], righe()))
+    scarica["che"] = None
+    prova("Telegram che non lo da'", (True, []), ("rimandalo" in manda("/podcast 1")[1], righe()))
+    scarica["che"] = mp3
+    r = manda("/podcast 1")
+    prova("quello buono: 200 subito, e la N° 1 e' nel feed", (200, True, [(1, len(mp3), 179, "")], [1]),
+          (r[0], "è nel feed" in r[1], righe(), in_feed()))
+    ch = leggi()
+    i = ch.find("item")
+    enc = i.find("enclosure").attrib
+    prova("il feed ha quel che chiedono Spotify e Apple", [], [k for k, v in {
+        "titolo": ch.findtext("title") == "Barattolo Podcast", "lingua": ch.findtext("language") == "it",
+        "descrizione": len(ch.findtext("description")) > 50, "autore": bool(ch.findtext(IT + "author")),
+        "foto": ch.find(IT + "image").get("href", "").endswith("/podcast/copertina.jpg"),
+        "categoria": ch.find(IT + "category").get("text") == "Business", "esplicito": ch.findtext(IT + "explicit") == "false",
+        "guid": len(ch.findtext(POD + "guid") or "") == 36, "id puntata": i.findtext("guid") == "barattolo-podcast-1",
+        "data": i.findtext("pubDate", "").endswith("GMT"), "durata": i.findtext(IT + "duration") == "179",
+        "peso": enc["length"] == str(len(mp3)), "tipo": enc["type"] == "audio/mpeg",
+        "https": enc["url"].startswith("https://") and enc["url"].endswith(".mp3")}.items() if not v])
+    prova("la puntata e la serie dicono che le voci sono fatte con l'AI", (True, True),
+          tuple("voci sono ricostruite con l'intelligenza artificiale" in t.replace("&#x27;", "'")
+                for t in (i.findtext("description"), ch.findtext("description"))))
+    audio = enc["url"].replace(SRV.URL_PUBBLICO, "")
+    a = c.get(audio)
+    pezzo_a = c.get(audio, headers={"Range": "bytes=0-99"})
+    prova("l'mp3 si scarica intero, a pezzi, e risponde a HEAD", (mp3, "audio/mpeg", 206, 100, 200, str(len(mp3)), 200, 200),
+          (a.content, a.headers["content-type"], pezzo_a.status_code, len(pezzo_a.content), c.head(audio).status_code,
+           c.head(audio).headers["content-length"], c.head("/podcast/feed.xml").status_code, c.head("/podcast/copertina.jpg").status_code))
+    f = c.get("/podcast/feed.xml")
+    prova("un feed gia' letto non si riscarica", 304,
+          c.get("/podcast/feed.xml", headers={"If-None-Match": f.headers["etag"]}).status_code)
+    prova("altri nomi no", [404] * 5, [codice("/podcast/audio/" + u) for u in (
+        "2-1.mp3", "1.mp3", "0-1.mp3", "..%2F..%2Fconfig.py", "1-1.jpg")])
+    con.execute("DELETE FROM podcast_puntate WHERE numero=7")
+    con.commit()
+    r = manda("/podcast 7\nCon <b>Tizio</b> & Caio: https://esempio.it/a?b=1&c=2 ")
+    prova("l'audio di una puntata NON ancora uscita aspetta: fuori dal feed, e non si scarica", (True, [1], 404),
+          ("quando la puntata esce" in r[1], in_feed(), codice("/podcast/audio/7-1.mp3")))
+    prova("...e /podcast lo dice", True, "N° 7: audio pronto, aspetta YouTube" in manda("/podcast", tipo=None)[1])
+    YT["voci"].insert(0, video("puntata_n_7", 0, "Soldi &amp; altro", "Barattolo Podcast N° 7, con Tizio"))
+    giro()
+    sette = leggi().find("item")
+    prova("esce su YouTube: entra da sola, per prima, col testo della didascalia scappato e il link toccabile",
+          ([7, 1], "Soldi & altro", True), (in_feed(), sette.findtext("title"), sette.findtext("description").startswith(
+              '<p>Con &lt;b&gt;Tizio&lt;/b&gt; &amp; Caio: <a href="https://esempio.it/a?b=1&amp;c=2">')))
+    scarica["che"] = mp3 + b"nuovo"
+    manda("/podcast 7")
+    nuovo = leggi().find("item")
+    url7 = nuovo.find("enclosure").get("url").replace(SRV.URL_PUBBLICO, "")
+    prova("rimandato: audio e indirizzo nuovi, stessa puntata, stesso testo; il nome vecchio porta a quello nuovo",
+          (True, True, True, True, 2),
+          (nuovo.find("enclosure").get("url") != sette.find("enclosure").get("url"),
+           nuovo.findtext("guid") == sette.findtext("guid"), nuovo.findtext("description") == sette.findtext("description"),
+           c.get(url7).content == c.get("/podcast/audio/7-1.mp3").content == mp3 + b"nuovo",
+           len(banco.os.listdir(SRV.PODCAST_AUDIO_DIR))))
+    prova("nessuna email finche' non si mette; una storta no; una buona nel feed; spenta non c'e' piu'",
+          (None, None, "podcast@esempio.it", None), tuple(
+              (manda(t, tipo=None), leggi().findtext(f"{IT}owner/{IT}email"))[1] for t in (
+                  "/podcast", "/podcast email ciao<b>@x", "/podcast email podcast@esempio.it", "/podcast email spento")))
+    YT["voci"].pop(0)
+    giro()
+    prova("tolta da YouTube: esce anche dal feed, e l'audio non si scarica piu'", ([1], 404), (in_feed(), codice(url7)))
+    prova("«togli»: fuori dal feed e dal disco", (True, 404, [7]), (
+        "tolta dal feed" in manda("/podcast 1 togli", tipo=None)[1], in_feed(), [r[0] for r in righe()]))
+    manda("/podcast 1")
     SRV.PODCAST_ATTIVO = False
+    prova("leva spenta: niente feed e niente audio", (404, 404), (in_feed(), codice(audio)))
     prova("leva spenta: la campanella non si accende", 409, campana(333, True))
     prova("leva spenta: niente puntate, niente immagini, niente in home", ([], 404, []),
           (numeri(), codice("/podcast/foto/1.webp"), c.get("/api/listings?limit=5").json().get("podcast")))

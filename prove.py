@@ -42076,7 +42076,10 @@ console.log(JSON.stringify([
                # una riga JSON (`/canale gruppo`), e il timbro del
                # riepilogo del giorno (giorno e message_id). Niente
                # segreti, niente denaro
-               "gruppo_influencer", "gruppo_influencer_post"}
+               "gruppo_influencer", "gruppo_influencer_post",
+               # l'email del feed del podcast (31 dic 2026, #168,
+               # `/podcast email`): pubblica per natura, sta nel feed
+               "podcast_email"}
     chiavi = set(re.findall(r'\bimpostazione\("([a-z_]+)"', _SORGENTE))
     chiavi |= set(re.findall(r'\bscrivi_impostazione\("([a-z_]+)"',
                              _SORGENTE))
@@ -117288,10 +117291,12 @@ def prove_telegram_simulato_collaudo():
     # dell'assistenza agli admin (sendPhoto coi byte). Guardia in cima.
     # ...E NOVE dal 23 nov 2026: `id_utenti_telegram`, il file degli id
     # Telegram degli utenti dal bot a chi lo chiede. Guardia prima.
-    prova("il censimento trova i nove indirizzi di oggi",
+    # ...E DIECI dal 31 dic 2026 (#168): `_podcast_scarica`, l'mp3 di una
+    # puntata mandato al bot da un moderatore. Guardia in cima.
+    prova("il censimento trova i dieci indirizzi di oggi",
           ["_foto_al_bot", "_foto_profilo_telegram", "_getme_telegram",
-           "_manda_telegram", "_posta_gruppo_admin", "_registra", "bot_api",
-           "id_utenti_telegram", "leve_backup_telegram"], sorted(trovati))
+           "_manda_telegram", "_podcast_scarica", "_posta_gruppo_admin",
+           "_registra", "bot_api", "id_utenti_telegram", "leve_backup_telegram"], sorted(trovati))
     for nome, ok in sorted(trovati.items()):
         prova(f"{nome}: in collaudo si ferma prima di Telegram", True, ok)
 
@@ -207490,6 +207495,8 @@ def prove_canale_admin():
                  "comando_gruppo",
                  # (21 dic 2026) e /magazzino, chi tiene la merce degli altri
                  "comando_magazzino",
+                 # (31 dic 2026) e /podcast, le puntate in audio
+                 "comando_podcast",
                  # (14 dic 2026) e /brum, le cauzioni ₿rum ₿rum ferme
                  "comando_brum",
                  # (14 dic 2026) e /woo, la chiave del plugin WooCommerce
@@ -273430,6 +273437,19 @@ def prove_podcast():
           (blocco.count("youtube-nocookie.com/embed/"),
            "youtube-nocookie.com/embed/" in _fn_js(mini, "function podcastAccendi("),
            "if (view !== 'sezione' && typeof podcastSpegni === 'function') podcastSpegni();" in mini))
+
+    # --- il podcast in audio (#168): la storia intera e' in `collaudo_podcast` ---
+    i = _SORGENTE.index("PODCAST_TESTI = {")
+    exec(_SORGENTE[i:_SORGENTE.index("def _tabella_podcast_audio(", i)], amb)
+    prova("i testi in audio stanno nel codice solo per puntate uscite: tanti quante le clip", len(clip),
+          len(amb["PODCAST_TESTI"]))
+    from PIL import Image as _Im
+    with _Im.open(os.path.join("assets", "podcast-copertina.jpg")) as im:
+        prova("la copertina del feed e' come la chiedono Spotify e Apple: quadrata, JPEG, RGB, 1400-3000",
+              ("JPEG", "RGB", True, True),
+              (im.format, im.mode, im.width == im.height, 1400 <= im.width <= 3000))
+    prova("gli mp3 non entrano nel backup giornaliero (ha un tetto di peso): stanno sotto foto/", True,
+          'PODCAST_AUDIO_DIR = os.path.join(FOTO_DIR, "podcast")' in _SORGENTE)
 
     # --- il telefono: la linguetta accanto a Market, e solo se c'e' una puntata ---
     k = mini.index("const SEZIONI_NUOVE = [")

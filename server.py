@@ -41304,6 +41304,7 @@ async def _comando_nel_gruppo(msg: dict, mittente: dict, testo: str):
           "/digitale": comando_digitale,
           "/gruppo": comando_gruppo,
           "/magazzino": comando_magazzino,
+          "/podcast": comando_podcast,
           "/woo": comando_woo,
           "/brum": comando_brum,
           "/salvadanaio": comando_salvadanaio,
@@ -41878,6 +41879,15 @@ async def gestisci_update(update: dict):
         annuncio = testo_annuncio_gruppo(msg)
         if annuncio:
             return await annuncio_nel_gruppo_influencer(msg, mittente, annuncio)
+    # L'MP3 DI UNA PUNTATA (31 dic 2026, #168): la didascalia di un file non
+    # e' `text`. Solo in privato e solo da un moderatore; un file mandato da
+    # chiunque altro resta ignorato, come sempre
+    didascalia = (msg.get("caption") or "").strip()
+    if (tipo == "private" and didascalia.split()[:1] == ["/podcast"]
+            and e_admin_bot(mittente)
+            and (msg.get("audio") or msg.get("document"))):
+        return await comando_podcast(mittente, didascalia,
+                                     msg.get("audio") or msg["document"])
     if (not testo or not mittente.get("id") or mittente.get("is_bot")
             or tipo not in ("private", "group", "supergroup")):
         return
@@ -41957,6 +41967,8 @@ async def gestisci_update(update: dict):
         return await comando_gruppo(mittente, testo)
     if testo.split()[0] == "/magazzino":
         return await comando_magazzino(mittente, testo)
+    if testo.split()[0] == "/podcast":
+        return await comando_podcast(mittente, testo)
     if testo.split()[0] == "/woo":
         return await comando_woo(mittente, testo)
     if testo.split()[0] == "/brum":
@@ -180407,6 +180419,7 @@ def _tabella_podcast(con) -> None:
     if "avvisata" not in {r[1] for r in con.execute(
             "PRAGMA table_info(podcast_puntate)")}:
         con.execute("ALTER TABLE podcast_puntate ADD COLUMN avvisata INTEGER DEFAULT 1")
+    _tabella_podcast_audio(con)
 
 
 def _podcast_salva(con, voci: list, adesso: int) -> list:
@@ -180723,6 +180736,360 @@ def asset_podcast(nome: str, if_none_match: str = Header("")):
         raise HTTPException(404, "immagine non trovata")
     return _file_con_etag(percorso, "video/mp4", "public, no-cache",
                           if_none_match)
+
+
+# ===== BARATTOLO PODCAST IN AUDIO: IL FEED (31 dic 2026, #168) =====
+# Un feed RSS solo, da cui leggono Spotify, AntennaPod e Fountain. L'audio
+# YouTube non lo da': l'mp3 lo manda un moderatore al bot (`/podcast N` come
+# didascalia). Una puntata entra nel feed quando ha TUTTE E DUE le cose: il
+# canale la elenca (`podcast_puntate.visibile`) e l'mp3 c'e'. Mandato prima
+# dell'uscita aspetta, e fino ad allora non si scarica.
+# L'mp3 sta in foto/podcast/ e NON in contenuti/ o nel database: quelli
+# viaggiano nel backup giornaliero su Telegram, che ha un tetto di peso.
+PODCAST_AUDIO_DIR = os.path.join(FOTO_DIR, "podcast")
+os.makedirs(PODCAST_AUDIO_DIR, exist_ok=True)
+PODCAST_AUDIO_MAX = 20 * 1024 * 1024     # il tetto di getFile per i bot
+PODCAST_FEED_URL = URL_PUBBLICO + "/podcast/feed.xml"
+PODCAST_COPERTINA = "assets/podcast-copertina.jpg"     # 3000x3000, sRGB
+PODCAST_DESCRIZIONE = (
+    "Un tavolo, due sedie e le domande che di solito restano chiuse nel "
+    "barattolo. AndreAI e un ospite parlano di Bitcoin, soldi e privacy. È il "
+    "podcast di Barattolo, il mercatino dove si compra e si vende in bitcoin, "
+    "creato da AndreAI e Alan Bimbati.")
+# In coda alla serie e a OGNI puntata: chi ascolta non vede la scritta che
+# c'e' nel video. Non si toglie (regola di Andrea).
+PODCAST_VOCI_AI = ("Le voci sono ricostruite con l'intelligenza artificiale, "
+                   "con il permesso di chi parla. Opinioni personali, non "
+                   "consigli finanziari.")
+# I testi delle puntate gia' uscite; per le nuove, le righe della didascalia
+# sotto a `/podcast N`. Come le clip: solo puntate USCITE, il file e' pubblico.
+PODCAST_TESTI = {
+    1: "Con Alan Bimbati, sviluppatore e insegnante di Bitcoin. Dove finiscono "
+       "davvero le tue foto, perché i dati contano anche se non fai niente di "
+       "male, cosa è successo ai clienti di Ledger nel 2020 e da dove "
+       "cominciare.\nMusica: KeMi, «Shadow Pulse» (Artlist).",
+    2: "Con Marco Cavicchioli, che racconta Bitcoin in italiano dal 2014. Il "
+       "crollo di Mt. Gox, i quattro grandi crolli messi in fila, le balene, "
+       "le truffe e come si riconoscono.\nIl canale di Marco: "
+       "https://www.youtube.com/@marcocavicchioli\nMusica: Solis, «Outbreak»; "
+       "Evgeny Bardyuzha, «Ready for Assault» (Artlist).",
+}
+
+
+def _tabella_podcast_audio(con) -> None:
+    con.execute(
+        """CREATE TABLE IF NOT EXISTS podcast_audio(
+            numero INTEGER PRIMARY KEY,
+            file TEXT NOT NULL,          -- il nome in foto/podcast/
+            byte INTEGER NOT NULL,
+            secondi INTEGER DEFAULT 0,   -- 0 = Telegram non l'ha detto
+            testo TEXT DEFAULT '',       -- la descrizione, se scritta
+            quando INTEGER NOT NULL
+        )""")
+
+
+def _podcast_e_mp3(raw: bytes) -> bool:
+    """PURA: l'intestazione ID3, o il primo fotogramma MPEG layer III."""
+    return raw[:3] == b"ID3" or (
+        len(raw) > 2 and raw[0] == 0xFF and raw[1] & 0xE6 == 0xE2)
+
+
+def _podcast_audio_righe(con) -> list:
+    """Le puntate del feed: uscite E con l'audio, la piu' nuova per prima."""
+    if not PODCAST_ATTIVO:
+        return []
+    return con.execute(
+        "SELECT p.numero, p.video, p.titolo, p.ospite, p.uscita, a.file, "
+        "a.byte, a.secondi, a.testo FROM podcast_puntate p "
+        "JOIN podcast_audio a ON a.numero=p.numero "
+        "WHERE p.visibile=1 ORDER BY p.numero DESC").fetchall()
+
+
+def _podcast_xml(s) -> str:
+    """PURA: testo -> XML, senza i caratteri di controllo che l'XML vieta."""
+    return html.escape(re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]", "",
+                              str(s)), quote=True)
+
+
+def _podcast_testo_html(testo: str) -> str:
+    """PURA: la descrizione -> i paragrafi HTML che leggono le app, coi link
+    https toccabili. Il resto e' scappato."""
+    def riga(r):
+        return re.sub(r"https://[^\s<>\"]+",
+                      lambda m: f'<a href="{m.group(0)}">{m.group(0)}</a>',
+                      html.escape(r, quote=False))
+    return "".join(f"<p>{riga(r.strip())}</p>"
+                   for r in testo.splitlines() if r.strip())
+
+
+def _podcast_feed(righe: list, email: str) -> str:
+    """PURA: le puntate -> l'RSS. I `guid` sono il numero e non l'indirizzo:
+    un audio rimandato aggiorna la puntata, non ne crea una seconda."""
+    import uuid
+    from email.utils import formatdate
+    x = _podcast_xml
+    guid = uuid.uuid5(uuid.UUID("ead4c236-bf58-58c6-a2c6-a6b28d128cb6"),
+                      PODCAST_FEED_URL.split("://", 1)[-1])
+    foto = URL_PUBBLICO + "/podcast/copertina.jpg"
+    pagina = URL_PUBBLICO + "/podcast"
+    voci = []
+    for r in righe:
+        n = r["numero"]
+        testo = (r["testo"] or PODCAST_TESTI.get(n)
+                 or f"AndreAI e {r['ospite']}, uno di fronte all'altro.")
+        testo += (f"\n{PODCAST_VOCI_AI}\nIl video: https://youtu.be/{r['video']}"
+                  f"\nBarattolo: {URL_PUBBLICO}")
+        durata = (f"<itunes:duration>{int(r['secondi'])}</itunes:duration>"
+                  if r["secondi"] else "")
+        voci.append(
+            f"<item><title>{x(r['titolo'])}</title>"
+            f'<guid isPermaLink="false">barattolo-podcast-{n}</guid>'
+            f"<link>{x(pagina)}</link>"
+            f"<pubDate>{formatdate(r['uscita'], usegmt=True)}</pubDate>"
+            f"<description>{x(_podcast_testo_html(testo))}</description>"
+            f'<enclosure url="{x(URL_PUBBLICO)}/podcast/audio/{x(r["file"])}" '
+            f'length="{int(r["byte"])}" type="audio/mpeg"/>{durata}'
+            f"<itunes:episode>{n}</itunes:episode>"
+            "<itunes:episodeType>full</itunes:episodeType>"
+            "<itunes:explicit>false</itunes:explicit></item>")
+    descrizione = _podcast_testo_html(PODCAST_DESCRIZIONE + "\n"
+                                      + PODCAST_VOCI_AI)
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<rss version="2.0" '
+        'xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" '
+        'xmlns:podcast="https://podcastindex.org/namespace/1.0" '
+        'xmlns:atom="http://www.w3.org/2005/Atom"><channel>'
+        "<title>Barattolo Podcast</title>"
+        f'<atom:link href="{x(PODCAST_FEED_URL)}" rel="self" '
+        'type="application/rss+xml"/>'
+        f"<link>{x(pagina)}</link><language>it</language>"
+        f"<description>{x(descrizione)}</description>"
+        "<itunes:author>Barattolo</itunes:author>"
+        "<itunes:type>episodic</itunes:type>"
+        "<itunes:explicit>false</itunes:explicit>"
+        f'<itunes:image href="{x(foto)}"/>'
+        f"<image><url>{x(foto)}</url><title>Barattolo Podcast</title>"
+        f"<link>{x(pagina)}</link></image>"
+        '<itunes:category text="Business"><itunes:category text="Investing"/>'
+        "</itunes:category>"
+        + (f"<itunes:owner><itunes:name>Barattolo</itunes:name>"
+           f"<itunes:email>{x(email)}</itunes:email></itunes:owner>"
+           if email else "")
+        + f"<podcast:guid>{guid}</podcast:guid>"
+        + "".join(voci) + "</channel></rss>\n")
+
+
+@app.head("/podcast/feed.xml")
+@app.get("/podcast/feed.xml")
+def podcast_feed(if_none_match: str = Header("")):
+    """Il feed. Senza nemmeno una puntata in audio non esiste (404): una
+    app che lo leggesse vuoto terrebbe in elenco una serie senza niente."""
+    con = db()
+    try:
+        righe = _podcast_audio_righe(con)
+    finally:
+        con.close()
+    if not righe:
+        raise HTTPException(404, "Il podcast in audio non c'è ancora")
+    corpo = _podcast_feed(righe, impostazione("podcast_email")).encode()
+    etag = '"' + hashlib.md5(corpo).hexdigest() + '"'
+    testa = {"Cache-Control": "public, max-age=300", "ETag": etag}
+    if etag in if_none_match:
+        return Response(status_code=304, headers=testa)
+    return Response(corpo, media_type="application/rss+xml", headers=testa)
+
+
+@app.head("/podcast/copertina.jpg")
+@app.get("/podcast/copertina.jpg")
+def podcast_copertina(if_none_match: str = Header("")):
+    return _file_con_etag(PODCAST_COPERTINA, "image/jpeg",
+                          "public, max-age=86400", if_none_match)
+
+
+@app.head("/podcast/audio/{nome}")
+@app.get("/podcast/audio/{nome}")
+def podcast_audio(nome: str, if_none_match: str = Header("")):
+    """L'mp3 (`<n>-<quando>.mp3`): dal nome si prende il solo NUMERO, il
+    file lo dice la tabella. Un nome vecchio porta all'audio di adesso: il
+    feed che un'app ha in cache resta buono."""
+    m = re.fullmatch(r"([1-9][0-9]{0,2})-[0-9]{1,12}\.mp3", nome)
+    con = db()
+    try:
+        r = next((r for r in _podcast_audio_righe(con)
+                  if m and r["numero"] == int(m.group(1))), None)
+    finally:
+        con.close()
+    percorso = os.path.join(PODCAST_AUDIO_DIR, r["file"]) if r else ""
+    if not r or not os.path.exists(percorso):
+        raise HTTPException(404, "audio non trovato")
+    return _file_con_etag(percorso, "audio/mpeg", "public, max-age=86400",
+                          if_none_match)
+
+
+async def _podcast_scarica(file_id: str) -> bytes:
+    """Il file dal bot. L'indirizzo porta il token: mai in un messaggio ne'
+    nel journal. In collaudo non si chiede niente a Telegram."""
+    if MODALITA_COLLAUDO:
+        return b""
+    f = await bot_api("getFile", {"file_id": file_id})
+    percorso = f["result"]["file_path"]
+    async with httpx.AsyncClient(timeout=120) as c:
+        r = await c.get(f"https://api.telegram.org/file/bot{BOT_TOKEN}/{percorso}")
+        r.raise_for_status()
+        return r.content
+
+
+def _podcast_audio_salva(numero: int, raw: bytes, secondi: int,
+                         testo: str) -> None:
+    """Prima il file intero, poi la riga, poi via il vecchio: se si ferma a
+    meta', nel feed resta l'audio di prima."""
+    adesso = int(time.time())
+    con = db()
+    try:
+        prima = con.execute("SELECT file, testo FROM podcast_audio "
+                            "WHERE numero=?", (numero,)).fetchone()
+        nome = f"{numero}-{adesso}.mp3"
+        if prima and prima["file"] == nome:
+            nome = f"{numero}-{adesso + 1}.mp3"
+        with open(os.path.join(PODCAST_AUDIO_DIR, nome), "wb") as out:
+            out.write(raw)
+        con.execute(
+            "INSERT OR REPLACE INTO podcast_audio(numero, file, byte, secondi, "
+            "testo, quando) VALUES(?,?,?,?,?,?)",
+            (numero, nome, len(raw), secondi,
+             testo or (prima["testo"] if prima else ""), adesso))
+        con.commit()
+    finally:
+        con.close()
+    if prima:
+        _podcast_audio_via(prima["file"])
+
+
+def _podcast_audio_via(nome: str) -> None:
+    try:
+        os.remove(os.path.join(PODCAST_AUDIO_DIR, nome))
+    except OSError:
+        pass
+
+
+async def _podcast_audio_ricevi(chat: int, numero: int, testo: str,
+                                file: dict) -> None:
+    """Il lavoro lungo, dopo il 200 a Telegram: scarica, guarda, salva, dice."""
+    async def di(t):
+        await bot_api("sendMessage", {"chat_id": chat, "text": t,
+                                      "parse_mode": "HTML"})
+    if (file.get("file_size") or 0) > PODCAST_AUDIO_MAX:
+        return await di("❌ L'mp3 pesa più di 20 MB e Telegram non me lo fa "
+                        "scaricare: va esportato più leggero (96 kbps bastano).")
+    try:
+        raw = await _podcast_scarica(file["file_id"])
+    except Exception as e:
+        print(f"⚠️ Podcast: audio non scaricato ({type(e).__name__})", flush=True)
+        return await di("❌ Non sono riuscito a scaricare il file da Telegram: "
+                        "rimandalo fra poco.")
+    if not _podcast_e_mp3(raw):
+        return await di("❌ Questo non è un mp3: non ho cambiato niente.")
+    try:
+        await asyncio.to_thread(_podcast_audio_salva, numero, raw,
+                                int(file.get("duration") or 0), testo)
+    except Exception as e:
+        print(f"⚠️ Podcast: audio non salvato ({type(e).__name__})", flush=True)
+        return await di("❌ Non sono riuscito a salvarlo: nel podcast resta "
+                        "tutto com'era.")
+    con = db()
+    try:
+        dentro = any(r["numero"] == numero for r in _podcast_audio_righe(con))
+    finally:
+        con.close()
+    await di(f"✅ N° {numero} in audio: è nel feed, le app la prendono da sole."
+             if dentro else
+             f"✅ Audio della N° {numero} salvato. Entra nel feed da solo quando "
+             "la puntata esce su YouTube.")
+
+
+async def comando_podcast(mittente: dict, testo: str, file: dict = None):
+    """`/podcast` — il podcast in audio (31 dic 2026, #168). Solo admin.
+    `/podcast` dice com'e' messo; un mp3 con didascalia `/podcast 3` e' la
+    puntata 3 (le righe sotto sono la sua descrizione); `/podcast 3 togli`
+    la leva dal feed; `/podcast email nome@dominio` e' l'indirizzo PUBBLICO
+    del feed, dove Spotify manda il codice (`/podcast email spento`)."""
+    chat = mittente["id"]
+    if not e_admin_bot(mittente):
+        return await _comando_sconosciuto(chat)
+    prima, _, sotto = testo.partition("\n")
+    pezzi = prima.split()[1:]
+    aiuto = ("Per una puntata: mandami l'mp3 con scritto sotto "
+             "<code>/podcast 3</code> (il suo numero).\n"
+             "Per toglierla: <code>/podcast 3 togli</code>\n"
+             "L'email del feed, che vedono tutti: <code>/podcast email "
+             "nome@dominio.it</code>")
+
+    async def di(t):
+        return await bot_api("sendMessage", {
+            "chat_id": chat, "text": t, "parse_mode": "HTML",
+            "disable_web_page_preview": True})
+    numero = (int(pezzi[0]) if pezzi and re.fullmatch(r"[1-9][0-9]{0,2}", pezzi[0])
+              else 0)
+    if file is not None:
+        if not numero or len(pezzi) != 1:
+            return await di("❌ Sotto al file scrivi il numero della puntata.\n\n"
+                            + aiuto)
+        dopo = _DOPO_LA_RISPOSTA.get()
+        if dopo is None:
+            return await _podcast_audio_ricevi(chat, numero, sotto.strip(), file)
+        dopo.add_task(_podcast_audio_ricevi, chat, numero, sotto.strip(), file)
+        return
+    if len(pezzi) == 2 and numero and pezzi[1].lower() == "togli":
+        con = db()
+        try:
+            r = con.execute("SELECT file FROM podcast_audio WHERE numero=?",
+                            (numero,)).fetchone()
+            con.execute("DELETE FROM podcast_audio WHERE numero=?", (numero,))
+            con.commit()
+        finally:
+            con.close()
+        if not r:
+            return await di(f"La N° {numero} non era in audio.")
+        _podcast_audio_via(r["file"])
+        return await di(f"🗑 N° {numero} tolta dal feed. Le app che l'hanno già "
+                        "scaricata possono tenerla.")
+    if len(pezzi) == 2 and pezzi[0].lower() == "email":
+        if pezzi[1].lower() in ("spento", "off", "-"):
+            scrivi_impostazione("podcast_email", "")
+            return await di("✅ Nel feed non c'è più nessuna email.")
+        if len(pezzi[1]) > 120 or not re.fullmatch(
+                r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+", pezzi[1]):
+            return await di("❌ Non sembra un'email.\n\n" + aiuto)
+        scrivi_impostazione("podcast_email", pezzi[1])
+        return await di(f"✅ Email del feed: {html.escape(pezzi[1])}. La vedono "
+                        "tutti, ed è lì che arriva il codice di Spotify.")
+    if pezzi:
+        return await di(aiuto)
+    con = db()
+    try:
+        righe = con.execute(
+            "SELECT p.numero, p.ospite, p.visibile, a.byte FROM podcast_puntate p "
+            "LEFT JOIN podcast_audio a ON a.numero=p.numero UNION "
+            "SELECT a.numero, '', 0, a.byte FROM podcast_audio a WHERE a.numero "
+            "NOT IN (SELECT numero FROM podcast_puntate) "
+            "ORDER BY 1 DESC LIMIT 30").fetchall()
+        nel_feed = {r["numero"] for r in _podcast_audio_righe(con)}
+    finally:
+        con.close()
+    stato = "\n".join(
+        f"{'✅' if r['numero'] in nel_feed else '⏳' if r['byte'] else '➖'} "
+        f"N° {r['numero']}"
+        + (f", con {html.escape(r['ospite'])}" if r["ospite"] else "")
+        + ("" if r["numero"] in nel_feed else
+           ": audio pronto, aspetta YouTube" if r["byte"] else ": manca l'audio")
+        for r in righe) or "Ancora nessuna puntata."
+    email = impostazione("podcast_email")
+    await di("🎙️ <b>Barattolo Podcast in audio</b>\n" + stato
+             + (f"\n\nIl feed: {PODCAST_FEED_URL}" if nel_feed else
+                "\n\nIl feed nasce con la prima puntata in audio.")
+             + "\nEmail: " + (html.escape(email) or "non ancora messa")
+             + "\n\n" + aiuto)
 
 
 # I banner della sezione «Da scoprire» in home (ago 2026): le due card

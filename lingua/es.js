@@ -14657,6 +14657,8 @@
   "font non trovato": "fuente no encontrada",
   "Solo gli amministratori possono provare il tabellone.": "Solo los administradores pueden probar el marcador.",
   "immagine non trovata": "imagen no encontrada",
+  "audio non trovato": "audio no encontrado",
+  "Il podcast in audio non c'è ancora": "El pódcast en audio todavía no está",
   "suono non trovato": "sonido no encontrado",
   "musica non trovata": "música no encontrada",
   "foto non trovata": "foto no encontrada",

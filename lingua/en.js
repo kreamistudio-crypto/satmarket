@@ -14665,6 +14665,8 @@
   "font non trovato": "font not found",
   "Solo gli amministratori possono provare il tabellone.": "Only administrators can try the scoreboard.",
   "immagine non trovata": "image not found",
+  "audio non trovato": "audio not found",
+  "Il podcast in audio non c'è ancora": "The audio podcast is not here yet",
   "suono non trovato": "sound not found",
   "musica non trovata": "music not found",
   "foto non trovata": "photo not found",

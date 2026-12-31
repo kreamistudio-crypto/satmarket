@@ -14657,6 +14657,8 @@
   "font non trovato": "police introuvable",
   "Solo gli amministratori possono provare il tabellone.": "Seuls les administrateurs peuvent essayer le plateau.",
   "immagine non trovata": "image introuvable",
+  "audio non trovato": "audio introuvable",
+  "Il podcast in audio non c'è ancora": "Le podcast en audio n'est pas encore là",
   "suono non trovato": "son introuvable",
   "musica non trovata": "musique introuvable",
   "foto non trovata": "photo introuvable",

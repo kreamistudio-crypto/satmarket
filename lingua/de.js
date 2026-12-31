@@ -14656,6 +14656,8 @@
   "font non trovato": "Schriftart nicht gefunden",
   "Solo gli amministratori possono provare il tabellone.": "Nur Administratoren können die Anzeigetafel testen.",
   "immagine non trovata": "Bild nicht gefunden",
+  "audio non trovato": "Audio nicht gefunden",
+  "Il podcast in audio non c'è ancora": "Den Podcast als Audio gibt es noch nicht",
   "suono non trovato": "Ton nicht gefunden",
   "musica non trovata": "Musik nicht gefunden",
   "foto non trovata": "Foto nicht gefunden",

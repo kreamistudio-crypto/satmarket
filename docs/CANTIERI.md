@@ -106385,3 +106385,11 @@ RESTANO NELL'APP, parola per parola: garanzia, commissione, metodi, tempi, dispu
 DECISO DAL CANTIERE. «Mai il tuo nome» da solo era falso: dentro Barattolo chi ha un account vede foto e stelline di chi pubblica. Il testo lo dice, qui e nella guida. Dal .onion ogni link porta scritto che si esce da Tor. Le guide sono solo in italiano: nelle altre lingue il link lo dice. L'ancora `/sicurezza#app` resta viva.
 VIA DAL CODICE: `copiaVerificaApp`, il riquadro di AppVerifier e i suoi tre link, 183 frasi per lingua.
 PROVATO. Le quattro categorie in locale (38.696 verdi; le due saltate vogliono nostr-tools); le dieci prove che cercavano i testi di prima sono state riscritte e rigirate. Le due pagine in Chromium a 360 e 1280, col link anche da un host .onion: «Info P2P» sul telefono passa da 18,7 a 6,9 schermate, «Il pagamento protetto» da 10 a 8,5. MAI: un telefono vero, il .onion vero.
+
+## Podcast: le puntate in audio, un feed nostro (31 dic 2026, #168)
+DA DOVE. Andrea: «pubblicherei anche su Spotify/FeedRSS per AntennaPod e WaveLake (Nostr)». Scelta sulla scheda: «Feed nostro + Fountain (Nostr)».
+COSA. `/podcast/feed.xml`, l'mp3 e la copertina da barattolo.store; l'mp3 si manda al bot con `/podcast N`. Come funziona: Architettura, «LE PUNTATE DI BARATTOLO PODCAST», «IN AUDIO».
+DECISO DAL CANTIERE. Niente leva nuova: basta `PODCAST_ATTIVO`, e senza un mp3 il feed non esiste. L'audio entra a mano, puntata per puntata: l'ospite deve aver detto sì anche all'audio (l'autorizzazione di Marco, 30 dic, vale per YouTube e gli estratti social).
+SCARTATO. Wavlake: dal 27 nov 2026 è solo musica, senza import da RSS, 1 $ a brano. Ospitare da Spotify: ogni puntata a mano, e il feed sarebbe loro. L'audio preso da YouTube dal server: non lo dà. Gli mp3 in `contenuti/` o nel database: gonfiano il backup giornaliero.
+DA SAPERE. Il collaudo lasciava gli mp3 finti in `foto/` e alla seconda corsa era rosso: ora ha la sua cartella usa e getta.
+PROVATO. `collaudo_podcast` (server vero, bot e YouTube di cartone) con nove rotture apposta, tutte rosse; `prove_podcast`; la suite severa intera senza coincurve (38.500 verdi, 2 saltate per nostr-tools; le sezioni rosse, registri e lingue da aggiornare, rigirate da sole); i collaudi lingua, leve e sezioni. MAI: un mp3 vero dal bot, Spotify, Podcast Index, AntennaPod, Fountain.

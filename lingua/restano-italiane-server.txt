@@ -78,3 +78,22 @@ manca il numero del pagamento (payment_hash), quindi Barattolo non può ricontro
 
 # L'avviso «FALLITO» ai moderatori quando un incasso ha finito i tentativi (30 dic 2026).
 {}, dopo {} tentativi
+
+# `/podcast`, il podcast in audio mandato al bot (#168): solo per i moderatori.
+(il suo numero).
+Ancora nessuna puntata.
+L'email del feed, che vedono tutti:
+La N° {} non era in audio.
+Per toglierla:
+Per una puntata: mandami l'mp3 con scritto sotto
+✅ Audio della N° {} salvato. Entra nel feed da solo quando la puntata esce su YouTube.
+✅ Email del feed: {}. La vedono tutti, ed è lì che arriva il codice di Spotify.
+✅ Nel feed non c'è più nessuna email.
+✅ N° {} in audio: è nel feed, le app la prendono da sole.
+❌ L'mp3 pesa più di 20 MB e Telegram non me lo fa scaricare: va esportato più leggero (96 kbps bastano).
+❌ Non sembra un'email.
+❌ Non sono riuscito a salvarlo: nel podcast resta tutto com'era.
+❌ Non sono riuscito a scaricare il file da Telegram: rimandalo fra poco.
+❌ Questo non è un mp3: non ho cambiato niente.
+❌ Sotto al file scrivi il numero della puntata.
+🗑 N° {} tolta dal feed. Le app che l'hanno già scaricata possono tenerla.
