@@ -312,7 +312,9 @@ def monta(base, canale_id, argomenti, detto, timbri, fatti, coda=""):
                  # (14 dic 2026) e /woo, i negozi WooCommerce col plugin
                  "comando_woo",
                  # (21 dic 2026) e /magazzino, chi tiene la merce degli altri
-                 "comando_magazzino"):
+                 "comando_magazzino",
+                 # (31 dic 2026, #168) `/podcast`, l'audio delle puntate
+                 "comando_podcast"):
         S[nome] = comando(nome)
     return S
 
