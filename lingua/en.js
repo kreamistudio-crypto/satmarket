@@ -17383,6 +17383,7 @@
   "Il prossimo ospite potresti essere tu": "You could be the next guest",
   "Scrivi nei commenti l'argomento che porteresti e perché proprio tu.": "Write in the comments the topic you would bring and why it should be you.",
   "Scrivi un commento su YouTube": "Write a comment on YouTube",
+  "🎧 Ascolta su Spotify": "🎧 Listen on Spotify",
   "N° {} · {}": "No. {} · {}",
   "Cosa ti va di mangiare?": "What do you feel like eating?",
   "Che lezione cerchi?": "What class are you looking for?",
