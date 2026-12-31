@@ -3274,7 +3274,8 @@ ROTTE_CORPO_GRANDE = (
                 r"|/api/me/(banner|profilo-mio)"
                 r"|/api/admin/live/[^/]+/immagine"
                 r"|/api/magazzino/\d+/ricevuta"
-                r"|/api/p2p/chat/allegato"), CORPO_FILE_MAX),
+                r"|/api/p2p/chat/allegato"
+                r"|/api/admin/podcast/\d+/clip"), CORPO_FILE_MAX),
 )
 # le porte aperte a chi non ha ancora una sessione: ancora piu' strette
 ROTTE_CORPO_PICCOLO = (("/api/login/", CORPO_LOGIN_MAX),
@@ -48825,9 +48826,9 @@ except ImportError:
     SEZIONI_NUOVE_SOLO_ADMIN = False
 
 
-# LA SEZIONE «PODCAST» (31 dic 2026, #165; Andrea: «Sì, linguetta accanto
-# a Market»): le puntate di Barattolo Podcast, che non sono annunci. La
-# linguetta segue le sezioni (`macro_sezioni_per`).
+# LA SEZIONE «PODCAST» (31 dic 2026, #165): le puntate di Barattolo Podcast,
+# che non sono annunci. In home la apre la card in alto, che segue le sezioni
+# (`macro_sezioni_per`); la linguetta accanto a Market e' durata un giorno.
 # ACCESA di serie: solo un False nel config la spegne, e spenta la busta
 # non porta puntate, quindi l'app e' quella di prima. Il resto sta
 # accanto alle immagini delle sezioni («LE PUNTATE DI BARATTOLO PODCAST»).
@@ -48836,14 +48837,6 @@ try:
     PODCAST_ATTIVO = PODCAST_ATTIVO is not False
 except ImportError:
     PODCAST_ATTIVO = True
-# ...e il suo tutorial all'apertura dell'app («Da oggi c'è Barattolo
-# Podcast»), UNA volta sola. ACCESO di serie: esce insieme alla sezione, e
-# senza puntate o senza linguette non parte.
-try:
-    from config import PODCAST_TUTORIAL_ATTIVO
-    PODCAST_TUTORIAL_ATTIVO = PODCAST_TUTORIAL_ATTIVO is not False
-except ImportError:
-    PODCAST_TUTORIAL_ATTIVO = True
 
 
 def sezioni_nuove_per(tg_id) -> tuple:
@@ -49817,7 +49810,7 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
         risposta["sezioni_nuove"] = list(
             sezioni_nuove_per(user["id"] if user else 0))
         # ...e le PUNTATE DEL PODCAST (31 dic 2026, #165): le ultime; la
-        # pagina le chiede tutte a /api/podcast. Vuoto = niente linguetta
+        # pagina le chiede tutte a /api/podcast. Vuoto = niente card
         risposta["podcast"] = podcast_pubbliche(con, PODCAST_IN_HOME)
         # ...e quella del PRESTITO DEI LIBRI (13 dic 2026, Prestolo): il
         # selettore «Compra | Prendi in prestito» di Li₿rattolo e la casella
@@ -60699,10 +60692,10 @@ def _leve_stato():
                   spento="niente linguetta: le lezioni restano nel Lavoro"),
             _leva("Barattolo Podcast, la sezione",
                   "PODCAST_ATTIVO", PODCAST_ATTIVO,
-                  acceso="la linguetta «Podcast» con le puntate "
-                         "pubbliche del canale YouTube; una nuova "
-                         "compare da sola",
-                  spento="niente linguetta; il canale YouTube non viene "
+                  acceso="la card del Podcast in alto nella home e la sua "
+                         "pagina, con le puntate pubbliche del canale "
+                         "YouTube; una nuova compare da sola",
+                  spento="niente card e niente pagina; il canale YouTube non viene "
                          "letto"),
             _leva("₿anchetto e ₿enessere: solo moderatori",
                   "SEZIONI_NUOVE_SOLO_ADMIN", SEZIONI_NUOVE_SOLO_ADMIN,
@@ -61321,14 +61314,6 @@ def _leve_stato():
                   acceso="chi apre l'app trova una volta sola le card di "
                          "B&B, Libri, Motori, Lavoro e Gift card, poi il "
                          "riflettore sulle linguette",
-                  spento="il tutorial non parte; i moderatori lo vedono "
-                         "con «Anteprima» in Amministrazione"),
-            # IL TUTORIAL DEL PODCAST (31 dic 2026, #165)
-            _leva("Tutorial «Da oggi c'è Barattolo Podcast» all'apertura",
-                  "PODCAST_TUTORIAL_ATTIVO", PODCAST_TUTORIAL_ATTIVO,
-                  acceso="chi apre l'app trova una volta sola la "
-                         "presentazione del podcast, poi il riflettore "
-                         "sulla linguetta",
                   spento="il tutorial non parte; i moderatori lo vedono "
                          "con «Anteprima» in Amministrazione"),
             # L'INTERVALLO NELLE MONETE (7 dic 2026, cantiere range-monete)
@@ -88896,8 +88881,7 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # ...e quello delle sezioni sopra il Market (13 dic 2026, cantiere
     # barattoletto): la sua leva, spenta di serie
     profilo["sezioni_tutorial"] = SEZIONI_TUTORIAL_ATTIVO is True
-    # ...e quello del Podcast (31 dic 2026, #165): acceso di serie
-    profilo["podcast_tutorial"] = PODCAST_TUTORIAL_ATTIVO
+    # la campanella del Podcast (31 dic 2026, #165)
     profilo["podcast_campanella"] = campanella
     # ...e il video tutorial su YouTube (14 dic 2026, cantiere
     # tutorial-youtube): il riquadro delle notizie lo offre sotto i tasti
@@ -92375,12 +92359,10 @@ VISTI_NOTI = ("tour", "tour_p2p", "cartello", "notizie", "condcat", "checklistvi
               "tour_sbaratto",
               # il tutorial delle sezioni all'apertura, 13 dic 2026: una volta
               "tour_sezioni",
-              # il tutorial del Podcast all'apertura, 31 dic 2026: una volta
-              "tour_podcast",
               # le sezioni sopra il Market, 13 dic 2026: il pallino «Nuovo»
               # di ogni linguetta (via al primo tocco) e il saltello, una volta
               "sez_bnb", "sez_libri", "sez_motori", "sez_lavoro", "sez_gift",
-              "sez_mangiare", "sez_olistica", "sez_podcast",
+              "sez_mangiare", "sez_olistica",
               "sez_saltello")
 
 
@@ -180332,8 +180314,10 @@ PODCAST_RIFOTO_S = 86400        # la copertina cambiata su YouTube, entro un gio
 PODCAST_RIGA = re.compile(
     r"\W*barattolo\s+podcast\s*,?\s*n\s*\.?\s*[°º]?\s*([1-9][0-9]{0,2})\b"
     r"\s*,?\s*con\s+(.+)", re.IGNORECASE)
-# Le clip fatte a mano, 480x270 senza audio, in assets/podcast/. Una clip si
-# aggiunge SOLO a puntata uscita: questo file e' pubblico.
+# Le clip fatte a mano per la card in home, 752x360 senza audio con l'ospite a
+# destra, in assets/podcast/, ognuna con la sua posa (`<n>.webp`). Una clip si
+# aggiunge SOLO a puntata uscita: questo file e' pubblico. Senza clip la card
+# prende il volto dalla copertina: a una puntata nuova non serve niente a mano.
 CLIP_PODCAST = {"mDTgnyGyTQI": "1.mp4", "tl5B3iyb_Uo": "2.mp4"}
 _TASK_PODCAST = None
 _PODCAST_DETTO = {"riga": ""}
@@ -180420,6 +180404,10 @@ def _tabella_podcast(con) -> None:
             "PRAGMA table_info(podcast_puntate)")}:
         con.execute("ALTER TABLE podcast_puntate ADD COLUMN avvisata INTEGER DEFAULT 1")
     _tabella_podcast_audio(con)
+    # le clip della card in home: a parte, perche' quella di una puntata si
+    # carica anche PRIMA che esca, e di lei non lo sa nessuno
+    con.execute("CREATE TABLE IF NOT EXISTS podcast_clip(numero INTEGER PRIMARY KEY, "
+                "clip BLOB NOT NULL, posa BLOB, v INTEGER NOT NULL)")
 
 
 def _podcast_salva(con, voci: list, adesso: int) -> list:
@@ -180651,7 +180639,9 @@ def podcast_pubbliche(con, quante: int = 500) -> list:
     try:
         righe = con.execute(
             "SELECT numero, video, titolo, ospite, uscita, foto_v, "
-            "anteprima IS NOT NULL AS mossa FROM podcast_puntate "
+            "anteprima IS NOT NULL AS mossa, c.v AS clip_v, "
+            "c.posa IS NOT NULL AS in_posa FROM podcast_puntate "
+            "LEFT JOIN podcast_clip c USING(numero) "
             "WHERE visibile=1 AND copertina IS NOT NULL "
             "ORDER BY numero DESC LIMIT ?", (quante,)).fetchall()
     except sqlite3.OperationalError:
@@ -180665,8 +180655,13 @@ def podcast_pubbliche(con, quante: int = 500) -> list:
         if r["mossa"]:
             voce["mossa"] = f"{base}-mossa.webp?v={r['foto_v']}"
         clip = CLIP_PODCAST.get(r["video"])
-        if clip and os.path.exists(os.path.join("assets", "podcast", clip)):
+        if r["clip_v"]:          # quella caricata vince su quella nel codice
+            voce["clip"] = f"{base}-clip.mp4?v={r['clip_v']}"
+            if r["in_posa"]:
+                voce["posa"] = f"{base}-posa.webp?v={r['clip_v']}"
+        elif clip and os.path.exists(os.path.join("assets", "podcast", clip)):
             voce["clip"] = f"/assets/podcast/{clip}"
+            voce["posa"] = f"/assets/podcast/{clip[:-4]}.webp"
         fuori.append(voce)
     return fuori
 
@@ -180705,17 +180700,110 @@ async def podcast_campanella(req: Request, x_tg_init_data: str = Header(""),
     return {"attiva": attiva}
 
 
+# LA CLIP DELLA CARD IN HOME (31 dic 2026): tre o quattro secondi con
+# montati da trailer, coi volti a destra. Da YouTube non si puo' prendere: la
+# carica un moderatore dalla pagina del Podcast, per una puntata uscita o per
+# la prossima. Quella della prossima non si vede e non si scarica finche' la
+# puntata non esce; una uscita senza clip lascia in card quelle di prima.
+PODCAST_CLIP_MAX = 3 * 1024 * 1024
+MSG_PODCAST_CLIP_PESA = "Lo spezzone pesa troppo: al massimo 3 MB"
+MSG_PODCAST_CLIP_TIPO = "Serve un video mp4 (H.264), di quelli che si vedono su ogni telefono"
+
+
+def _podcast_clip_leggi(testo) -> bytes:
+    """PURA: l'mp4 da base64, o ValueError col perche'. H.264 e basta:
+    l'HEVC degli iPhone su molti Android e PC resta nero."""
+    try:
+        raw = base64.b64decode(str(testo or "").rpartition(",")[2], validate=True)
+    except ValueError:
+        raise ValueError(MSG_PODCAST_CLIP_TIPO) from None
+    if len(raw) > PODCAST_CLIP_MAX:
+        raise ValueError(MSG_PODCAST_CLIP_PESA)
+    if raw[4:8] != b"ftyp" or b"moov" not in raw or b"avc1" not in raw:
+        raise ValueError(MSG_PODCAST_CLIP_TIPO)
+    return raw
+
+
+def _podcast_posa_leggi(testo):
+    """La posa disegnata dal browser, ricodificata qui; None se manca o non
+    si legge: la clip vale lo stesso."""
+    try:
+        raw = base64.b64decode(str(testo or "").rpartition(",")[2], validate=True)
+        b = io.BytesIO()
+        with ImmaginePillow.open(io.BytesIO(raw)) as im:
+            # intera, come il video: mai tagliata
+            ImageOps.contain(im.convert("RGB"), (752, 360)).save(b, "WEBP", quality=82)
+        return b.getvalue()
+    except Exception:
+        return None
+
+
+@app.post("/api/admin/podcast/{numero}/clip")
+async def admin_podcast_clip(numero: int, req: Request, x_tg_init_data: str = Header(""),
+                             barattolo_sessione: str = Cookie("")):
+    """{clip: mp4 in base64, posa: immagine in base64}: la clip di una
+    puntata uscita, o della prossima. Una nuova prende il posto della
+    vecchia."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not e_admin(user["id"]):
+        raise HTTPException(403, "Riservato ai moderatori")
+    corpo = await leggi_json(req)
+    try:
+        clip = _podcast_clip_leggi(corpo.get("clip"))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    posa = await asyncio.to_thread(_podcast_posa_leggi, corpo.get("posa"))
+    con = db()
+    try:
+        _tabella_podcast(con)
+        uscite = {r["numero"] for r in con.execute(
+            "SELECT numero FROM podcast_puntate WHERE visibile=1")}
+        if numero not in uscite and numero != max(uscite, default=0) + 1:
+            raise HTTPException(404, "Si può caricare solo per una puntata uscita o per la prossima")
+        con.execute(
+            "INSERT INTO podcast_clip(numero, clip, posa, v) VALUES(?,?,?,?) "
+            "ON CONFLICT(numero) DO UPDATE SET clip=excluded.clip, "
+            "posa=excluded.posa, v=MAX(v+1, excluded.v)",
+            (numero, clip, posa, int(time.time())))
+        con.commit()
+        puntate = podcast_pubbliche(con)
+    finally:
+        con.close()
+    return {"puntate": puntate}
+
+
+def _a_pezzi(raw: bytes, tipo: str, chiesto: str) -> Response:
+    """Un file che sta nel database, anche a pezzi: Safari un video senza
+    `Range` non lo accende."""
+    testa = {"Cache-Control": "public, max-age=86400", "Accept-Ranges": "bytes"}
+    m = re.fullmatch(r"bytes=(\d{0,12})-(\d{0,12})", chiesto.strip())
+    if not m or not (m.group(1) or m.group(2)):
+        return Response(raw, media_type=tipo, headers=testa)
+    da = int(m.group(1)) if m.group(1) else max(0, len(raw) - int(m.group(2)))
+    a = min(int(m.group(2)) if m.group(1) and m.group(2) else len(raw), len(raw) - 1)
+    if da > a:
+        return Response(status_code=416, headers=dict(testa, **{"Content-Range": f"bytes */{len(raw)}"}))
+    return Response(raw[da:a + 1], status_code=206, media_type=tipo,
+                    headers=dict(testa, **{"Content-Range": f"bytes {da}-{a}/{len(raw)}"}))
+
+
+PODCAST_FILE = {".webp": "copertina", "-mossa.webp": "anteprima",
+                "-posa.webp": "posa", "-clip.mp4": "clip"}
+
+
 @app.get("/podcast/foto/{nome}")
-def podcast_foto(nome: str):
-    """Copertina (`<n>.webp`) e anteprima (`<n>-mossa.webp`), dal database:
-    il nome e' un numero, e una puntata tolta dal canale risponde 404."""
-    m = re.fullmatch(r"([1-9][0-9]{0,2})(-mossa)?\.webp", nome)
+def podcast_foto(nome: str, range_chiesto: str = Header("", alias="Range")):
+    """Copertina (`<n>.webp`), anteprima (`<n>-mossa.webp`), clip della card
+    (`<n>-clip.mp4`) e la sua posa (`<n>-posa.webp`), dal database: il nome
+    e' un numero, e una puntata tolta dal canale risponde 404."""
+    m = re.fullmatch(r"([1-9][0-9]{0,2})(\.webp|-mossa\.webp|-posa\.webp|-clip\.mp4)", nome)
     if not m or not PODCAST_ATTIVO:
         raise HTTPException(404, "immagine non trovata")
-    colonna = "anteprima" if m.group(2) else "copertina"
+    colonna = PODCAST_FILE[m.group(2)]
     con = db()
     try:
         r = con.execute(f"SELECT {colonna} AS b FROM podcast_puntate "
+                        "LEFT JOIN podcast_clip USING(numero) "
                         "WHERE numero=? AND visibile=1",
                         (int(m.group(1)),)).fetchone()
     except sqlite3.OperationalError:
@@ -180724,17 +180812,19 @@ def podcast_foto(nome: str):
         con.close()
     if not r or not r["b"]:
         raise HTTPException(404, "immagine non trovata")
-    return Response(r["b"], media_type="image/webp",
-                    headers={"Cache-Control": "public, max-age=86400"})
+    return _a_pezzi(r["b"], "video/mp4" if colonna == "clip" else "image/webp",
+                    range_chiesto)
 
 
 @app.get("/assets/podcast/{nome}")
 def asset_podcast(nome: str, if_none_match: str = Header("")):
-    """Le clip fatte a mano: whitelist chiusa (CLIP_PODCAST)."""
+    """Le clip fatte a mano e le loro pose: whitelist chiusa (CLIP_PODCAST)."""
     percorso = os.path.join("assets", "podcast", nome)
-    if nome not in CLIP_PODCAST.values() or not os.path.exists(percorso):
+    posa = nome.endswith(".webp")
+    if (nome[:-5] + ".mp4" if posa else nome) not in CLIP_PODCAST.values() \
+            or not os.path.exists(percorso):
         raise HTTPException(404, "immagine non trovata")
-    return _file_con_etag(percorso, "video/mp4", "public, no-cache",
+    return _file_con_etag(percorso, "image/webp" if posa else "video/mp4", "public, no-cache",
                           if_none_match)
 
 

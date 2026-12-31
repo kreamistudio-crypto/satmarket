@@ -2557,7 +2557,7 @@ pubblico: no
 
 ## 2026-12-31 · barattolo-podcast
 frase: Barattolo Podcast ha la sua sezione: AndreAI e un ospite, uno di fronte all'altro, su Bitcoin, soldi e privacy. Le puntate si guardano dentro Barattolo, e con la campanella il bot ti avvisa quando ne esce una nuova. Volti e voci sono cloni AI.
-dove: Esplora → la linguetta «Podcast», accanto a «Market». Link diretto: barattolo.store/podcast
+dove: Esplora → la card del Podcast nella fila grande in cima. Link diretto: barattolo.store/podcast
 leva: PODCAST_ATTIVO accesa di serie
 pubblico: sì
 

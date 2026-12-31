@@ -542,13 +542,11 @@ MACRO_SEZIONI_SOLO_ADMIN = True
 # annunci tornano nel Market e nel Lavoro.
 SEZIONE_MANGIARE = True
 SEZIONE_OLISTICA = True
-# BARATTOLO PODCAST (31 dic 2026): la linguetta «Podcast», con le
+# BARATTOLO PODCAST (31 dic 2026): la card in home e la pagina, con le
 # puntate. Il server legge ogni cinque minuti l'elenco pubblico
 # del canale YouTube: una puntata nuova compare da sola se nella descrizione
 # c'e' la riga «Barattolo Podcast N° X, con NOME». Accesa di serie.
 PODCAST_ATTIVO = True
-# ...e il suo tutorial, una volta sola all'apertura dell'app. Acceso di serie.
-PODCAST_TUTORIAL_ATTIVO = True
 # ...per tutti di serie (18 dic 2026, Andrea): True = solo i moderatori.
 SEZIONI_NUOVE_SOLO_ADMIN = False
 # PRENOTI E PAGHI IL POSTO (18 dic 2026): la data scelta, il pagamento

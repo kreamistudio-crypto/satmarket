@@ -23604,7 +23604,7 @@ def prove_barattolo_in_striscia():
     # e il banner installa c'e' il tutorial di $₿aratto, che col benvenuto
     # in corsa non parte
     prova("...e il tour parte alla sua chiusura", True,
-          "modaleTest(() => { tourBenvenuto(); tourSbarattoSePrimaVolta(); tourSezioniSePrimaVolta(); tourPodcastSePrimaVolta(); bannerInstallaPwa(); });" in mini)
+          "modaleTest(() => { tourBenvenuto(); tourSbarattoSePrimaVolta(); tourSezioniSePrimaVolta(); bannerInstallaPwa(); });" in mini)
     # (13 dic 2026, barattoletto) dopo $₿aratto c'e' il tutorial delle sezioni
     prova("...mai piu' a chi e' entrato, e una volta sola se non si sa", True,
           _mn.index("if (iscritto === true && !daNuovo) return finiscoModaleTest();")
@@ -58371,7 +58371,8 @@ def prove_scoprire():
     # sarebbe un giro che non puo' cambiare niente.
     # (23 nov 2026) PIU' DUE: la risposta delle foto dei quadrati e il
     # cambio telefono/computer, che spostano negozi fra fila e quadrati
-    prova("renderScoprire ha i suoi sei chiamanti", 6,
+    # (31 dic 2026) IL SETTIMO: la clip della card del Podcast appena caricata
+    prova("renderScoprire ha i suoi sette chiamanti", 7,
           mini.count("renderScoprire();"))
     prova("...e il voto non e' piu' uno di loro", False,
           "renderScoprire();" in pezzo_js(
@@ -59526,6 +59527,11 @@ def prove_scoprire_p2p(mini=None, node=None):
              + _fetta("function aTurno(lista){", "\n}") + "\n"
              + _fetta("function lancioP2P(){", "\n}") + "\n"
              + _fetta("function toccaLancioP2P(){", "\n}") + "\n"
+             # (31 dic 2026) la card del Podcast, VERA: senza puntate non c'e'
+             + "let podcastPuntate = [];\nconst apriPodcastDaCard = () => scritte.push('podcast'), POD_SVG = '';\n"
+             + _fetta("const conPodcast = ", ";\n")
+             + _fetta("function vocePodcast(){", "\n}") + "\n"
+             + _fetta("function podcastCardHTML(", "\n}") + "\n"
              + _fetta("const vociScoprire = ", ";\n")
              # (23 nov 2026, scoprire-quadrati) qui la fila e' tutta
              # grande: la divisione coi quadrati gira vera in
@@ -66503,7 +66509,6 @@ LEVE_NEL_LIBRO = {
     "SBARATTO_TUTORIAL_ATTIVO": "Il tutorial di $₿aratto (preparato il 10 dicembre 2026",
     # (13 dic 2026, cantiere barattoletto) il tutorial delle sezioni, spento di serie
     "SEZIONI_TUTORIAL_ATTIVO": "Il tutorial delle sezioni (preparato il 13 dicembre 2026",
-    "PODCAST_TUTORIAL_ATTIVO": "Il tutorial del Podcast (dal 31 dicembre 2026",
     "P2P_ONCHAIN_CAUZIONE": "«Cauzione nel contanti on-chain (in Lightning)»",
     "P2P_ONCHAIN_CAUZIONE_SOLO_ADMIN": "«Cauzione on-chain solo ai moderatori»",
     "P2P_ONCHAIN_CAUZIONE_A_SCELTA": "«Cauzione di chi prende»",
@@ -106959,7 +106964,7 @@ def prove_indietro_dal_libro():
           and _rf.index("passoPilaP2P(") < _rf.index("primoPassoViaDaCasa"))
     prova("...e ogni entry si porta le pile che ha sotto, dalla prima in poi", True,
           "{app:'brt', pila, d, sotto: sottoNuovo}" in _rf
-          and "{app:'brt', pila: navPila(), d:0, sotto: []}"
+          and "{app:'brt', pila: navPila(), d:0, sotto: [],"
           in pezzo_js(mini, "function navMotore(){", "\n}\n"))
     # ⚠️ NESSUNA DEVIAZIONE AL POPSTATE: navApplica riapplica la entry
     # d'arrivo e basta — l'unica riga sua nuova e' l'approdo di un passo
@@ -108286,6 +108291,10 @@ _SCENARI_RICARICA = [
     ["pagina in tempo, poi i tre secondi", "sito", ["go('p2p')", "go('p2pmiei')", "F5", "t+3000"]],
     ["apertura lenta", "sito", ["B.mondo.frenaVetrina = true", "link:/", "t+2000", "libera"]],
     ["link lento", "sito", ["B.mondo.frenaAvvio = true", "link:/annuncio/7", "t+3000", "libera"]],
+    # (31 dic 2026, /podcast) ricaricata PRIMA che il link si apra: il link si
+    # rifa'; una volta aperto, l'indietro e la ricarica restano sulla home
+    ["ricaricata prima del link", "sito", ["B.mondo.frenaAvvio = true", "link:/annuncio/7", "F5", "libera",
+                                           "B.mondo.frenaAvvio = false", "<", "F5"]],
     ["tg: avvio lento", "tg", ["go('p2p')", "go('p2pmiei')", "B.mondo.frenaVetrina = true", "F5",
                                "t+2000", "libera"]],
     ["apk: avvio lento", "apk", ["go('p2p')", "go('p2pmiei')", "B.mondo.frenaVetrina = true", "F5",
@@ -108591,6 +108600,15 @@ _ATTESI_RICARICA = {
         'esplora Tutto |tutti Tutto [esplora esplora] registro-a-meta visto:esplora',
         'esplora Tutto |tutti Tutto [esplora esplora] registro-a-meta visto:esplora',
     ],
+    'ricaricata prima del link': [
+        'esplora Tutto |tutti Tutto [esplora] visto:esplora',
+        'esplora Tutto |tutti Tutto [esplora esplora] registro-a-meta visto:|velo',
+        'esplora Tutto |tutti Tutto [esplora esplora] registro-a-meta visto:|velo',
+        'dettaglio 7 |tutti Tutto [esplora esplora dettaglio] registro-a-meta visto:dettaglio',
+        'dettaglio 7 |tutti Tutto [esplora esplora dettaglio] registro-a-meta visto:dettaglio',
+        'esplora Tutto |tutti Tutto [esplora esplora] registro-a-meta visto:dettaglio>esplora',
+        'esplora Tutto |tutti Tutto [esplora esplora] registro-a-meta visto:esplora',
+    ],
     # (26 nov 2026) ...e sul link lento, a vetrina disegnata e annuncio non
     # ancora aperto, si vede il velo; poi il tetto dei due secondi lo alza
     'link lento': [
@@ -108703,7 +108721,8 @@ def prove_ricarica_resta():
           and "!el('view-' + b.v)" in pr)
     _i = [mo.find(x) for x in ("navRicordata = paginaRicordata(history.state);",
                                "if (navRicordata) spegniLinkDaUrl();",
-                               "else try { history.replaceState({app:'brt', pila: navPila(), d:0, sotto: []}")]
+                               "else try { history.replaceState({app:'brt', pila: navPila(), d:0, sotto: [],\n"
+                               "    ...(location.pathname !== '/' || location.search ? {arrivo: 1} : {})}, '', location.href); }")]
     prova("navMotore: la semina di sempre solo se non c'e' una pagina ricordata", True,
           -1 not in _i and _i == sorted(_i))
     prova("...e un indietro durante l'avvio vince sulla ricostruzione", True,
@@ -263454,7 +263473,8 @@ def prove_limiti_richieste():
     rotte = {re.sub(r"\{[^}]*\}", "7", r) for r in re.findall(
         r'^@app\.(?:post|put)\("([^"]+)"', _SORGENTE, re.M)}
     larghe = {r for r in rotte if tetto(r)[1]}
-    prova("le rotte larghe sono queste diciassette, e nessun'altra", 17, len(larghe))
+    # (31 dic 2026) la diciottesima: la clip della card del Podcast
+    prova("le rotte larghe sono queste diciotto, e nessun'altra", 18, len(larghe))
     prova("l'apritore delle foto e quello dei negozi portano il limite",
           (True, True, True),
           ("_RedirectControllato, _HttpALimite, _HttpsALimite" in _SORGENTE,
@@ -271569,7 +271589,7 @@ def prove_promozioni():
           "vetrinaNuda() ? inEvidenzaServer" in mini
           and "return !!p2pInVetrina && vetrinaNuda();" in mini)
     prova("in «Da scoprire» i negozi vanno a turno e PRIMA delle card nostre",
-          True, "aTurno(vociSponsor().concat(vociNegoziPromossi()))\n"
+          True, "conPodcast(aTurno(vociSponsor().concat(vociNegoziPromossi())))\n"
           "  .concat(SCOPRIRE.filter(v => v.inTesta)" in mini)
     prova("lo scorrimento da solo si ferma con gli effetti ridotti e al tocco",
           True, "if (effettiRidotti() || Date.now() < scoprireFermoFino) return;"
@@ -271618,7 +271638,7 @@ let mqNetflix = {matches: true};
 const sfondoScoprire = () => {};
 // lo schermo della card che arriva al centro (4 dic 2026, Bitvero): qui
 // le card sono di cartone, senza schermo; conta solo CHI si accende
-const avviaSchermo = () => {};
+const avviaSchermo = () => {}, avviaCardPodcast = () => {}, fermaCardPodcast = () => {};
 """ + pezzo_js(mini, "function centroScoprire(){") + """
 const chi = () => figli.map(f => f.cls.has('sc-centro'));
 centroScoprire(); const a = chi();
@@ -273392,11 +273412,11 @@ console.log(JSON.stringify([stili['--p2p-k'], osservati]));
 
 
 def prove_podcast():
-    """BARATTOLO PODCAST (31 dic 2026, #165): la sezione e la linguetta.
+    """BARATTOLO PODCAST (31 dic 2026, #165): la sezione e la card in home.
     La storia intera (il canale, le uscite, le puntate
     tolte) la fa `collaudo_podcast`; qui i pezzi che si leggono: la riga che
     fa di un video una puntata, e quel che il telefono ne fa."""
-    print("\n[Barattolo Podcast: la riga, la linguetta, il lettore]")
+    print("\n[Barattolo Podcast: la riga, la card, il lettore]")
     import json as _j
     mini = open("miniapp.html", encoding="utf-8").read()
     amb = {"re": re}
@@ -273423,9 +273443,9 @@ def prove_podcast():
     # --- le clip fatte a mano: file pubblici, leggeri, e solo di puntate col file ---
     clip = amb["CLIP_PODCAST"]
     cart = os.path.join("assets", "podcast")
-    prova("ogni clip ha il suo file, e in cartella non c'e' altro (una puntata non uscita non ci sta)",
-          sorted(clip.values()), sorted(os.listdir(cart)))
-    prova("...sotto i 400 KB: si scaricano dal telefono", [],
+    prova("ogni clip ha il suo file e la sua posa, e in cartella non c'e' altro (una puntata non uscita non ci sta)",
+          sorted(list(clip.values()) + [n[:-4] + ".webp" for n in clip.values()]), sorted(os.listdir(cart)))
+    prova("...sotto i 400 KB l'una: si scaricano dal telefono", [],
           [n for n in clip.values() if os.path.getsize(os.path.join(cart, n)) > 400_000])
     j = mini.index("/* ================ BARATTOLO PODCAST (31 dic 2026, #165)")
     blocco = mini[j:mini.index("/* ================ I CONSIGLIATI", j)]
@@ -273451,53 +273471,72 @@ def prove_podcast():
     prova("gli mp3 non entrano nel backup giornaliero (ha un tetto di peso): stanno sotto foto/", True,
           'PODCAST_AUDIO_DIR = os.path.join(FOTO_DIR, "podcast")' in _SORGENTE)
 
-    # --- il telefono: la linguetta accanto a Market, e solo se c'e' una puntata ---
+    # --- il telefono: la card in home e la pagina, solo se c'e' una puntata ---
     k = mini.index("const SEZIONI_NUOVE = [")
     r = _node_banco(
         "const SEZIONI_MACRO = " + re.search(r"const SEZIONI_MACRO = (\[[^\]]*\])", mini).group(1) + ";\n"
         + mini[k:mini.index("const NOMI_LINGUETTE", k)]
         + re.search(r"const ID_VIDEO_YT = .*?;", mini).group(0)
-        + "\nlet macroSezioni = true, disegni = 0;\nconst fila = {innerHTML: 'x'};\n"
-        + "const el = () => fila, renderLinguette = () => { disegni++; };\n"
+        + "\nlet macroSezioni = true;\nconst POD_SVG = 'TARGA', apriPodcastDaCard = 'tocco';\n"
         + "const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\"/g,'&quot;');\n"
         + "const MESI_IT = ['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'];\n"
         + re.search(r"const podVera = .*?;\n", mini).group(0)
-        + "".join(_fn_js(mini, f) for f in ("function podData(", "function aggiornaPodcast(", "function podPuntataHTML("))
+        + "".join(_fn_js(mini, f) for f in ("function podData(", "function aggiornaPodcast(", "function podPuntataHTML(",
+                                             "function vocePodcast(", "function podcastCardHTML("))
+        + re.search(r"const conPodcast = .*?;\n", mini).group(0)
         + """
-const p = n => ({n, video: 'abcdefghij' + n, titolo: 'T' + n, ospite: 'O', foto: '/f', uscita: 1});
+const p = (n, clip) => ({n, video: 'abcdefghij' + n, titolo: 'T' + n, ospite: 'O', foto: '/f' + n, uscita: 1, ...(clip ? {clip} : {})});
 const R = {};
-R.vuota = sezioniVisibili();
+R.vuota = [sezioniVisibili().includes('podcast'), conPodcast(['a', 'b'])];
 aggiornaPodcast([p(3), p(2)]);
-R.piena = sezioniVisibili().slice(0, 3); R.disegni = disegni;
+R.piena = sezioniVisibili().includes('podcast');
+const fila = l => conPodcast(l).map(v => v.id || v);
+R.fila = [fila(['a', 'b', 'c']), fila([])];
+macroSezioni = false; R.spente = fila(['a']); macroSezioni = true;
+const v = vocePodcast()[0];
+R.voce = [v.testo(), v.podcast.map(x => x.n), v.tocca, v.vivo(), v.accesa()];
 podcastPuntate = [p(3), p(2), p(1)];
 aggiornaPodcast([p(4), p(3), p(2)]);
-R.tutte = podcastPuntate.map(x => x.n); R.ancora = disegni;
+R.tutte = podcastPuntate.map(x => x.n);
+R.nuova = vocePodcast()[0].podcast.map(x => x.n);
+const di = l => { podcastPuntate = l; const v = vocePodcast()[0]; return [v.podcast.map(x => x.n), v.testo().slice(0, 23)]; };
+R.attesa = [di([p(4), p(3, '/3.mp4'), p(2, '/2.mp4'), p(1, '/1.mp4')]), di([p(4, '/4.mp4'), p(3, '/3.mp4'), p(2, '/2.mp4')]), di([p(4), p(3, '/3.mp4'), p(2)])];
 aggiornaPodcast([]);
-R.tolte = [podcastPuntate.length, sezioniVisibili().includes('podcast'), disegni];
+R.tolte = [podcastPuntate.length, sezioniVisibili().includes('podcast'), vocePodcast().length];
 aggiornaPodcast([{n: 1, video: '"><script>', titolo: 'x'}, {n: 'a', video: 'abcdefghijk', titolo: 'x'}, null, {n: 5, video: 'abcdefghijk'}]);
 R.storte = podcastPuntate.length;
 aggiornaPodcast('no'); R.testo = podcastPuntate.length;
 const h = podPuntataHTML({...p(1), titolo: '<img src=x onerror=alert(1)>', ospite: '<b>'}, 'pd-r');
 R.pulita = !h.includes('<img src=x') && !h.includes('<b></span>');
+const c = podcastCardHTML([{...p(7), ospite: 'Anna De Neri', clip: '/c.mp4', posa: '/c.webp'}, {...p(6), ospite: '<i>Bo'}]);
+R.card = [c.split('sc-pod-p').length - 1, c.includes('<video src="/c.mp4" poster="/c.webp" muted loop playsinline preload="none"'),
+  c.includes('Anna<br>De Neri') && c.split('TARGA').length === 3, c.includes(`sc-pod-p cop"><i><u style="background-image:url('/f6')"`), c.includes('<i>Bo')];
 console.log(JSON.stringify(R));
 """)
     if r is None:
-        salta("la linguetta del podcast nel client", "node non installato")
+        salta("la card del podcast nel client", "node non installato")
     else:
-        prova("senza puntate niente linguetta", False, "podcast" in r.get("vuota", ["podcast"]))
-        prova("con una puntata sta subito dopo Market, e la fila si ridisegna una volta",
-              (["market", "podcast", "bnb"], 1), (r.get("piena"), r.get("disegni")))
-        prova("la busta porta le ultime: le piu' vecchie gia' chieste restano", ([4, 3, 2, 1], 1),
-              (r.get("tutte"), r.get("ancora")))
-        prova("tolta l'ultima, la linguetta se ne va", [0, False, 2], r.get("tolte"))
+        prova("senza puntate niente card e niente pagina", [False, ["a", "b"]], r.get("vuota"))
+        prova("la card e' una in PIU', la seconda dopo il primo negozio; senza negozi c'e' lo stesso",
+              [["a", "podcast", "b", "c"], ["podcast"]], r.get("fila"))
+        prova("...e la pagina si apre, ma a sezioni spente non c'e' niente", (True, ["a"]), (r.get("piena"), r.get("spente")))
+        prova("mostra le ultime due puntate, e il tocco apre la pagina",
+              ["Barattolo Podcast, N° 3: T3", [3, 2], "tocco", True, False], r.get("voce"))
+        prova("la busta porta le ultime: le piu' vecchie gia' chieste restano", [4, 3, 2, 1], r.get("tutte"))
+        prova("nessuna ha la sua clip: le copertine delle ultime due", [4, 3], r.get("nuova"))
+        prova("esce una puntata senza clip: restano i video di prima, mai la foto; con la clip la card passa a lei",
+              [[[3, 2], "Barattolo Podcast, N° 3"], [[4, 3], "Barattolo Podcast, N° 4"], [[3], "Barattolo Podcast, N° 3"]], r.get("attesa"))
+        prova("tolta l'ultima, la card se ne va", [0, False, 0], r.get("tolte"))
+        prova("con la sola targa PODCAST; con la clip l'ospite si muove, senza c'e' il volto della copertina, e il nome non porta markup",
+              [2, True, True, True, False], r.get("card"))
         prova("una voce storta non entra", (0, 0), (r.get("storte"), r.get("testo")))
         prova("titolo e ospite non portano markup nella pagina", True, r.get("pulita"))
 
     # --- la campanella: lo stato e' del server, e il bot deve poter scrivere ---
     r = _node_banco("""
-const DEMO = false, API_BASE = '', haptic = () => {}, authHdr = () => 'x';
+const DEMO = false, API_BASE = '', haptic = () => {}, authHdr = () => 'x', isAdmin = false, podcastPuntate = [];
 let VETRINA = false, tg = null, detti = [], inviti = 0, chieste = [], risposta = {ok: true, attiva: true}, permesso = true, chiesti = 0;
-const b = {set outerHTML(h){ b.h = h; }}, el = () => b, toast = t => detti.push(t), invitoTelegram = () => inviti++;
+const b = {set outerHTML(h){ b.h = h; }}, el = id => id === 'podCampanella' ? b : null, toast = t => detti.push(t), invitoTelegram = () => inviti++;
 const fetch = async (u, o) => { chieste.push(JSON.parse(o.body).attiva); return {ok: risposta.ok, json: async () => risposta}; };
 let myPodcastCampanella = false, podCampanellaInCorso = false;
 """ + mini[mini.index("const podCampanellaHTML = "):mini.index("function vestiCampanella(")]
@@ -273544,9 +273583,65 @@ console.log(JSON.stringify(R));
           ("pdNeon .24s step-end" in mini, "pdSale .92s cubic-bezier(.35,.1,.65,.9) .52s backwards" in mini,
            "pdScende .92s cubic-bezier(.35,.1,.65,.9) .52s backwards,pdTarga 1.64s step-end" in mini,
            "90.2%{filter:var(--pd-alone)}" in mini))
-    prova("chi ha gli effetti ridotti trova il logo gia' acceso, anche nel tutorial", (True, True),
-          (".pd-logo.fatto:not(.senza-corsa) svg{animation:" in mini,
-           "podLogo('sz-mf fatto' + (effettiRidotti() ? ' senza-corsa' : ''))" in mini))
+    prova("chi ha gli effetti ridotti trova il logo gia' acceso", True,
+          ".pd-logo.fatto:not(.senza-corsa) svg{animation:" in mini)
+    # --- la card in home: gira al centro, e tiene ferma la fila per tutte le facce ---
+    prova("il trailer si vede intero, coi volti a destra: mai tagliato", True,
+          ".sc-pod-p video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:right;" in mini)
+    prova("nessuna linguetta: la porta in home e' la card", (True, False),
+          ("sezioniVisibili().filter(k => k !== 'podcast')" in _fn_js(mini, "function renderLinguette("),
+           "podcast:" in mini[mini.index("const NOMI_LINGUETTE"):][:500]))
+    r = _node_banco("""
+let ora = 1000, coda = [], ridotti = false;
+Date.now = () => ora;
+const setTimeout = (f, ms) => { coda.push([ora + ms, f]); return coda.length; }, clearTimeout = n => { if (n) coda[n - 1] = null; };
+const passa = ms => { const fino = ora + ms; for (;;) { const i = coda.findIndex(x => x && x[0] <= fino); if (i < 0) break; const [q, f] = coda[i]; coda[i] = null; ora = q; f(); } ora = fino; };
+const effettiRidotti = () => ridotti;
+const faccia = conVideo => { const s = new Set(), v = conVideo ? {va: false, currentTime: 3, play(){ v.va = true; }, pause(){ v.va = false; }} : null;
+  return {v, classList: {toggle: (c, si) => si ? s.add(c) : s.delete(c), contains: c => s.has(c)}, querySelector: () => v}; };
+const facce = [faccia(true), faccia(true)];
+const sc = {isConnected: true, offsetParent: {}, querySelectorAll: q => q === 'video' ? facce.map(f => f.v) : facce};
+const carta = {querySelector: () => sc}, document = {querySelectorAll: () => [sc]};
+const st = () => facce.map(f => [f.classList.contains('su'), f.v.va && f.v.currentTime === 0]);
+""" + re.search(r"const PODCAST_CARD_MS = .*?;", mini).group(0) + "\n"
+        + _fn_js(mini, "function avviaCardPodcast(") + _fn_js(mini, "function fermaCardPodcast(") + """
+const R = {};
+avviaCardPodcast(carta); R.parte = [st(), sc._fine - ora];
+passa(6400); R.dopo = st(); passa(6400); R.torna = st();
+fermaCardPodcast(); R.ferma = st().map(x => x[1]); passa(9000); R.resta = st().map(x => x[1]);
+ridotti = true; avviaCardPodcast(carta); passa(9000); R.ridotti = [st(), sc._fine];
+avviaCardPodcast(null); avviaCardPodcast({querySelector: () => null});
+console.log(JSON.stringify(R));
+""")
+    if r is None:
+        salta("il giro della card del podcast", "node non installato")
+    else:
+        prova("al centro parte dalla puntata nuova, un trailer alla volta e dall'inizio, e la fila aspetta tutte e due",
+              ([[[True, True], [False, False]], 12800], [[False, False], [True, True]], [[True, True], [False, False]]),
+              (r.get("parte"), r.get("dopo"), r.get("torna")))
+        prova("fuori dal centro i video sono fermi, e restano fermi", ([False, False], [False, False]), (r.get("ferma"), r.get("resta")))
+        prova("con gli effetti ridotti: la puntata nuova, ferma", [[[True, False], [False, False]], 0], r.get("ridotti"))
+    prova("la fila aspetta anche lei", True, "'.sc-centro .sc-ss, .sc-centro .sc-pod'" in _fn_js(mini, "function passoScoprire("))
+    prova("una clip appena caricata ridisegna la card (sta nella firma)", True,
+          "(v.podcast ? '@' + v.podcast.map(p => p.clip || p.foto) : '')" in _fn_js(mini, "function renderScoprire("))
+    # --- la clip che carica un moderatore ---
+    import base64
+    ambc = {"base64": base64}
+    i = _SORGENTE.index("PODCAST_CLIP_MAX = ")
+    exec(_SORGENTE[i:_SORGENTE.index("def _podcast_clip_leggi", i)] + pezzo("_podcast_clip_leggi"), ambc)
+
+    def legge(raw):
+        try:
+            return ambc["_podcast_clip_leggi"]("data:video/mp4;base64," + base64.b64encode(raw).decode()) == raw
+        except ValueError as e:
+            return str(e)
+    buona = b"\0\0\0\x18ftypisom" + b"moov...avc1" + b"\0" * 90
+    tipo, pesa = ambc["MSG_PODCAST_CLIP_TIPO"], ambc["MSG_PODCAST_CLIP_PESA"]
+    prova("un mp4 H.264 passa; HEVC, webm, vuoto e troppo pesante no, col loro perche'",
+          [True, tipo, tipo, tipo, pesa],
+          [legge(x) for x in (buona, buona.replace(b"avc1", b"hvc1"), b"\x1aE\xdf\xa3 webm", b"",
+                              buona + b"\0" * ambc["PODCAST_CLIP_MAX"])])
+    prova("...e il telefono si ferma prima, alla stessa misura", True, "file.size > 3 * 1024 * 1024" in mini)
     # --- a tutto schermo col tasto nostro: le funzioni vere, pagina di cartone ---
     acc = _fn_js(mini, "function podcastAccendi(")
     prova("il «Condividi» di YouTube puo' copiare il link e aprire il foglio del telefono", True,
@@ -278003,7 +278098,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     compra_ospite cassa_continua invito_sull_annuncio vetrina_paesi bandiera_card bz_estero annunci_tradotti
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sconto_carrello sbaratto_articolo pagina_sbaratto cashback_sbaratto tutorial_sbaratto tutorial_sezioni tutorial_podcast sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_responsive sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro ordine_carrello id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi avviso_commissione incentivi_salvadanaio ricarica_salvadanaio barra_ferma incasso_premio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain metodi_in_cassa chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile mappa_sezioni feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio ramo_aste premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_canone woo_cassa woo_aggiorna mappa_unica
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sconto_carrello sbaratto_articolo pagina_sbaratto cashback_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_responsive sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro ordine_carrello id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi avviso_commissione incentivi_salvadanaio ricarica_salvadanaio barra_ferma incasso_premio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain metodi_in_cassa chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile mappa_sezioni feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio ramo_aste premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_canone woo_cassa woo_aggiorna mappa_unica
     filtro_italiano import_spagna testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -280219,7 +280314,7 @@ console.log(JSON.stringify([t({}), t({salvadanaio: true}), t({chf: true})]));
     # (13 dic 2026) fra i due, il tutorial delle sezioni: parte solo se
     # questo non e' partito (la bandierina in comune, prove_tutorial_sezioni)
     prova("all'apertura dell'app parte DOPO il benvenuto e prima del banner installa", True,
-          "modaleTest(() => { tourBenvenuto(); tourSbarattoSePrimaVolta(); tourSezioniSePrimaVolta(); tourPodcastSePrimaVolta(); bannerInstallaPwa(); });" in mini)
+          "modaleTest(() => { tourBenvenuto(); tourSbarattoSePrimaVolta(); tourSezioniSePrimaVolta(); bannerInstallaPwa(); });" in mini)
     prova("e' uno strato del motore: la pila, la chiusura mirata e l'occhio sulla classe",
           [True, True, True],
           ["if (typeof tourSbInCorso !== 'undefined' && tourSbInCorso) p.push({t:'toursb', k:''});" in mini,
@@ -280243,7 +280338,7 @@ console.log(JSON.stringify([t({}), t({salvadanaio: true}), t({chf: true})]));
     _av = _fn_js(mini, "function avantiTourSb(){")
     prova("dall'ultima card si chiude e, a pagina a fuoco, parte il riflettore",
           True, "chiudiTourSb(() => {" in _av
-          and "tourSbTipo === 'sezioni' ? TAPPE_TOUR_SZ : tappeTourSb());" in _av)
+          and "avviaTour(tourSbTipo === 'sezioni' ? TAPPE_TOUR_SZ : tappeTourSb());" in _av)
     prova("le due tappe: il tasto nero della home e la cella solo vestita da $₿aratto",
           [True, True],
           ["trova: () => el('sbHome')" in mini,
@@ -280894,7 +280989,7 @@ def prove_tutorial_sezioni():
            'onclick="anteprimaTourSezioni()"' in mini])
 
     # --- 2) I TESTI APPROVATI (13 dic 2026, 20:39) -----------------------
-    pezzo = pezzo_js(mini, "let mySezioniTutorial = false;", "let myPodcastTutorial = false;")
+    pezzo = pezzo_js(mini, "let mySezioniTutorial = false;", "function montaTourSb(tipo){")
     for frase in ["Da oggi Barattolo ha<br><b>5 porte nuove</b>",
                   "Il Market resta dov\\'era.<br>In tutte c\\'è il deposito di garanzia.",
                   "Scopri ›",
@@ -280970,9 +281065,9 @@ def prove_tutorial_sezioni():
     # --- 4) IL VELO E' QUELLO DI $₿ARATTO, col suo tipo -------------------
     prova("montaTourSb sceglie card, apertura e tappe dal tipo, e il riflettore "
           "finale e' quello delle linguette", [True, True, True, True],
-          ["sz ? carteTourSz() : carteTourSb(o);" in mini,
-           "sz ? apreTourSzHTML() : apreTourSbHTML(o);" in mini,
-           "tourSbTipo === 'sezioni' ? TAPPE_TOUR_SZ : tappeTourSb());" in mini,
+          ["tourSbCarte = sz ? carteTourSz() : carteTourSb(o);" in mini,
+           "el('tourSbApre').innerHTML = sz ? apreTourSzHTML() : apreTourSbHTML(o);" in mini,
+           "avviaTour(tourSbTipo === 'sezioni' ? TAPPE_TOUR_SZ : tappeTourSb());" in mini,
            "el('sezLing').offsetParent) ? el('sezLing') : null," in pezzo])
 
     # --- 5) IL GIUDICE DELL'APERTURA, eseguito ---------------------------
@@ -281017,90 +281112,6 @@ console.log(JSON.stringify([
               "sezioni accese, dalla home senza fogli e con le linguette in vista; sennò "
               "niente e NESSUN timbro (si riprova alla volta dopo)",
               [[1, "tour_sezioni"]] + [[0, ""]] * 11, r)
-
-def prove_tutorial_podcast():
-    """IL TUTORIAL DEL PODCAST (31 dic 2026, #165, Andrea: «da oggi c'è la
-    sezione podcast», «in stile sbaratto»). Terzo tipo dello stesso velo: il
-    banco ESEGUE il giudice dell'apertura con le sue porte, e le card con la
-    puntata vera, senza puntate e con un nome di file storto."""
-    print("\n[il tutorial del Podcast: una volta, insieme alla sezione]")
-    mini = open("miniapp.html", encoding="utf-8").read()
-    src = open("server.py", encoding="utf-8").read()
-    cfg = open("config_esempio.py", encoding="utf-8").read()
-    prova("la leva PODCAST_TUTORIAL_ATTIVO e' ACCESA nel codice e nell'esempio, la spegne "
-          "solo False, arriva a /api/me e sta nel pannello", [True] * 6,
-          ["except ImportError:\n    PODCAST_TUTORIAL_ATTIVO = True\n" in src,
-           "PODCAST_TUTORIAL_ATTIVO = PODCAST_TUTORIAL_ATTIVO is not False" in src,
-           "\nPODCAST_TUTORIAL_ATTIVO = True\n" in cfg,
-           'profilo["podcast_tutorial"] = PODCAST_TUTORIAL_ATTIVO' in src,
-           '"PODCAST_TUTORIAL_ATTIVO", PODCAST_TUTORIAL_ATTIVO,' in src,
-           "myPodcastTutorial = me.podcast_tutorial === true;" in mini])
-    _cat = re.search(r"VISTI_NOTI = \(([^)]*)\)", src, re.S)
-    prova("il timbro «tour_podcast» e' nel catalogo del server", True,
-          bool(_cat) and '"tour_podcast"' in _cat.group(1))
-    prova("...parte per ultimo della fila, e l'anteprima sta in Amministrazione", [True, True],
-          ["tourSezioniSePrimaVolta(); tourPodcastSePrimaVolta();" in mini,
-           'onclick="anteprimaTourPodcast()"' in mini])
-    prova("il velo sceglie card, apertura e riflettore dal tipo", [True] * 4,
-          ["tourSbCarte = pd ? carteTourPd() :" in mini, "innerHTML = pd ? apreTourPdHTML() :" in mini,
-           "classList.toggle('tpd', pd)" in mini,
-           "avviaTour(tourSbTipo === 'podcast' ? TAPPE_TOUR_PD :" in mini])
-    corpo = pezzo_js(mini, "let myPodcastTutorial = false;", "function montaTourSb(tipo){")
-    prova("nessun ospite scritto a mano: la copertina e' dell'ultima puntata", [],
-          [x for x in ("Bimbati", "Cavicchioli", "youtu.be") if x in corpo])
-
-    banco = r"""
-let tourInCorso, tourP2PInCorso, testModaleInCorso, tourSbInCorso, macroSezioni, podcastPuntate = [];
-let VISTI, VISTA, FOGLIO, LING, MONTATI, TIMBRI, HINT;
-const hintAttivi = () => HINT;
-const hintDismesso = id => !!VISTI[id];
-const document = {querySelector: s => s === '.view.active' ? {id: VISTA} : s === '.sheet.open' ? FOGLIO : null};
-const el = id => id === 'sezLing' ? {querySelector: s => s === '[data-sez="podcast"]' ? LING : null} : null;
-const montaTourSb = t => { MONTATI.push(t); };
-const timbraVisto = id => { TIMBRI.push(id); };
-const SZ_IC = n => '/ic/' + n, podLogo = () => '<LOGO>', haptic = () => {}, go = () => {};
-const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
-""" + corpo + r"""
-function caso(cambia){
-  myPodcastTutorial = true; tourInCorso = tourP2PInCorso = testModaleInCorso = tourSbInCorso = false;
-  macroSezioni = true; HINT = true; VISTI = {tour: 1}; VISTA = 'view-esplora'; FOGLIO = null;
-  LING = {offsetParent: {}}; MONTATI = []; TIMBRI = [];
-  if (cambia) cambia();
-  tourPodcastSePrimaVolta();
-  return MONTATI.concat(TIMBRI).join(',');
-}
-const figura = p => { podcastPuntate = p; return carteTourPd()[0].fig; };
-console.log(JSON.stringify([[
-  caso(),
-  caso(() => { VISTI.tour_sbaratto = VISTI.tour_sezioni = 1; }),
-  caso(() => { myPodcastTutorial = false; }),
-  caso(() => { HINT = false; }),
-  caso(() => { VISTI.tour_podcast = 1; }),
-  caso(() => { VISTI.sez_podcast = 1; }),
-  caso(() => { VISTI = {}; }),
-  caso(() => { tourInCorso = true; }),
-  caso(() => { tourP2PInCorso = true; }),
-  caso(() => { testModaleInCorso = true; }),
-  caso(() => { tourSbInCorso = true; }),
-  caso(() => { macroSezioni = false; }),
-  caso(() => { VISTA = 'view-p2p'; }),
-  caso(() => { FOGLIO = {}; }),
-  caso(() => { LING = null; }),
-  caso(() => { LING = {offsetParent: null}; })],
-  [figura([{foto: '/podcast/foto/2.webp'}, {foto: '/podcast/foto/1.webp'}]).includes('src="/podcast/foto/2.webp"'),
-   figura([]).includes('<img'), figura([{foto: '"><b>'}]).includes('<b>'), carteTourPd().length]]));
-"""
-    r = _node_banco(banco)
-    if r is None:
-        salta("il giudice del tutorial del Podcast", "node non c'e'")
-    else:
-        prova("IL GIUDICE: parte e timbra alla comparsa solo a leva accesa, coi suggerimenti accesi, mai "
-              "visto, linguetta mai toccata, benvenuto gia' visto, niente altro sul velo, dalla home e con "
-              "la linguetta in vista (senza puntate non c'e'); sennò niente e NESSUN timbro",
-              ["podcast,tour_podcast"] * 2 + [""] * 14, r[0])
-        prova("la prima card ha la copertina dell'ultima puntata, senza puntate resta il fondo, e un "
-              "indirizzo storto non esce dall'attributo", [True, False, False, 2], r[1])
-
 
 def prove_amazon_barattozon():
     """AMAZON COL PREZZO BARATTOZON (7 dic 2026, cantiere amazon-link; dall'8
@@ -285921,7 +285932,7 @@ def main():
     prove_bz_passi_garanzia,
     prove_amazon_barattozon,
     prove_tutorial_sbaratto,
-    prove_tutorial_sezioni, prove_tutorial_podcast, prove_sezioni_solo_moderatori, prove_quaderno_e_targa,
+    prove_tutorial_sezioni, prove_sezioni_solo_moderatori, prove_quaderno_e_targa,
     prove_sezioni_pc, prove_sezioni_responsive, prove_sezioni_sats_toggle, prove_vendi_ordini_pc,
     prove_niente_bitsa,
     prove_salvadanaio,

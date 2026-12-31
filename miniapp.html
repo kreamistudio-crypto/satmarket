@@ -8218,6 +8218,29 @@ body.ospite #view-profilo .grp:not(#grpSupporto),body.ospite #profiloTestata,bod
   .pd-cop img,.pd-cop iframe{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border:0;display:block}
   .pd-play{position:absolute;right:10px;bottom:10px;width:34px;height:34px;border-radius:50%;background:#FF8A00}
   .pd-play::after{content:'';position:absolute;left:39%;top:29%;width:36%;height:42%;background:#1a1005;clip-path:polygon(0 0,100% 50%,0 100%)}
+  /* LA CARD IN CIMA ALLA HOME (31 dic 2026, #165; vedi vocePodcast): una
+     faccia per puntata, una sopra l'altra. Con la clip fatta a mano l'ospite
+     sta a destra e si muove; senza, il volto si ritaglia dalla copertina, che
+     lo ha a sinistra, e le parole passano a destra. Misure in cqw: la card
+     cambia larghezza cinque volte. `--l` = la parola piu' lunga del nome. */
+  .sc-pod{position:absolute;inset:0;container-type:inline-size;background:#0a0a0a;color:#fff;text-align:left}
+  .sc-pod-p{position:absolute;inset:0;opacity:0;transition:opacity .5s ease}
+  .sc-pod-p.su{opacity:1}
+  /* intero e a destra, mai tagliato: un trailer caricato in 16:9 perderebbe
+     teste e menti, e il vuoto a sinistra sta sotto il nero del testo */
+  .sc-pod-p video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:right;display:block}
+  .sc-pod-p:not(.cop)::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,8,8,.94) 18%,rgba(8,8,8,.8) 36%,rgba(8,8,8,0) 60%)}
+  .sc-pod-p.cop i{position:absolute;inset:0 48% 0 0;overflow:hidden;
+    -webkit-mask-image:linear-gradient(90deg,#000 70%,transparent 84%);mask-image:linear-gradient(90deg,#000 70%,transparent 84%)}
+  .sc-pod-p.cop u{position:absolute;inset:0;background:0 28%/275% auto no-repeat;transform-origin:35% 45%;animation:podVicino 7s ease-in-out infinite alternate}
+  @keyframes podVicino{from{transform:none}to{transform:scale(1.14)}}
+  .sc-pod-t{position:absolute;z-index:1;left:5.2%;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+  .sc-pod-p.cop .sc-pod-t{left:52%;bottom:23%}
+  .sc-pod-t svg{display:block;width:95px;width:27.5cqw;height:auto}
+  .sc-pod-t .sc-pod-n{margin-top:15px;margin-top:4.2cqw;font:800 11.5px/1 'Nunito',sans-serif;font-size:3.35cqw;color:#FFB15C}
+  .sc-pod-t .sc-pod-o{margin-top:5px;margin-top:1.4cqw;font:800 20px/1.06 'Baloo 2',sans-serif;font-size:calc(min(6.4, 82 / var(--l,11)) * 1cqw);white-space:nowrap}
+  .sc-pod-p.cop .sc-pod-o{font-size:18px;font-size:calc(min(6.4, 74 / var(--l,11)) * 1cqw)}
+  .sc-pod > .pd-play{right:3.4%;bottom:7%;width:11cqw;height:11cqw;min-width:30px;min-height:30px;box-shadow:0 4px 12px rgba(0,0,0,.45)}
   .pd-n{display:block;font:800 12.5px/1.2 'Nunito',sans-serif;color:#FFB15C}
   .sz-pagina.sz-podcast{background:#000;color:#f3f1ec;padding-bottom:124px;margin-bottom:-84px;min-height:100vh}
   /* TUTTO DENTRO LA FOTO (31 dic 2026, Andrea): il logo e' l'insegna sulla
@@ -8255,6 +8278,10 @@ body.ospite #view-profilo .grp:not(#grpSupporto),body.ospite #profiloTestata,bod
   .pd-h{margin:14px 18px 12px;font:800 21px/1.1 'Baloo 2',sans-serif;color:#fff}
   .pd-h-riga{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 16px 8px 18px}
   .pd-h-riga .pd-h{margin:0}
+  .pd-clip{margin:12px 16px 0;padding:12px 14px;border:1.5px dashed rgba(255,255,255,.28);border-radius:14px;text-align:center;font-size:14px}
+  .pd-clip small{display:block;margin-top:3px;font-weight:600;font-size:12px;opacity:.7}
+  .pd-clip span{display:flex;gap:8px;margin-top:10px}
+  .pd-clip label{flex:1;padding:12px 6px;border-radius:99px;background:rgba(255,255,255,.12);font-weight:800;font-size:13px;cursor:pointer}
   .pd-camp{min-height:44px;padding:5px 0;border:0;background:none;cursor:pointer}
   .pd-camp span{display:block;padding:9px 14px;border-radius:99px;border:1.5px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);
     font:800 14px/1 'Nunito',sans-serif;color:#fff;white-space:nowrap}
@@ -18092,24 +18119,6 @@ body.ospite #view-profilo .grp:not(#grpSupporto),body.ospite #profiloTestata,bod
   /* ₿ottega: la parete degli attrezzi, che sta in basso nella foto */
   #tourSb .giro-fig.tsz-fig.tsz-lavoro{background-position:50% 64%}
   #tourSb.tsz .giro-testo{padding-bottom:10px}
-  /* il tutorial del Podcast (31 dic 2026, #165): lo stesso velo, col nero,
-     il logo e lo studio della sua pagina */
-  #tourSb.tpd .tsb-apre{background:radial-gradient(420px 300px at 50% 30%,rgba(255,150,40,.2),transparent 70%),
-    linear-gradient(180deg,rgba(6,7,8,.88),rgba(5,6,7,.98))}
-  .tpd-studio{display:block;width:min(560px,calc(100% + 44px));max-width:none;flex:none;margin:0 -22px;aspect-ratio:16/9;object-fit:cover;
-    --su:linear-gradient(180deg,transparent 0,#000 22%,#000 78%,transparent 100%);--lati:linear-gradient(90deg,transparent 0,#000 12%,#000 88%,transparent 100%);
-    -webkit-mask-image:var(--su),var(--lati);-webkit-mask-composite:source-in;mask-image:var(--su),var(--lati);mask-composite:intersect}
-  .tsb-apre h1 .pd-logo{display:flex;margin-top:10px}
-  .tsb-apre h1 .pd-logo .lockup{font-size:52px}
-  /* intera: la copertina ha le sue parole, e il play sta nell'angolo come nella pagina */
-  #tourSb .giro-fig.tpd-fig{background-color:#0B0E10;aspect-ratio:16/9}
-  #tourSb.tpd .giro-salta{background:rgba(0,0,0,.55)}
-  .tpd-fig .pd-play{right:18px;bottom:16px;width:52px;height:52px;animation:tpdBatte 1.8s ease-in-out infinite}
-  @keyframes tpdBatte{0%,100%{box-shadow:0 0 0 6px rgba(255,138,0,.3)}50%{box-shadow:0 0 0 13px rgba(255,138,0,.12)}}
-  /* la sedia vuota, da vicino: la luce la indica */
-  #tourSb .giro-fig.tpd-sedia{background-size:auto 165%;background-position:100% 62%}
-  .tpd-sedia::after{content:"";position:absolute;inset:0;
-    background:radial-gradient(34% 62% at 80% 66%,rgba(255,159,46,.34),transparent 72%)}
   html.p2p-sfocata #app > .view.active,
   html.p2p-sfocata #app > nav{filter:blur(4px);will-change:filter}
   html.p2p-a-fuoco #app > .view.active,
@@ -20878,20 +20887,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '289d9ac24f';
+const LINGUA_VER = '0315ddc818';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '60c0bde99f';
+const LINGUA_VER_ES = 'c092a5c1ac';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '5144625d22';
-const LINGUA_VER_FR = '53ef56a4ca';
+const LINGUA_VER_DE = '76e624d81e';
+const LINGUA_VER_FR = '136c5c7317';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -30213,8 +30222,8 @@ async function loadListings(anonimo){
   }
   /* ...e quella di Mercato e Lavoro: chiave assente = spenta */
   if (j.mercato_lavoro !== undefined) aggiornaMercatoLavoro(j.mercato_lavoro === true);
-  /* ...e le puntate del podcast (31 dic 2026, #165), PRIMA delle linguette:
-     la sua nasce con loro, senza un secondo disegno */
+  /* ...e le puntate del podcast (31 dic 2026, #165): la sua card la disegna
+     renderScoprire, con le altre */
   if (j.podcast !== undefined) aggiornaPodcast(j.podcast);
   if (j.macro_sezioni !== undefined) aggiornaMacroSezioni(j.macro_sezioni === true, j.sezioni_nuove || []);
   /* ...e il prestito dei libri (13 dic 2026, Prestolo): chiave assente =
@@ -30779,13 +30788,15 @@ const SEZIONI_MACRO = ['market', 'bnb', 'libri', 'motori', 'lavoro', 'gift'];
    (`sezioni_nuove`). Chi non le vede trova cene e lezioni dove stavano */
 const SEZIONI_NUOVE = ['mangiare', 'olistica'];
 let sezioniNuove = [];
-/* (31 dic 2026, #165) «Podcast» sta accanto a Market (scelta di Andrea), e
-   c'e' solo se c'e' almeno una puntata */
+/* (31 dic 2026, #165) il Podcast si apre come una sezione, se c'e' almeno
+   una puntata, ma NON ha la linguetta: la sua porta in home e' la card in
+   alto (vocePodcast). Andrea, lo stesso giorno: «la linguetta podcast
+   levala da lì» */
 let podcastPuntate = [];
 const sezioniVisibili = () => ['market'].concat(podcastPuntate.length ? ['podcast'] : [], SEZIONI_MACRO.slice(1),
   SEZIONI_NUOVE.filter(k => sezioniNuove.includes(k)));
 const NOMI_LINGUETTE = {market: 'Market', bnb: 'B&B', libri: 'Libri',
-  motori: 'Motori', lavoro: 'Lavoro', gift: 'Gift card', mangiare: 'Mangiare', olistica: 'Olistica', podcast: 'Podcast'};
+  motori: 'Motori', lavoro: 'Lavoro', gift: 'Gift card', mangiare: 'Mangiare', olistica: 'Olistica'};
 /* le categorie che escono dal Market: le case nel B&B, i Buoni nelle
    Gift card */
 const CAT_IN_SEZIONE = {'Case e soggiorni': 'bnb', 'Buoni ed esperienze': 'gift', 'Libri e media': 'libri',
@@ -30887,7 +30898,6 @@ const SEZ_NUOVA = {
   gift: {vista: () => hintDismesso('sez_gift'), timbra: () => timbraVisto('sez_gift')},
   mangiare: {vista: () => hintDismesso('sez_mangiare'), timbra: () => timbraVisto('sez_mangiare')},
   olistica: {vista: () => hintDismesso('sez_olistica'), timbra: () => timbraVisto('sez_olistica')},
-  podcast: {vista: () => hintDismesso('sez_podcast'), timbra: () => timbraVisto('sez_podcast')},
 };
 function renderLinguette(){
   const w = el('sezLing');
@@ -30899,7 +30909,7 @@ function renderLinguette(){
   /* il pallino arancio «Nuovo» finche' la linguetta non si tocca la
      prima volta (Andrea, 13 dic 2026: «va bene così»); il timbro e'
      quello degli avvisi, e segue la persona su ogni dispositivo */
-  w.innerHTML = sezioniVisibili().map(k => `
+  w.innerHTML = sezioniVisibili().filter(k => k !== 'podcast').map(k => `
     <button type="button" class="sez-l${k === 'market' ? ' on' : ''}" role="tab"
       aria-selected="${k === 'market'}" data-sez="${k}"
       onclick="apriSezioneDaLinguetta(this)">${esc(NOMI_LINGUETTE[k])}${SEZ_NUOVA[k] && !SEZ_NUOVA[k].vista()
@@ -37074,6 +37084,9 @@ function navRiflette(){
     try { history.replaceState({app:'brt', pila: ora, d: 0, sotto: []}, '', location.href); } catch(e){}
     navFreccia(ora); return;
   }
+  /* il link d'arrivo si e' aperto (o chi guarda e' andato altrove): da qui
+     la entry di sotto e' una pagina come le altre, e la ricarica ci resta */
+  if (history.state?.arrivo) try { const {arrivo, ...resto} = history.state; history.replaceState(resto, '', location.href); } catch(e){}
   /* Quanti gradini ci siamo scavati sotto i piedi: 0 = siamo sulla
      nostra entry di partenza, cioe' sotto non c'e' NIENTE di nostro.
      Serve a navIndietro per sapere se «indietro» ha davvero dove
@@ -37429,6 +37442,9 @@ let navRicordataPresa = false;   /* una volta sola: setCollaudo rilancia avvia()
    — ricade sulla semina di sempre, cioe' sulla home). */
 function paginaRicordata(s){
   if (!navSitoBrowser() || !s || s.app !== 'brt' || !Array.isArray(s.pila)) return null;
+  /* ricaricata PRIMA che il suo link si aprisse (31 dic 2026, /podcast):
+     la entry dice «home» ma nessuno c'e' mai stato, e il link si rifa' */
+  if (s.arrivo) return null;
   const b = s.pila[0];
   if (!b || b.t !== 'v' || typeof b.v !== 'string' || !el('view-' + b.v)) return null;
   return s;
@@ -37624,7 +37640,10 @@ function navMotore(){
   navRicordata = paginaRicordata(history.state);
   if (navRicordata) spegniLinkDaUrl();
   if (navRicordata) armaVeloRicarica();
-  else try { history.replaceState({app:'brt', pila: navPila(), d:0, sotto: []}, '', location.href); } catch(e){}
+  /* `arrivo`: c'e' un link ancora da aprire. Se ne va appena la pagina
+     cambia (navRiflette) */
+  else try { history.replaceState({app:'brt', pila: navPila(), d:0, sotto: [],
+    ...(location.pathname !== '/' || location.search ? {arrivo: 1} : {})}, '', location.href); } catch(e){}
   /* Il callback e' un microtask: gira ancora dentro il task del gesto
      dell'utente (l'entry non viene marcata saltabile) e COALESCE i piu'
      cambi dello stesso giro — per questo il passaggio foglio→foglio
@@ -39150,11 +39169,82 @@ function vociNegoziPromossi(){
   });
   return fuori;
 }
+/* LA CARD DEL PODCAST (31 dic 2026, #165; Andrea: «le card che ci sono
+   adesso rimangono, semplicemente se ne aggiunge una»): una card NOSTRA in
+   piu', che non occupa un posto dei dieci in vendita (PROMO_SCOPRIRE_POSTI
+   conta chi ha pagato). SECONDA, dopo il primo negozio del turno: chi paga
+   apre sempre la fila. E' l'unica porta del Podcast in home, quindi c'e'
+   finche' c'e' una puntata. */
+const conPodcast = fila => fila.slice(0, 1).concat(vocePodcast(), fila.slice(1));
+function vocePodcast(){
+  const u = podcastPuntate[0];
+  if (!u || !macroSezioni) return [];
+  /* mai una foto ferma (Andrea): una puntata senza ancora la sua clip
+     aspetta, e girano le ultime due che ce l'hanno. Nessuna ce l'ha =
+     le copertine, che senza card il Podcast non avrebbe una porta */
+  const mosse = podcastPuntate.filter(p => p.clip), facce = (mosse.length ? mosse : podcastPuntate).slice(0, 2);
+  return [{id: 'podcast', emoji: '🎙️', titoloDentro: true, podcast: facce,
+    img: facce[0].posa || facce[0].foto,
+    testo: () => `Barattolo Podcast, N° ${facce[0].n}: ${facce[0].titolo}`,
+    vivo: () => true, accesa: () => false, tocca: apriPodcastDaCard}];
+}
+/* le facce della card (vocePodcast), la piu' nuova per prima: a ogni uscita la card
+   cambia da sola con l'elenco del server */
+function podcastCardHTML(puntate){
+  const faccia = (p, k) => {
+    const [nome, ...resto] = String(p.ospite || '').trim().split(/\s+/);
+    const righe = [nome, resto.join(' ')].filter(Boolean);
+    const lunga = Math.max(1, ...righe.map(x => x.length));
+    return `<span class="sc-pod-p${p.clip ? '' : ' cop'}${k ? '' : ' su'}">${p.clip
+      ? `<video src="${esc(p.clip)}" poster="${esc(p.posa || '')}" muted loop playsinline preload="none" disableremoteplayback></video>`
+      : `<i><u style="background-image:url('${esc(p.foto)}')"></u></i>`}<span class="sc-pod-t" style="--l:${lunga}"
+      ><svg viewBox="0 0 400 107">${POD_SVG}</svg><span class="sc-pod-n">N° ${Number(p.n)} · con</span><b class="sc-pod-o" translate="no">${righe.map(esc).join('<br>')}</b></span></span>`;
+  };
+  return `<span class="sc-pod" aria-hidden="true">${puntate.map(faccia).join('')}<i class="pd-play"></i></span>`;
+}
+/* IL SUO GIRO: ogni volta che la card arriva al centro (centroScoprire)
+   riparte dalla puntata nuova, un trailer di sei secondi per una, e la fila la tiene
+   ferma finche' non le ha mostrate tutte (`_fine`, come lo schermo delle
+   card dei negozi). Fuori dal centro i video sono fermi. Con gli effetti
+   ridotti resta la puntata nuova, ferma sulla sua posa. */
+const PODCAST_CARD_MS = 6400;
+function avviaCardPodcast(carta){
+  const sc = carta && carta.querySelector('.sc-pod');
+  if (!sc) return;
+  clearTimeout(sc._giro);
+  const facce = Array.from(sc.querySelectorAll('.sc-pod-p')), fermo = effettiRidotti();
+  sc._fine = fermo || facce.length < 2 ? 0 : Date.now() + PODCAST_CARD_MS * facce.length;
+  const mostra = i => {
+    if (!sc.isConnected) return;
+    facce.forEach((f, k) => {
+      f.classList.toggle('su', k === i);
+      const v = f.querySelector('video');
+      if (!v) return;
+      if (k === i && !fermo && sc.offsetParent) { v.currentTime = 0; const p = v.play(); if (p) p.catch(() => {}); }
+      else v.pause();
+    });
+    if (!fermo) sc._giro = setTimeout(() => mostra((i + 1) % facce.length), PODCAST_CARD_MS);
+  };
+  mostra(0);
+}
+function fermaCardPodcast(){
+  document.querySelectorAll('#scoprireStrip .sc-pod').forEach(sc => {
+    clearTimeout(sc._giro);
+    sc.querySelectorAll('video').forEach(v => v.pause());
+  });
+}
+/* il tocco: la pagina del Podcast sale dalla card, col logo che si accende */
+function apriPodcastDaCard(){
+  haptic();
+  const c = document.querySelector('#scoprireStrip [data-id="podcast"]');
+  const q = c && c.getBoundingClientRect();
+  apriSezione('podcast', q ? {da: {left: q.left, right: q.right, top: q.top, bottom: q.bottom}} : {});
+}
 /* LA FILA: prima i negozi — gli spazi in vetrina e quelli che hanno
    pagato, insieme e A TURNO (aTurno) — poi le card nostre, ferme: la
    card «P2P in arrivo» e le fisse (23 nov 2026, le promozioni a
    pagamento: fino a ieri il P2P stava davanti a tutto). */
-const vociScoprire = () => aTurno(vociSponsor().concat(vociNegoziPromossi()))
+const vociScoprire = () => conPodcast(aTurno(vociSponsor().concat(vociNegoziPromossi())))
   .concat(SCOPRIRE.filter(v => v.inTesta), SCOPRIRE.filter(v => !v.inTesta));
 let scoprireFirma = '';
 /* IL BATTITO SI SENTE UNA VOLTA PER APERTURA (1 ott 2026, ritocco di
@@ -39209,7 +39299,8 @@ function renderScoprire(){
      «Ora disponibile», e senza il testo nella firma il cambio della
      busta non arriverebbe mai a schermo. */
   const firma = vive.map(v => v.id + (v.accesa() ? '!' : '')
-    + (typeof v.testo === 'function' ? '@' + v.testo() : '')).join('|');
+    + (typeof v.testo === 'function' ? '@' + v.testo() : '')
+    + (v.podcast ? '@' + v.podcast.map(p => p.clip || p.foto) : '')).join('|');
   if (firma === scoprireFirma) return;
   scoprireFirma = firma;
   /* img e .sc-riserva devono restare FRATELLI ADIACENTI: il ripiego
@@ -39275,7 +39366,7 @@ function renderScoprire(){
       <img src="${v.img ? esc(v.img) : '/assets/scoprire/' + file}" alt="" loading="lazy"
            decoding="async" onerror="this.remove()"
       ><span class="sc-riserva" aria-hidden="true"><span class="sc-emoji">${esc(v.emoji)}</span>${testo}</span
-      >${titolo}${lancio}${quadra}${entra}${v.logo ? `<img class="sc-logo" src="${esc(v.logo)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}${effettiScoprireHTML(v)}
+      >${v.podcast ? podcastCardHTML(v.podcast) : ''}${titolo}${lancio}${quadra}${entra}${v.logo ? `<img class="sc-logo" src="${esc(v.logo)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}${effettiScoprireHTML(v)}
     </div>`;
   }).join('');
   /* una card sola sta al centro; con due o piu' la prima resta a
@@ -39285,7 +39376,7 @@ function renderScoprire(){
   armaScorriScoprire();
   /* sul computer non c'e' una card al centro: gli schermi girano da soli */
   if (typeof mqNetflix === 'object' && !mqNetflix.matches)
-    el('scoprireStrip').querySelectorAll('.scoprire-card').forEach(avviaSchermo);
+    el('scoprireStrip').querySelectorAll('.scoprire-card').forEach(c => { avviaSchermo(c); avviaCardPodcast(c); });
 }
 
 /* I DUE BANNER DELLE OCCASIONI sopra la griglia (24 nov 2026): la card di
@@ -39502,7 +39593,7 @@ function centroScoprire(){
     if (d < dist) { dist = d; meglio = c; }
   });
   /* la card che ARRIVA al centro riaccende il suo schermo da capo */
-  if (meglio && !meglio.classList.contains('sc-centro')) avviaSchermo(meglio);
+  if (meglio && !meglio.classList.contains('sc-centro')) { avviaSchermo(meglio); fermaCardPodcast(); avviaCardPodcast(meglio); }
   carte.forEach(c => c.classList.toggle('sc-centro', c === meglio));
   sfondoScoprire(meglio);
 }
@@ -39536,7 +39627,7 @@ function passoScoprire(){
   /* LA CARD COLLO SCHERMO RESTA AL CENTRO finche' il suo primo giro non
      e' finito (4 dic 2026, AndreAI: «fai durare la card in base a quanto
      dura il testo, sennò non si legge nulla»): le altre restano a 5 s */
-  const schermo = s.querySelector('.sc-centro .sc-ss');
+  const schermo = s.querySelector('.sc-centro .sc-ss, .sc-centro .sc-pod');
   if (schermo && schermo._fine && Date.now() < schermo._fine) return;
   const max = s.scrollWidth - s.clientWidth;
   if (max <= 1) return;
@@ -39669,7 +39760,7 @@ function renderEvidenza(){
    Le puntate le trova il SERVER nell'elenco pubblico del canale YouTube e
    arrivano con la busta (le ultime) e da /api/podcast (tutte): qui nessun
    titolo e nessun id e' scritto a mano, quindi una puntata non ancora
-   uscita non c'e'. Senza puntate non c'e' la linguetta.
+   uscita non c'e'. Senza puntate non c'e' la card.
    Le copertine sono servite da noi e l'iframe di
    youtube-nocookie.com nasce al tocco (il patto dei video nella
    descrizione): prima Google non vede nessuno. */
@@ -39684,15 +39775,10 @@ function podData(ts){
 }
 function aggiornaPodcast(lista){
   const nuove = (Array.isArray(lista) ? lista : []).filter(podVera);
-  const cera = podcastPuntate.length > 0;
   /* la busta porta solo le ultime: se la pagina le ha gia' chieste tutte,
      le piu' vecchie restano */
   const minimo = nuove.length ? nuove[nuove.length - 1].n : 0;
   podcastPuntate = nuove.concat(nuove.length ? podcastPuntate.filter(p => p.n < minimo) : []);
-  if (cera !== podcastPuntate.length > 0 && el('sezLing')) {
-    el('sezLing').innerHTML = '';
-    if (macroSezioni) renderLinguette();
-  }
 }
 function podPuntataHTML(p, classe){
   return `<div class="pd-p ${classe}" data-n="${p.n}"><button type="button" class="pd-tocco" onclick="podcastAccendi(${p.n})">
@@ -39704,7 +39790,7 @@ function podPuntataHTML(p, classe){
    logo in testa finisce la sua entrata */
 function podCorpoHTML(){
   const [ultima, ...altre] = podcastPuntate;
-  return `<div class="pd-h-riga"><h2 class="pd-h">L'ultima puntata</h2>${podCampanellaHTML()}</div>${podPuntataHTML(ultima, 'pd-uno')}`
+  return `<div class="pd-h-riga"><h2 class="pd-h">L'ultima puntata</h2>${podCampanellaHTML()}</div>${podPuntataHTML(ultima, 'pd-uno')}<div id="podClip">${podClipHTML()}</div>`
     + (altre.length ? `<h2 class="pd-h">Le altre puntate</h2><div class="pd-altre">${altre.map(p => podPuntataHTML(p, 'pd-r')).join('')}</div>` : '')
     + `<div class="pd-osp"><b>Il prossimo ospite potresti essere tu</b><span>Scrivi nei commenti l'argomento che porteresti e perché proprio tu.</span>
       <button type="button" onclick="podcastCommenta()">Scrivi un commento su YouTube</button></div>`;
@@ -39715,8 +39801,60 @@ function podCorpoHTML(){
 let myPodcastCampanella = false;
 const podCampanellaHTML = () => DEMO ? '' : `<button type="button" class="pd-camp" id="podCampanella" aria-pressed="${myPodcastCampanella}"
     onclick="podcastCampanella()"><span>${myPodcastCampanella ? '🔔 Ti avviseremo' : '🔔 Avvisami'}</span></button>`;
+/* LA CLIP DELLA CARD IN HOME: la carica un moderatore, qui, sotto l'ultima
+   puntata: per lei, o gia' per la prossima, che resta nascosta finche' non
+   esce. Finche' una puntata non ce l'ha, in card restano quelle di prima. */
+const podClipHTML = () => {
+  if (!isAdmin || DEMO || !podcastPuntate[0]) return '';
+  const n = podcastPuntate[0].n, tasto = (k, nome) => `<label>${nome}<input type="file" accept="video/mp4" hidden onchange="podcastClip(this, ${k})"></label>`;
+  return `<div class="pd-clip"><b>🎬 Lo spezzone della card in home</b><small>Solo moderatori · mp4 di 6 secondi, coi volti a destra, massimo 3 MB. Quello della prossima puntata resta nascosto finché non esce.</small>
+    <span>${tasto(n, `N° ${n}`)}${tasto(n + 1, `N° ${n + 1} · la prossima`)}</span></div>`;
+};
+/* il primo fotogramma, che si vede finche' il video non parte: se il
+   telefono non lo disegna la clip vale lo stesso */
+const podPosa = file => new Promise(si => {
+  const v = document.createElement('video'), u = URL.createObjectURL(file);
+  const fine = x => { clearTimeout(t); v.removeAttribute('src'); URL.revokeObjectURL(u); si(x); };
+  const t = setTimeout(() => fine({}), 6000);
+  v.muted = v.playsInline = true; v.preload = 'auto';
+  v.onerror = () => fine({});
+  v.onloadeddata = () => { v.currentTime = 0.05; };
+  v.onseeked = () => {
+    try {
+      const c = document.createElement('canvas');
+      c.width = v.videoWidth; c.height = v.videoHeight;
+      c.getContext('2d').drawImage(v, 0, 0);
+      fine({durata: v.duration, posa: c.toDataURL('image/jpeg', .9)});
+    } catch (e) { fine({durata: v.duration}); }
+  };
+  v.src = u;
+});
+const podBase64 = file => new Promise((si, no) => {
+  const l = new FileReader();
+  l.onload = () => si(l.result); l.onerror = no; l.readAsDataURL(file);
+});
+async function podcastClip(campo, n){
+  const file = campo.files && campo.files[0];
+  if (!file) return;
+  campo.value = '';
+  if (file.size > 3 * 1024 * 1024) { toast('Lo spezzone pesa troppo: al massimo 3 MB'); return; }
+  toast('Carico lo spezzone…');
+  try {
+    const {durata, posa} = await podPosa(file);
+    if (durata > 12) { toast('Lo spezzone è troppo lungo: bastano 6 secondi'); return; }
+    const r = await fetch(`${API_BASE}/admin/podcast/${n}/clip`, {method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()}, body: JSON.stringify({clip: await podBase64(file), posa})});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { toast(d.detail || 'Operazione non riuscita'); return; }
+    aggiornaPodcast(d.puntate);
+    renderScoprire();
+    if (el('podClip')) el('podClip').innerHTML = podClipHTML();
+    toast(n > podcastPuntate[0].n ? '🎬 Fatto: va in home appena esce la puntata' : '🎬 Fatto: è nella card in home');
+  } catch(e) { toast('Rete assente: riprova'); }
+}
 function vestiCampanella(accesa){
   myPodcastCampanella = accesa === true;
+  if (el('podClip')) el('podClip').innerHTML = podClipHTML();
   const b = el('podCampanella');
   if (b) b.outerHTML = podCampanellaHTML();
 }
@@ -46669,7 +46807,7 @@ function anteprimaTourSbaratto(){
    a leva spenta (SEZIONI_TUTORIAL_ATTIVO, spenta di serie) solo
    l'anteprima di Amministrazione, che non timbra. */
 let mySezioniTutorial = false;      // la leva, da /api/me
-let tourSbTipo = 'sbaratto';        // 'sbaratto' | 'sezioni' | 'podcast': chi sta sul velo
+let tourSbTipo = 'sbaratto';        // 'sbaratto' | 'sezioni': chi sta sul velo
 /* il nome di brand con la ₿ arancio del logo, come nelle pagine */
 function nomeTourSz(k){
   return k === 'bnb' ? 'B&amp;' + SZ_BM + 'arattolo'
@@ -46736,68 +46874,15 @@ function anteprimaTourSezioni(){
   go('esplora');
   montaTourSb('sezioni');
 }
-/* IL TUTORIAL DEL PODCAST (31 dic 2026, #165; Andrea: «quando lo attiviamo
-   … da oggi c'è la sezione podcast e spieghi cosa succede», «in stile
-   sbaratto, non il tutorial a video»). Lo stesso velo, terzo tipo: l'apertura
-   con lo studio e il logo della pagina, due card (l'ultima puntata vera, la
-   sedia vuota) e il riflettore sulla linguetta. Una volta sola, timbro
-   `tour_podcast` alla comparsa. ACCESO di serie, esce con la sezione: lo
-   spegne PODCAST_TUTORIAL_ATTIVO. */
-let myPodcastTutorial = false;      // la leva, da /api/me
-const linguettaPodcast = () => macroSezioni ? el('sezLing')?.querySelector('[data-sez="podcast"]') || null : null;
-function carteTourPd(){
-  const u = podcastPuntate[0];
-  return [
-    {chi: 'guarda', eti: 'Le puntate', tit: 'Tocchi una puntata<br>e parte subito.',
-     fig: '<div class="giro-fig tpd-fig">' + (u && u.foto ? '<img src="' + esc(u.foto) + '" alt="" onerror="this.remove()">' : '') + '<i class="pd-play"></i></div>',
-     corpo: '<p class="tsb-p">La guardi qui, senza uscire da Barattolo.</p>'
-       + '<p class="tsb-nota">🎙️ Le puntate nuove arrivano da sole.</p>'},
-    {chi: 'ospite', eti: 'La sedia vuota', tit: 'Il prossimo ospite<br>potresti essere tu.',
-     fig: '<div class="giro-fig tpd-fig tpd-sedia" style="background-image:url(' + SZ_IC('podcast') + ')"></div>',
-     corpo: '<p class="tsb-p">In fondo alla pagina tocchi «Scrivi un commento su YouTube» e ci dici di cosa parleresti.</p>'}];
-}
-function apreTourPdHTML(){
-  return '<button class="giro-salta" onclick="chiudiTourSb()">Salta</button>'
-    + '<img class="tpd-studio" src="' + SZ_IC('podcast') + '" alt="" onerror="this.remove()">'
-    + '<div class="tsb-kick">NOVITÀ</div>'
-    + '<h1>Da oggi c\'è' + podLogo('sz-mf fatto' + (effettiRidotti() ? ' senza-corsa' : '')) + '</h1>'
-    + '<p>Bitcoin, soldi e privacy: AndreAI e un ospite, uno di fronte all\'altro.</p>'
-    + '<div class="tsb-chi"><span>🤖 Volti e voci sono cloni AI</span></div>'
-    + '<button class="btn orange" onclick="carteTourSbVia()">Scopri come ›</button>';
-}
-const TAPPE_TOUR_PD = [
-  { trova: linguettaPodcast, testo: '👆 Lo trovi qui, accanto a Market. Buona visione!' }];
-/* ALL'APERTURA, ultimo della fila: chi vede oggi il benvenuto o un altro
-   tutorial trova questo alla volta dopo. Chi ha gia' toccato la linguetta sa
-   gia' che c'e': niente */
-function tourPodcastSePrimaVolta(){
-  if (myPodcastTutorial !== true || !hintAttivi() || hintDismesso('tour_podcast') || hintDismesso('sez_podcast')) return;
-  if (tourInCorso || tourP2PInCorso || testModaleInCorso || tourSbInCorso) return;
-  if (!hintDismesso('tour')) return;
-  if (document.querySelector('.view.active')?.id !== 'view-esplora') return;
-  if (document.querySelector('.sheet.open')) return;
-  const l = linguettaPodcast();
-  if (!l || l.offsetParent === null) return;
-  montaTourSb('podcast');
-  timbraVisto('tour_podcast');
-}
-/* L'ANTEPRIMA DEI MODERATORI (Amministrazione): senza timbro */
-function anteprimaTourPodcast(){
-  haptic();
-  if (tourInCorso || tourP2PInCorso || tourSbInCorso) return;
-  go('esplora');
-  montaTourSb('podcast');
-}
 function montaTourSb(tipo){
   const o = chiTourSb();
-  tourSbTipo = tipo === 'sezioni' || tipo === 'podcast' ? tipo : 'sbaratto';
-  const sz = tourSbTipo === 'sezioni', pd = tourSbTipo === 'podcast';
+  tourSbTipo = tipo === 'sezioni' ? 'sezioni' : 'sbaratto';
+  const sz = tourSbTipo === 'sezioni';
   tourSbInCorso = true;
-  tourSbCarte = pd ? carteTourPd() : sz ? carteTourSz() : carteTourSb(o);
-  el('tourSb').classList.toggle('tsz', sz || pd);
-  el('tourSb').classList.toggle('tpd', pd);
-  el('tourSb').setAttribute('aria-label', pd ? 'Da oggi c\'è Barattolo Podcast' : sz ? 'Da oggi Barattolo ha 5 porte nuove' : 'Da oggi c\'è $₿aratto');
-  el('tourSbApre').innerHTML = pd ? apreTourPdHTML() : sz ? apreTourSzHTML() : apreTourSbHTML(o);
+  tourSbCarte = sz ? carteTourSz() : carteTourSb(o);
+  el('tourSb').classList.toggle('tsz', sz);
+  el('tourSb').setAttribute('aria-label', sz ? 'Da oggi Barattolo ha 5 porte nuove' : 'Da oggi c\'è $₿aratto');
+  el('tourSbApre').innerHTML = sz ? apreTourSzHTML() : apreTourSbHTML(o);
   el('tourSbNastro').innerHTML = tourSbCarte.map(c =>
     '<div class="giro-card">' + c.fig + '<div class="giro-testo"><div class="tsb-eti">' + c.eti + '</div>'
     + '<h3 class="tsb-tit">' + c.tit + '</h3>' + c.corpo + '</div></div>').join('');
@@ -46845,7 +46930,7 @@ function avantiTourSb(){
   haptic();
   chiudiTourSb(() => {
     if (document.querySelector('.view.active')?.id !== 'view-esplora') go('esplora');
-    avviaTour(tourSbTipo === 'podcast' ? TAPPE_TOUR_PD : tourSbTipo === 'sezioni' ? TAPPE_TOUR_SZ : tappeTourSb());
+    avviaTour(tourSbTipo === 'sezioni' ? TAPPE_TOUR_SZ : tappeTourSb());
   });
 }
 function tastoTourSb(e){
@@ -85641,8 +85726,6 @@ async function loadAdminStats(){
         title="Il tutorial «Da oggi c'è $₿aratto» com'è, anche a leva spenta: non lo segna come visto.">🐷 Anteprima del tutorial $₿aratto</button>
       <button class="btn ghost" style="margin-top:10px" onclick="anteprimaTourSezioni()"
         title="Il tutorial «5 porte nuove» delle sezioni com'è, anche a leva spenta: non lo segna come visto.">🚪 Anteprima del tutorial delle sezioni</button>
-      <button class="btn ghost" style="margin-top:10px" onclick="anteprimaTourPodcast()"
-        title="Il tutorial «Da oggi c'è Barattolo Podcast» com'è, anche a leva spenta: non lo segna come visto.">🎙️ Anteprima del tutorial Podcast</button>
       <button class="btn ghost" style="margin-top:10px" onclick="trattamiDaNuovo()"
         title="Azzera le dismissioni degli hint su questo dispositivo: il cartello del rodaggio, il tour di benvenuto e la checklist tornano come alla prima visita. Annunci, ordini e profilo non si toccano.">🧽 Trattami da nuovo — riarma gli hint</button>`)}`;
     if (el('grpAdmin')) el('grpAdmin').style.display = '';
@@ -167912,7 +167995,6 @@ async function avvia(){
     myBzAmazon = me.bz_amazon === true;
     mySbarattoTutorial = me.sbaratto_tutorial === true;
     mySezioniTutorial = me.sezioni_tutorial === true;
-    myPodcastTutorial = me.podcast_tutorial === true;
     /* ...e il video tutorial su YouTube (14 dic 2026): solo un https:// */
     myTutorialVideo = /^https:\/\//.test(me.tutorial_video || '') ? me.tutorial_video : '';
     myTutorialPost = FORMA_POST_CANALE.test(me.tutorial_post || '') ? me.tutorial_post : '';
@@ -168455,7 +168537,7 @@ async function avvia(){
     apriAppNegozioDaUrl();
     /* Il cartello del rodaggio ha la precedenza su tutti: il tour
        one-shot (e poi il banner installa) partono alla sua chiusura */
-    modaleTest(() => { tourBenvenuto(); tourSbarattoSePrimaVolta(); tourSezioniSePrimaVolta(); tourPodcastSePrimaVolta(); bannerInstallaPwa(); });
+    modaleTest(() => { tourBenvenuto(); tourSbarattoSePrimaVolta(); tourSezioniSePrimaVolta(); bannerInstallaPwa(); });
   } catch (e) {
     /* UN ERRORE NON E' UN'USCITA (19 ott 2026, cantiere logout-apk): fino
        a ieri QUALUNQUE eccezione di questo blocco — anche un intoppo del

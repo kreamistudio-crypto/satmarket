@@ -167,8 +167,11 @@ def main():
           (200, 3), (mossa.status_code, getattr(Image.open(io.BytesIO(mossa.content)), "n_frames", 1)))
     prova("la clip fatta a mano si scarica, anche a pezzi",
           (200, 206), (codice(p["clip"]), c.get(p["clip"], headers={"Range": "bytes=0-99"}).status_code))
-    prova("una che non c'e' no", [404] * 4, [codice(u) for u in (
-        "/assets/podcast/99.mp4", "/podcast/foto/2.webp", "/podcast/foto/0.webp", "/podcast/foto/1.jpg")])
+    posa = c.get(p["posa"])
+    prova("...con la sua posa, che si vede finche' non parte", (200, "image/webp"), (posa.status_code, posa.headers["content-type"]))
+    prova("una che non c'e' no", [404] * 6, [codice(u) for u in (
+        "/assets/podcast/99.mp4", "/podcast/foto/2.webp", "/podcast/foto/0.webp", "/podcast/foto/1.jpg",
+        "/assets/podcast/99.webp", "/podcast/foto/1-clip.mp4")])
     t = [c.get(u).text for u in ("/podcast", "/podcast/", "/sezione/podcast")]
     prova("/podcast apre la pagina col suo titolo, la stessa di /sezione/podcast",
           (True, True), ("<title>Barattolo Podcast" in t[0], t[0] == t[1] == t[2]))
@@ -205,6 +208,40 @@ def main():
     giro()
     prova("al giro dopo nessun secondo avviso", [], mandati)
 
+    print("\n3b) lo spezzone della card in home, caricato da un moderatore")
+    import base64
+    filmato = b"\0\0\0\x18ftypisommoovavc1" + bytes(range(256)) * 4
+    corpo = {"clip": "data:video/mp4;base64," + base64.b64encode(filmato).decode(),
+             "posa": "data:image/jpeg;base64," + base64.b64encode(jpeg(3)).decode()}
+
+    def carica(tg, n=2, **altro):
+        h = {"X-Tg-Init-Data": f"collaudo:{tg}:Utente{tg}"} if tg else {}
+        return c.post(f"/api/admin/podcast/{n}/clip", headers=h, json=dict(corpo, **altro)).status_code
+    prova("la carica solo un moderatore, solo se e' un mp4, al massimo per la prossima", [401, 403, 400, 404, 404, 404],
+          [carica(0), carica(111), carica(999, clip="data:video/mp4;base64,AAAA"), carica(999, 4), carica(999, 0),
+           codice("/podcast/foto/2-clip.mp4")])
+    prova("quella della prossima si carica, e non la vede nessuno finche' non esce", (200, [2, 1], 404, 404, False),
+          (carica(999, 3), numeri(), codice("/podcast/foto/3-clip.mp4"), codice("/podcast/foto/3-posa.webp"),
+           "3-clip" in c.get("/api/podcast").text + c.get("/api/listings?limit=5").text))
+    prova("caricata: la puntata ce l'ha, con la posa", (200, True, True),
+          (carica(999), "clip" in puntate()[0], "posa" in puntate()[0]))
+    p = puntate()[0]
+    intera, pezzo, fine, oltre = (c.get(p["clip"], headers=h) for h in (
+        {}, {"Range": "bytes=2-5"}, {"Range": "bytes=-4"}, {"Range": "bytes=999999-"}))
+    prova("si scarica intera e a pezzi, come la vuole un iPhone",
+          (200, "video/mp4", filmato, 206, filmato[2:6], f"bytes 2-5/{len(filmato)}", filmato[-4:], 416),
+          (intera.status_code, intera.headers["content-type"], intera.content, pezzo.status_code, pezzo.content,
+           pezzo.headers["content-range"], fine.content, oltre.status_code))
+    posa = c.get(p["posa"]).content
+    prova("la posa e' una webp fatta da noi, intera (480x360, non tagliata a fascia)", (b"WEBP", (480, 360)),
+          (posa[8:12], Image.open(io.BytesIO(posa)).size))
+    prova("una nuova prende il posto della vecchia con un altro indirizzo; una posa storta non la ferma",
+          (200, True, False), (carica(999, posa="ciao"), puntate()[0]["clip"] != p["clip"], "posa" in puntate()[0]))
+    prova("quella caricata vince su quella nel codice", (200, "/podcast/foto/1-clip.mp4"),
+          (carica(999, 1), puntate()[1]["clip"].split("?")[0]))
+    giro()
+    prova("il giro dopo la lascia dov'e'", True, "clip" in puntate()[0])
+
     print("\n4) lo spezzone con la stessa descrizione, e il titolo corretto")
     YT["voci"].insert(0, video("lo_spezzone", 0, "Il momento piu' bello", riga))
     n2["titolo"] = "Un titolo corretto"
@@ -229,9 +266,19 @@ def main():
     giro()
     prova("tolta dal canale: sparisce, e con lei le immagini", ([1], 404, 404),
           (numeri(), codice("/podcast/foto/2.webp"), codice("/podcast/foto/2-mossa.webp")))
+    prova("...e lo spezzone caricato", 404, codice("/podcast/foto/2-clip.mp4"))
     YT["voci"].insert(0, n2)
     giro()
     prova("rimessa: torna", [2, 1], numeri())
+    prova("...col suo spezzone", True, "clip" in puntate()[0])
+    n3 = video("puntata_n_3", 0, "La terza", "Barattolo Podcast N° 3, con Terza Persona")
+    YT["voci"].insert(0, n3)
+    giro()
+    prova("esce la prossima: lo spezzone caricato prima c'e' gia'", (3, "/podcast/foto/3-clip.mp4", 200),
+          (puntate()[0]["n"], puntate()[0].get("clip", "").split("?")[0], codice("/podcast/foto/3-clip.mp4")))
+    YT["voci"].remove(n3)
+    giro()
+    mandati.clear()
     YT_ALAN = YT["voci"][-1]
     YT["voci"] = [video(f"recente__{i:02d}", i / 10) for i in range(15)]
     giro()
