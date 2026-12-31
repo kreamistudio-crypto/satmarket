@@ -273489,6 +273489,22 @@ console.log(JSON.stringify(R));
         prova("una voce storta non entra", (0, 0), (r.get("storte"), r.get("testo")))
         prova("titolo e ospite non portano markup nella pagina", True, r.get("pulita"))
 
+    # --- l'entrata del logo, misurata sul finale dei video ---
+    car = _fn_js(mini, "async function caricaPodcast(")
+    prova("le puntate che arrivano cambiano solo il corpo: il logo finisce la sua entrata", (True, False),
+          ("if (corpo) corpo.innerHTML = podCorpoHTML(); else renderPodcast();" in car,
+           "podLogo(" in _fn_js(mini, "function podCorpoHTML(")))
+    logo = mini[mini.index("const podLogo = classe"):mini.index("const podVera = ")]
+    prova("la scritta e la targa partono insieme: la classe sta sul logo, non sulla targa", (True, True),
+          ('class="pd-logo${classe ? \' \' + classe : \'\'}"' in logo, "<svg viewBox=" in logo))
+    prova("i tempi sono quelli del video: neon 0,24 s, discesa di 0,92 dopo 0,52, accesa a 1,48 su 1,64",
+          (True, True, True, True),
+          ("pdNeon .24s step-end" in mini, "pdSale .92s cubic-bezier(.35,.1,.65,.9) .52s backwards" in mini,
+           "pdScende .92s cubic-bezier(.35,.1,.65,.9) .52s backwards,pdTarga 1.64s step-end" in mini,
+           "90.2%{filter:var(--pd-alone)}" in mini))
+    prova("chi ha gli effetti ridotti trova il logo gia' acceso, anche nel tutorial", (True, True),
+          (".pd-logo.fatto:not(.senza-corsa) svg{animation:" in mini,
+           "podLogo('sz-mf fatto' + (effettiRidotti() ? ' senza-corsa' : ''))" in mini))
     # --- a tutto schermo col tasto nostro: le funzioni vere, pagina di cartone ---
     acc = _fn_js(mini, "function podcastAccendi(")
     prova("il «Condividi» di YouTube puo' copiare il link e aprire il foglio del telefono", True,

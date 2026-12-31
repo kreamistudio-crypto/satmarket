@@ -106358,3 +106358,9 @@ DA DOVE. Andrea, provato sul telefono: l'allarga funziona, ma il tondo arancione
 COSA. Un quadratino scuro con l'icona bianca, nell'angolo del video, sopra quello di YouTube; da grande richiude. Il lettore ha anche i permessi `clipboard-write` e `web-share`: senza il primo Chrome blocca la copia dentro un iframe.
 DA SAPERE. Le regole di YouTube per i lettori incorporati («Required Minimum Functionality») vietano di mettere elementi sopra il lettore. Andrea lo vuole lì; se un giorno YouTube protesta, il posto è la riga del titolo (il commit prima di questo).
 PROVATO. `prove_podcast` con le rotture apposta; in Chromium un iframe senza il permesso viene bloccato e con il permesso copia; il tasto a 390, 844 e 1366, con un lettore finto. MAI: il lettore vero coi comandi a vista (dal container YouTube chiede di accedere), la copia dentro Telegram.
+
+## Podcast: il logo entra come nel finale dei video (31 dic 2026, #165)
+DA DOVE. Andrea: «nel video la scritta podcast non esce fuori così». La targa si allargava da sola, e spesso saltava fuori di colpo: l'elenco delle puntate arrivava a entrata in corso e ridisegnava anche la testa.
+COSA. L'entrata è misurata sul finale del N° 2, fotogramma per fotogramma: il neon sfarfalla due volte, la scritta sale, la targa spenta le scende da sotto e si accende con uno sfarfallio. Vale in cima alla sezione e nell'apertura del tutorial. Le puntate che arrivano ridisegnano solo il corpo. Sul telefono la targa era più larga che nel video (113 px per 95): ora è in proporzione.
+SCARTATO. Il pezzo prima (le lettere giganti coi riquadri verdi e arancio): due secondi in più prima di leggere la pagina. Un video al posto del CSS: peserebbe, e non sta sullo sfondo della pagina.
+PROVATO. I fotogrammi nostri accanto a quelli del video; in Chromium il tocco sulla linguetta con le puntate che arrivano a entrata in corso; movimenti ridotti: logo già acceso; `prove_podcast` con le rotture apposta. MAI: un telefono vero.
