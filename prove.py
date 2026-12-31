@@ -273414,8 +273414,8 @@ def prove_podcast():
     for f in ("_podcast_leggi", "_podcast_numero", "_podcast_titolo"):
         exec(pezzo(f), amb)
 
-    def numero(descr, video="un_video_qu"):
-        return amb["_podcast_numero"]({"descrizione": descr, "video": video})
+    def numero(descr):
+        return amb["_podcast_numero"]({"descrizione": descr})
     prova("la riga, come la si scrive di fretta", [(3, "Anna Neri")] * 6, [numero(d) for d in (
         "Barattolo Podcast N° 3, con Anna Neri", "ciao\n🎙️ barattolo podcast n.3 con Anna Neri.",
         "Barattolo Podcast N° 3, con Anna Neri | seconda parte", "Barattolo Podcast N°3 con  Anna  Neri (Milano)",
@@ -273423,7 +273423,6 @@ def prove_podcast():
     prova("...e quel che non lo e'", [None] * 5, [numero(d) for d in (
         "", "Nel Barattolo Podcast N° 3, con Anna Neri, si parla", "Barattolo Podcast N° 0, con Anna Neri",
         "Barattolo Podcast N° 3, con ", "Barattolo Podcast con Anna Neri")])
-    prova("la prima puntata vale anche senza riga", 1, numero("", "mDTgnyGyTQI")[0])
     prova("il titolo perde la coda che si legge gia' accanto",
           ["Il bello", "Il bello", "Prezzi | e poi", "Anna Neri"],
           [amb["_podcast_titolo"](t, "Anna Neri") for t in (
@@ -273439,7 +273438,7 @@ def prove_podcast():
     j = mini.index("/* ================ BARATTOLO PODCAST (31 dic 2026, #165)")
     blocco = mini[j:mini.index("/* ================ I CONSIGLIATI", j)]
     prova("nell'app nessun video e nessun ospite scritto a mano: arrivano dal server", [],
-          [x for x in list(clip) + ["Bimbati", "youtu.be"] if x in blocco])
+          [x for x in list(clip) + ["Bimbati", "Cavicchioli", "youtu.be"] if x in blocco])
     prova("in collaudo a mano YouTube non si chiede", True,
           "if not MODALITA_COLLAUDO:\n        _TASK_PODCAST" in pezzo("avvia_podcast"))
     prova("il lettore di YouTube nasce solo al tocco, e uscendo dalla pagina si spegne", (1, True, True),

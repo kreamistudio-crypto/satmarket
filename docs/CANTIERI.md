@@ -106336,5 +106336,5 @@ COSA. La linguetta «Podcast» accanto a Market, la pagina con l'ultima puntata 
 DECISO DA ANDREA. Linguetta seconda. Il logo della pagina è quello finale dei video: ₿arattolo bianco con la ₿ arancione, sotto PODCAST nero su bianco (il PODCAST arancione al neon no). La fascia sopra le linguette, @@FASCIA@@
 DECISO DAL CANTIERE. Una puntata nuova entra da sola con una riga nella descrizione su YouTube: niente rilascio per ogni uscita, e una non ancora uscita non ha niente da nessuna parte. La pagina dice che volti e voci sono cloni AI.
 SCARTATO. L'elenco scritto a mano nel codice (il repo è pubblico: una puntata si leggerebbe prima dell'uscita). Le copertine prese da YouTube dal telefono (Google vedrebbe chiunque apra la home). La card in «Da scoprire».
-RESTA. Nelle descrizioni delle puntate va aggiunta la riga (Andrea, su YouTube). Il trailer: il posto è la testa della pagina, si mette quando c'è.
+RESTA. Il trailer: il posto è la testa della pagina, si mette quando c'è.
 PROVATO. `collaudo_podcast` (server vero, YouTube di cartone: uscite, rimozioni, feed rotti), `prove_podcast`, con le rotture apposta; il feed vero dal container; le pagine in Chromium a 390 e 1366, chiaro e scuro, in inglese e tedesco. MAI: il feed letto dal VPS, il lettore di YouTube dentro Telegram, un telefono vero.

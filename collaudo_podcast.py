@@ -20,7 +20,7 @@ import time
 import collaudo_lnbits_muto as banco
 from collaudo_lnbits_muto import prova
 
-ALAN = "mDTgnyGyTQI"            # la prima puntata, uscita prima della riga
+ALAN = "mDTgnyGyTQI"            # la prima puntata, l'unica qui con la sua clip
 ORA = int(time.time())
 GIORNO = 86400
 YT = {"stato": 200, "voci": [], "senza_copertina": set(), "crudo": None}
@@ -114,7 +114,7 @@ def main():
     prova("...e delle sue immagini non si chiede niente", [], [u for u in CHIESTI if "/vi/" in u])
 
     print("\n2) la prima puntata, e la sua pagina")
-    YT["voci"].append(video(ALAN, 2, "Non ho niente | Alan Bimbati"))
+    YT["voci"].append(video(ALAN, 2, "Non ho niente | Alan Bimbati", "Barattolo Podcast N° 1, con Alan Bimbati"))
     giro()
     p = (puntate() or [{}])[0]
     prova("la N° 1 c'e', col suo ospite e il titolo senza la coda",
@@ -130,7 +130,7 @@ def main():
     prova("la clip fatta a mano si scarica, anche a pezzi",
           (200, 206), (codice(p["clip"]), c.get(p["clip"], headers={"Range": "bytes=0-99"}).status_code))
     prova("una che non c'e' no", [404] * 4, [codice(u) for u in (
-        "/assets/podcast/2.mp4", "/podcast/foto/2.webp", "/podcast/foto/0.webp", "/podcast/foto/1.jpg")])
+        "/assets/podcast/99.mp4", "/podcast/foto/2.webp", "/podcast/foto/0.webp", "/podcast/foto/1.jpg")])
     t = [c.get(u).text for u in ("/podcast", "/podcast/", "/sezione/podcast")]
     prova("/podcast apre la pagina col suo titolo, la stessa di /sezione/podcast",
           (True, True), ("<title>Barattolo Podcast" in t[0], t[0] == t[1] == t[2]))

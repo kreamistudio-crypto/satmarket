@@ -180296,12 +180296,9 @@ PODCAST_RIFOTO_S = 86400        # la copertina cambiata su YouTube, entro un gio
 PODCAST_RIGA = re.compile(
     r"\W*barattolo\s+podcast\s*,?\s*n\s*\.?\s*[°º]?\s*([1-9][0-9]{0,2})\b"
     r"\s*,?\s*con\s+(.+)", re.IGNORECASE)
-# La prima puntata e' uscita prima che la riga esistesse: finche' non c'e',
-# vale questa voce.
-PODCAST_SENZA_RIGA = {"mDTgnyGyTQI": (1, "Alan Bimbati")}
 # Le clip fatte a mano, 480x270 senza audio, in assets/podcast/. Una clip si
 # aggiunge SOLO a puntata uscita: questo file e' pubblico.
-CLIP_PODCAST = {"mDTgnyGyTQI": "1.mp4"}
+CLIP_PODCAST = {"mDTgnyGyTQI": "1.mp4", "tl5B3iyb_Uo": "2.mp4"}
 _TASK_PODCAST = None
 _PODCAST_DETTO = {"riga": ""}
 
@@ -180353,7 +180350,7 @@ def _podcast_numero(v: dict):
             ospite = " ".join(ospite.split()).strip(" .,;:")[:60]
             if ospite:
                 return int(m.group(1)), ospite
-    return PODCAST_SENZA_RIGA.get(v["video"])
+    return None
 
 
 def _podcast_titolo(titolo: str, ospite: str) -> str:
