@@ -23604,7 +23604,7 @@ def prove_barattolo_in_striscia():
     # e il banner installa c'e' il tutorial di $₿aratto, che col benvenuto
     # in corsa non parte
     prova("...e il tour parte alla sua chiusura", True,
-          "modaleTest(() => { tourBenvenuto(); tourSbarattoSePrimaVolta(); tourSezioniSePrimaVolta(); bannerInstallaPwa(); });" in mini)
+          "modaleTest(() => { tourBenvenuto(); tourSbarattoSePrimaVolta(); tourSezioniSePrimaVolta(); tourPodcastSePrimaVolta(); bannerInstallaPwa(); });" in mini)
     # (13 dic 2026, barattoletto) dopo $₿aratto c'e' il tutorial delle sezioni
     prova("...mai piu' a chi e' entrato, e una volta sola se non si sa", True,
           _mn.index("if (iscritto === true && !daNuovo) return finiscoModaleTest();")
@@ -66499,6 +66499,7 @@ LEVE_NEL_LIBRO = {
     "SBARATTO_TUTORIAL_ATTIVO": "Il tutorial di $₿aratto (preparato il 10 dicembre 2026",
     # (13 dic 2026, cantiere barattoletto) il tutorial delle sezioni, spento di serie
     "SEZIONI_TUTORIAL_ATTIVO": "Il tutorial delle sezioni (preparato il 13 dicembre 2026",
+    "PODCAST_TUTORIAL_ATTIVO": "Il tutorial del Podcast (dal 31 dicembre 2026",
     "P2P_ONCHAIN_CAUZIONE": "«Cauzione nel contanti on-chain (in Lightning)»",
     "P2P_ONCHAIN_CAUZIONE_SOLO_ADMIN": "«Cauzione on-chain solo ai moderatori»",
     "P2P_ONCHAIN_CAUZIONE_A_SCELTA": "«Cauzione di chi prende»",
@@ -277888,7 +277889,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     compra_ospite cassa_continua invito_sull_annuncio vetrina_paesi bandiera_card bz_estero annunci_tradotti
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sconto_carrello sbaratto_articolo pagina_sbaratto cashback_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_responsive sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro ordine_carrello id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi avviso_commissione incentivi_salvadanaio ricarica_salvadanaio barra_ferma incasso_premio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain metodi_in_cassa chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile mappa_sezioni feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio ramo_aste premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_canone woo_cassa woo_aggiorna mappa_unica
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sconto_carrello sbaratto_articolo pagina_sbaratto cashback_sbaratto tutorial_sbaratto tutorial_sezioni tutorial_podcast sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_responsive sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro ordine_carrello id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi avviso_commissione incentivi_salvadanaio ricarica_salvadanaio barra_ferma incasso_premio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain metodi_in_cassa chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile mappa_sezioni feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio ramo_aste premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_canone woo_cassa woo_aggiorna mappa_unica
     filtro_italiano import_spagna testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -280104,7 +280105,7 @@ console.log(JSON.stringify([t({}), t({salvadanaio: true}), t({chf: true})]));
     # (13 dic 2026) fra i due, il tutorial delle sezioni: parte solo se
     # questo non e' partito (la bandierina in comune, prove_tutorial_sezioni)
     prova("all'apertura dell'app parte DOPO il benvenuto e prima del banner installa", True,
-          "modaleTest(() => { tourBenvenuto(); tourSbarattoSePrimaVolta(); tourSezioniSePrimaVolta(); bannerInstallaPwa(); });" in mini)
+          "modaleTest(() => { tourBenvenuto(); tourSbarattoSePrimaVolta(); tourSezioniSePrimaVolta(); tourPodcastSePrimaVolta(); bannerInstallaPwa(); });" in mini)
     prova("e' uno strato del motore: la pila, la chiusura mirata e l'occhio sulla classe",
           [True, True, True],
           ["if (typeof tourSbInCorso !== 'undefined' && tourSbInCorso) p.push({t:'toursb', k:''});" in mini,
@@ -280128,7 +280129,7 @@ console.log(JSON.stringify([t({}), t({salvadanaio: true}), t({chf: true})]));
     _av = _fn_js(mini, "function avantiTourSb(){")
     prova("dall'ultima card si chiude e, a pagina a fuoco, parte il riflettore",
           True, "chiudiTourSb(() => {" in _av
-          and "avviaTour(tourSbTipo === 'sezioni' ? TAPPE_TOUR_SZ : tappeTourSb());" in _av)
+          and "tourSbTipo === 'sezioni' ? TAPPE_TOUR_SZ : tappeTourSb());" in _av)
     prova("le due tappe: il tasto nero della home e la cella solo vestita da $₿aratto",
           [True, True],
           ["trova: () => el('sbHome')" in mini,
@@ -280779,7 +280780,7 @@ def prove_tutorial_sezioni():
            'onclick="anteprimaTourSezioni()"' in mini])
 
     # --- 2) I TESTI APPROVATI (13 dic 2026, 20:39) -----------------------
-    pezzo = pezzo_js(mini, "let mySezioniTutorial = false;", "function montaTourSb(tipo){")
+    pezzo = pezzo_js(mini, "let mySezioniTutorial = false;", "let myPodcastTutorial = false;")
     for frase in ["Da oggi Barattolo ha<br><b>5 porte nuove</b>",
                   "Il Market resta dov\\'era.<br>In tutte c\\'è il deposito di garanzia.",
                   "Scopri ›",
@@ -280855,9 +280856,9 @@ def prove_tutorial_sezioni():
     # --- 4) IL VELO E' QUELLO DI $₿ARATTO, col suo tipo -------------------
     prova("montaTourSb sceglie card, apertura e tappe dal tipo, e il riflettore "
           "finale e' quello delle linguette", [True, True, True, True],
-          ["tourSbCarte = sz ? carteTourSz() : carteTourSb(o);" in mini,
-           "el('tourSbApre').innerHTML = sz ? apreTourSzHTML() : apreTourSbHTML(o);" in mini,
-           "avviaTour(tourSbTipo === 'sezioni' ? TAPPE_TOUR_SZ : tappeTourSb());" in mini,
+          ["sz ? carteTourSz() : carteTourSb(o);" in mini,
+           "sz ? apreTourSzHTML() : apreTourSbHTML(o);" in mini,
+           "tourSbTipo === 'sezioni' ? TAPPE_TOUR_SZ : tappeTourSb());" in mini,
            "el('sezLing').offsetParent) ? el('sezLing') : null," in pezzo])
 
     # --- 5) IL GIUDICE DELL'APERTURA, eseguito ---------------------------
@@ -280902,6 +280903,90 @@ console.log(JSON.stringify([
               "sezioni accese, dalla home senza fogli e con le linguette in vista; sennò "
               "niente e NESSUN timbro (si riprova alla volta dopo)",
               [[1, "tour_sezioni"]] + [[0, ""]] * 11, r)
+
+def prove_tutorial_podcast():
+    """IL TUTORIAL DEL PODCAST (31 dic 2026, #165, Andrea: «da oggi c'è la
+    sezione podcast», «in stile sbaratto»). Terzo tipo dello stesso velo: il
+    banco ESEGUE il giudice dell'apertura con le sue porte, e le card con la
+    puntata vera, senza puntate e con un nome di file storto."""
+    print("\n[il tutorial del Podcast: una volta, insieme alla sezione]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    src = open("server.py", encoding="utf-8").read()
+    cfg = open("config_esempio.py", encoding="utf-8").read()
+    prova("la leva PODCAST_TUTORIAL_ATTIVO e' ACCESA nel codice e nell'esempio, la spegne "
+          "solo False, arriva a /api/me e sta nel pannello", [True] * 6,
+          ["except ImportError:\n    PODCAST_TUTORIAL_ATTIVO = True\n" in src,
+           "PODCAST_TUTORIAL_ATTIVO = PODCAST_TUTORIAL_ATTIVO is not False" in src,
+           "\nPODCAST_TUTORIAL_ATTIVO = True\n" in cfg,
+           'profilo["podcast_tutorial"] = PODCAST_TUTORIAL_ATTIVO' in src,
+           '"PODCAST_TUTORIAL_ATTIVO", PODCAST_TUTORIAL_ATTIVO,' in src,
+           "myPodcastTutorial = me.podcast_tutorial === true;" in mini])
+    _cat = re.search(r"VISTI_NOTI = \(([^)]*)\)", src, re.S)
+    prova("il timbro «tour_podcast» e' nel catalogo del server", True,
+          bool(_cat) and '"tour_podcast"' in _cat.group(1))
+    prova("...parte per ultimo della fila, e l'anteprima sta in Amministrazione", [True, True],
+          ["tourSezioniSePrimaVolta(); tourPodcastSePrimaVolta();" in mini,
+           'onclick="anteprimaTourPodcast()"' in mini])
+    prova("il velo sceglie card, apertura e riflettore dal tipo", [True] * 4,
+          ["tourSbCarte = pd ? carteTourPd() :" in mini, "innerHTML = pd ? apreTourPdHTML() :" in mini,
+           "classList.toggle('tpd', pd)" in mini,
+           "avviaTour(tourSbTipo === 'podcast' ? TAPPE_TOUR_PD :" in mini])
+    corpo = pezzo_js(mini, "let myPodcastTutorial = false;", "function montaTourSb(tipo){")
+    prova("nessun ospite scritto a mano: la copertina e' dell'ultima puntata", [],
+          [x for x in ("Bimbati", "Cavicchioli", "youtu.be") if x in corpo])
+
+    banco = r"""
+let tourInCorso, tourP2PInCorso, testModaleInCorso, tourSbInCorso, macroSezioni, podcastPuntate = [];
+let VISTI, VISTA, FOGLIO, LING, MONTATI, TIMBRI, HINT;
+const hintAttivi = () => HINT;
+const hintDismesso = id => !!VISTI[id];
+const document = {querySelector: s => s === '.view.active' ? {id: VISTA} : s === '.sheet.open' ? FOGLIO : null};
+const el = id => id === 'sezLing' ? {querySelector: s => s === '[data-sez="podcast"]' ? LING : null} : null;
+const montaTourSb = t => { MONTATI.push(t); };
+const timbraVisto = id => { TIMBRI.push(id); };
+const SZ_IC = n => '/ic/' + n, podLogo = () => '<LOGO>', haptic = () => {}, go = () => {};
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+""" + corpo + r"""
+function caso(cambia){
+  myPodcastTutorial = true; tourInCorso = tourP2PInCorso = testModaleInCorso = tourSbInCorso = false;
+  macroSezioni = true; HINT = true; VISTI = {tour: 1}; VISTA = 'view-esplora'; FOGLIO = null;
+  LING = {offsetParent: {}}; MONTATI = []; TIMBRI = [];
+  if (cambia) cambia();
+  tourPodcastSePrimaVolta();
+  return MONTATI.concat(TIMBRI).join(',');
+}
+const figura = p => { podcastPuntate = p; return carteTourPd()[0].fig; };
+console.log(JSON.stringify([[
+  caso(),
+  caso(() => { VISTI.tour_sbaratto = VISTI.tour_sezioni = 1; }),
+  caso(() => { myPodcastTutorial = false; }),
+  caso(() => { HINT = false; }),
+  caso(() => { VISTI.tour_podcast = 1; }),
+  caso(() => { VISTI.sez_podcast = 1; }),
+  caso(() => { VISTI = {}; }),
+  caso(() => { tourInCorso = true; }),
+  caso(() => { tourP2PInCorso = true; }),
+  caso(() => { testModaleInCorso = true; }),
+  caso(() => { tourSbInCorso = true; }),
+  caso(() => { macroSezioni = false; }),
+  caso(() => { VISTA = 'view-p2p'; }),
+  caso(() => { FOGLIO = {}; }),
+  caso(() => { LING = null; }),
+  caso(() => { LING = {offsetParent: null}; })],
+  [figura([{foto: '/podcast/foto/2.webp'}, {foto: '/podcast/foto/1.webp'}]).includes('src="/podcast/foto/2.webp"'),
+   figura([]).includes('<img'), figura([{foto: '"><b>'}]).includes('<b>'), carteTourPd().length]]));
+"""
+    r = _node_banco(banco)
+    if r is None:
+        salta("il giudice del tutorial del Podcast", "node non c'e'")
+    else:
+        prova("IL GIUDICE: parte e timbra alla comparsa solo a leva accesa, coi suggerimenti accesi, mai "
+              "visto, linguetta mai toccata, benvenuto gia' visto, niente altro sul velo, dalla home e con "
+              "la linguetta in vista (senza puntate non c'e'); sennò niente e NESSUN timbro",
+              ["podcast,tour_podcast"] * 2 + [""] * 14, r[0])
+        prova("la prima card ha la copertina dell'ultima puntata, senza puntate resta il fondo, e un "
+              "indirizzo storto non esce dall'attributo", [True, False, False, 2], r[1])
+
 
 def prove_amazon_barattozon():
     """AMAZON COL PREZZO BARATTOZON (7 dic 2026, cantiere amazon-link; dall'8
@@ -285721,7 +285806,7 @@ def main():
     prove_bz_passi_garanzia,
     prove_amazon_barattozon,
     prove_tutorial_sbaratto,
-    prove_tutorial_sezioni, prove_sezioni_solo_moderatori, prove_quaderno_e_targa,
+    prove_tutorial_sezioni, prove_tutorial_podcast, prove_sezioni_solo_moderatori, prove_quaderno_e_targa,
     prove_sezioni_pc, prove_sezioni_responsive, prove_sezioni_sats_toggle, prove_vendi_ordini_pc,
     prove_niente_bitsa,
     prove_salvadanaio,

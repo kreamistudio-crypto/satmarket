@@ -48824,6 +48824,14 @@ try:
     PODCAST_ATTIVO = PODCAST_ATTIVO is not False
 except ImportError:
     PODCAST_ATTIVO = True
+# ...e il suo tutorial all'apertura dell'app («Da oggi c'è Barattolo
+# Podcast»), UNA volta sola. ACCESO di serie: esce insieme alla sezione, e
+# senza puntate o senza linguette non parte.
+try:
+    from config import PODCAST_TUTORIAL_ATTIVO
+    PODCAST_TUTORIAL_ATTIVO = PODCAST_TUTORIAL_ATTIVO is not False
+except ImportError:
+    PODCAST_TUTORIAL_ATTIVO = True
 
 
 def sezioni_nuove_per(tg_id) -> tuple:
@@ -61301,6 +61309,14 @@ def _leve_stato():
                   acceso="chi apre l'app trova una volta sola le card di "
                          "B&B, Libri, Motori, Lavoro e Gift card, poi il "
                          "riflettore sulle linguette",
+                  spento="il tutorial non parte; i moderatori lo vedono "
+                         "con «Anteprima» in Amministrazione"),
+            # IL TUTORIAL DEL PODCAST (31 dic 2026, #165)
+            _leva("Tutorial «Da oggi c'è Barattolo Podcast» all'apertura",
+                  "PODCAST_TUTORIAL_ATTIVO", PODCAST_TUTORIAL_ATTIVO,
+                  acceso="chi apre l'app trova una volta sola la "
+                         "presentazione del podcast, poi il riflettore "
+                         "sulla linguetta",
                   spento="il tutorial non parte; i moderatori lo vedono "
                          "con «Anteprima» in Amministrazione"),
             # L'INTERVALLO NELLE MONETE (7 dic 2026, cantiere range-monete)
@@ -88865,6 +88881,8 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # ...e quello delle sezioni sopra il Market (13 dic 2026, cantiere
     # barattoletto): la sua leva, spenta di serie
     profilo["sezioni_tutorial"] = SEZIONI_TUTORIAL_ATTIVO is True
+    # ...e quello del Podcast (31 dic 2026, #165): acceso di serie
+    profilo["podcast_tutorial"] = PODCAST_TUTORIAL_ATTIVO
     # ...e il video tutorial su YouTube (14 dic 2026, cantiere
     # tutorial-youtube): il riquadro delle notizie lo offre sotto i tasti
     profilo["tutorial_video"] = (
@@ -92341,6 +92359,8 @@ VISTI_NOTI = ("tour", "tour_p2p", "cartello", "notizie", "condcat", "checklistvi
               "tour_sbaratto",
               # il tutorial delle sezioni all'apertura, 13 dic 2026: una volta
               "tour_sezioni",
+              # il tutorial del Podcast all'apertura, 31 dic 2026: una volta
+              "tour_podcast",
               # le sezioni sopra il Market, 13 dic 2026: il pallino «Nuovo»
               # di ogni linguetta (via al primo tocco) e il saltello, una volta
               "sez_bnb", "sez_libri", "sez_motori", "sez_lavoro", "sez_gift",

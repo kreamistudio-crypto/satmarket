@@ -18042,6 +18042,25 @@ body.ospite #view-profilo .grp:not(#grpSupporto),body.ospite #profiloTestata,bod
   /* ₿ottega: la parete degli attrezzi, che sta in basso nella foto */
   #tourSb .giro-fig.tsz-fig.tsz-lavoro{background-position:50% 64%}
   #tourSb.tsz .giro-testo{padding-bottom:10px}
+  /* il tutorial del Podcast (31 dic 2026, #165): lo stesso velo, col nero,
+     il logo e lo studio della sua pagina */
+  #tourSb.tpd .tsb-apre{background:radial-gradient(420px 300px at 50% 30%,rgba(255,150,40,.2),transparent 70%),
+    linear-gradient(180deg,rgba(6,7,8,.88),rgba(5,6,7,.98))}
+  .tpd-studio{display:block;width:min(560px,calc(100% + 44px));max-width:none;flex:none;margin:0 -22px;aspect-ratio:16/9;object-fit:cover;
+    --su:linear-gradient(180deg,transparent 0,#000 22%,#000 78%,transparent 100%);--lati:linear-gradient(90deg,transparent 0,#000 12%,#000 88%,transparent 100%);
+    -webkit-mask-image:var(--su),var(--lati);-webkit-mask-composite:source-in;mask-image:var(--su),var(--lati);mask-composite:intersect}
+  .tsb-apre h1 .pd-logo{display:flex;margin-top:10px}
+  .tsb-apre h1 .pd-logo .lockup{font-size:52px}
+  .tsb-apre h1 .pd-logo svg{margin-top:4px}
+  /* intera: la copertina ha le sue parole, e il play sta nell'angolo come nella pagina */
+  #tourSb .giro-fig.tpd-fig{background-color:#0B0E10;aspect-ratio:16/9}
+  #tourSb.tpd .giro-salta{background:rgba(0,0,0,.55)}
+  .tpd-fig .pd-play{right:18px;bottom:16px;width:52px;height:52px;animation:tpdBatte 1.8s ease-in-out infinite}
+  @keyframes tpdBatte{0%,100%{box-shadow:0 0 0 6px rgba(255,138,0,.3)}50%{box-shadow:0 0 0 13px rgba(255,138,0,.12)}}
+  /* la sedia vuota, da vicino: la luce la indica */
+  #tourSb .giro-fig.tpd-sedia{background-size:auto 165%;background-position:100% 62%}
+  .tpd-sedia::after{content:"";position:absolute;inset:0;
+    background:radial-gradient(34% 62% at 76% 56%,rgba(255,159,46,.34),transparent 72%)}
   html.p2p-sfocata #app > .view.active,
   html.p2p-sfocata #app > nav{filter:blur(4px);will-change:filter}
   html.p2p-a-fuoco #app > .view.active,
@@ -20811,20 +20830,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'efea1dd337';
+const LINGUA_VER = '8f1aa228f8';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'd06c04c26a';
+const LINGUA_VER_ES = 'bab115781a';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '6abfedd5eb';
-const LINGUA_VER_FR = 'a3f560aca0';
+const LINGUA_VER_DE = '3e75447a61';
+const LINGUA_VER_FR = 'b60ad862bb';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -46551,7 +46570,7 @@ function anteprimaTourSbaratto(){
    a leva spenta (SEZIONI_TUTORIAL_ATTIVO, spenta di serie) solo
    l'anteprima di Amministrazione, che non timbra. */
 let mySezioniTutorial = false;      // la leva, da /api/me
-let tourSbTipo = 'sbaratto';        // 'sbaratto' | 'sezioni': chi sta sul velo
+let tourSbTipo = 'sbaratto';        // 'sbaratto' | 'sezioni' | 'podcast': chi sta sul velo
 /* il nome di brand con la ₿ arancio del logo, come nelle pagine */
 function nomeTourSz(k){
   return k === 'bnb' ? 'B&amp;' + SZ_BM + 'arattolo'
@@ -46618,15 +46637,68 @@ function anteprimaTourSezioni(){
   go('esplora');
   montaTourSb('sezioni');
 }
+/* IL TUTORIAL DEL PODCAST (31 dic 2026, #165; Andrea: «quando lo attiviamo
+   … da oggi c'è la sezione podcast e spieghi cosa succede», «in stile
+   sbaratto, non il tutorial a video»). Lo stesso velo, terzo tipo: l'apertura
+   con lo studio e il logo della pagina, due card (l'ultima puntata vera, la
+   sedia vuota) e il riflettore sulla linguetta. Una volta sola, timbro
+   `tour_podcast` alla comparsa. ACCESO di serie, esce con la sezione: lo
+   spegne PODCAST_TUTORIAL_ATTIVO. */
+let myPodcastTutorial = false;      // la leva, da /api/me
+const linguettaPodcast = () => macroSezioni ? el('sezLing')?.querySelector('[data-sez="podcast"]') || null : null;
+function carteTourPd(){
+  const u = podcastPuntate[0];
+  return [
+    {chi: 'guarda', eti: 'Le puntate', tit: 'Tocchi una puntata<br>e parte subito.',
+     fig: '<div class="giro-fig tpd-fig">' + (u && u.foto ? '<img src="' + esc(u.foto) + '" alt="" onerror="this.remove()">' : '') + '<i class="pd-play"></i></div>',
+     corpo: '<p class="tsb-p">La guardi qui, senza uscire da Barattolo.</p>'
+       + '<p class="tsb-nota">🎙️ Le puntate nuove arrivano da sole.</p>'},
+    {chi: 'ospite', eti: 'La sedia vuota', tit: 'Il prossimo ospite<br>potresti essere tu.',
+     fig: '<div class="giro-fig tpd-fig tpd-sedia" style="background-image:url(' + SZ_IC('podcast') + ')"></div>',
+     corpo: '<p class="tsb-p">In fondo alla pagina tocchi «Scrivi un commento su YouTube» e ci dici di cosa parleresti.</p>'}];
+}
+function apreTourPdHTML(){
+  return '<button class="giro-salta" onclick="chiudiTourSb()">Salta</button>'
+    + '<img class="tpd-studio" src="' + SZ_IC('podcast') + '" alt="" onerror="this.remove()">'
+    + '<div class="tsb-kick">NOVITÀ</div>'
+    + '<h1>Da oggi c\'è' + podLogo() + '</h1>'
+    + '<p>Bitcoin, soldi e privacy: AndreAI e un ospite, uno di fronte all\'altro.</p>'
+    + '<div class="tsb-chi"><span>🤖 Volti e voci sono cloni AI</span></div>'
+    + '<button class="btn orange" onclick="carteTourSbVia()">Scopri come ›</button>';
+}
+const TAPPE_TOUR_PD = [
+  { trova: linguettaPodcast, testo: '👆 Lo trovi qui, accanto a Market. Buona visione!' }];
+/* ALL'APERTURA, ultimo della fila: chi vede oggi il benvenuto o un altro
+   tutorial trova questo alla volta dopo. Chi ha gia' toccato la linguetta sa
+   gia' che c'e': niente */
+function tourPodcastSePrimaVolta(){
+  if (myPodcastTutorial !== true || !hintAttivi() || hintDismesso('tour_podcast') || hintDismesso('sez_podcast')) return;
+  if (tourInCorso || tourP2PInCorso || testModaleInCorso || tourSbInCorso) return;
+  if (!hintDismesso('tour')) return;
+  if (document.querySelector('.view.active')?.id !== 'view-esplora') return;
+  if (document.querySelector('.sheet.open')) return;
+  const l = linguettaPodcast();
+  if (!l || l.offsetParent === null) return;
+  montaTourSb('podcast');
+  timbraVisto('tour_podcast');
+}
+/* L'ANTEPRIMA DEI MODERATORI (Amministrazione): senza timbro */
+function anteprimaTourPodcast(){
+  haptic();
+  if (tourInCorso || tourP2PInCorso || tourSbInCorso) return;
+  go('esplora');
+  montaTourSb('podcast');
+}
 function montaTourSb(tipo){
   const o = chiTourSb();
-  tourSbTipo = tipo === 'sezioni' ? 'sezioni' : 'sbaratto';
-  const sz = tourSbTipo === 'sezioni';
+  tourSbTipo = tipo === 'sezioni' || tipo === 'podcast' ? tipo : 'sbaratto';
+  const sz = tourSbTipo === 'sezioni', pd = tourSbTipo === 'podcast';
   tourSbInCorso = true;
-  tourSbCarte = sz ? carteTourSz() : carteTourSb(o);
-  el('tourSb').classList.toggle('tsz', sz);
-  el('tourSb').setAttribute('aria-label', sz ? 'Da oggi Barattolo ha 5 porte nuove' : 'Da oggi c\'è $₿aratto');
-  el('tourSbApre').innerHTML = sz ? apreTourSzHTML() : apreTourSbHTML(o);
+  tourSbCarte = pd ? carteTourPd() : sz ? carteTourSz() : carteTourSb(o);
+  el('tourSb').classList.toggle('tsz', sz || pd);
+  el('tourSb').classList.toggle('tpd', pd);
+  el('tourSb').setAttribute('aria-label', pd ? 'Da oggi c\'è Barattolo Podcast' : sz ? 'Da oggi Barattolo ha 5 porte nuove' : 'Da oggi c\'è $₿aratto');
+  el('tourSbApre').innerHTML = pd ? apreTourPdHTML() : sz ? apreTourSzHTML() : apreTourSbHTML(o);
   el('tourSbNastro').innerHTML = tourSbCarte.map(c =>
     '<div class="giro-card">' + c.fig + '<div class="giro-testo"><div class="tsb-eti">' + c.eti + '</div>'
     + '<h3 class="tsb-tit">' + c.tit + '</h3>' + c.corpo + '</div></div>').join('');
@@ -46674,7 +46746,7 @@ function avantiTourSb(){
   haptic();
   chiudiTourSb(() => {
     if (document.querySelector('.view.active')?.id !== 'view-esplora') go('esplora');
-    avviaTour(tourSbTipo === 'sezioni' ? TAPPE_TOUR_SZ : tappeTourSb());
+    avviaTour(tourSbTipo === 'podcast' ? TAPPE_TOUR_PD : tourSbTipo === 'sezioni' ? TAPPE_TOUR_SZ : tappeTourSb());
   });
 }
 function tastoTourSb(e){
@@ -85470,6 +85542,8 @@ async function loadAdminStats(){
         title="Il tutorial «Da oggi c'è $₿aratto» com'è, anche a leva spenta: non lo segna come visto.">🐷 Anteprima del tutorial $₿aratto</button>
       <button class="btn ghost" style="margin-top:10px" onclick="anteprimaTourSezioni()"
         title="Il tutorial «5 porte nuove» delle sezioni com'è, anche a leva spenta: non lo segna come visto.">🚪 Anteprima del tutorial delle sezioni</button>
+      <button class="btn ghost" style="margin-top:10px" onclick="anteprimaTourPodcast()"
+        title="Il tutorial «Da oggi c'è Barattolo Podcast» com'è, anche a leva spenta: non lo segna come visto.">🎙️ Anteprima del tutorial Podcast</button>
       <button class="btn ghost" style="margin-top:10px" onclick="trattamiDaNuovo()"
         title="Azzera le dismissioni degli hint su questo dispositivo: il cartello del rodaggio, il tour di benvenuto e la checklist tornano come alla prima visita. Annunci, ordini e profilo non si toccano.">🧽 Trattami da nuovo — riarma gli hint</button>`)}`;
     if (el('grpAdmin')) el('grpAdmin').style.display = '';
@@ -167740,6 +167814,7 @@ async function avvia(){
     myBzAmazon = me.bz_amazon === true;
     mySbarattoTutorial = me.sbaratto_tutorial === true;
     mySezioniTutorial = me.sezioni_tutorial === true;
+    myPodcastTutorial = me.podcast_tutorial === true;
     /* ...e il video tutorial su YouTube (14 dic 2026): solo un https:// */
     myTutorialVideo = /^https:\/\//.test(me.tutorial_video || '') ? me.tutorial_video : '';
     myTutorialPost = FORMA_POST_CANALE.test(me.tutorial_post || '') ? me.tutorial_post : '';
@@ -168281,7 +168356,7 @@ async function avvia(){
     apriAppNegozioDaUrl();
     /* Il cartello del rodaggio ha la precedenza su tutti: il tour
        one-shot (e poi il banner installa) partono alla sua chiusura */
-    modaleTest(() => { tourBenvenuto(); tourSbarattoSePrimaVolta(); tourSezioniSePrimaVolta(); bannerInstallaPwa(); });
+    modaleTest(() => { tourBenvenuto(); tourSbarattoSePrimaVolta(); tourSezioniSePrimaVolta(); tourPodcastSePrimaVolta(); bannerInstallaPwa(); });
   } catch (e) {
     /* UN ERRORE NON E' UN'USCITA (19 ott 2026, cantiere logout-apk): fino
        a ieri QUALUNQUE eccezione di questo blocco — anche un intoppo del
