@@ -222,6 +222,7 @@
   "Foto successiva": "Photo suivante",
   "Vai alla foto {}": "Aller à la photo {}",
   "Foto a tutto schermo": "Photo en plein écran",
+  "A tutto schermo": "Plein écran",
   "Descrizione": "Description",
   "Apri su {}": "Ouvrir sur {}",
   "— al momento non c'è nessun pezzo disponibile": "— aucun exemplaire disponible pour le moment",

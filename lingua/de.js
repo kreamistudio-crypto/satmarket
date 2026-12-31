@@ -221,6 +221,7 @@
   "Foto successiva": "Nächstes Foto",
   "Vai alla foto {}": "Zu Foto {}",
   "Foto a tutto schermo": "Foto im Vollbild",
+  "A tutto schermo": "Vollbild",
   "Descrizione": "Beschreibung",
   "Apri su {}": "Auf {} öffnen",
   "— al momento non c'è nessun pezzo disponibile": "— im Moment ist kein Stück verfügbar",

@@ -230,6 +230,7 @@
   "Foto successiva": "Next photo",
   "Vai alla foto {}": "Go to photo {}",
   "Foto a tutto schermo": "Full-screen photo",
+  "A tutto schermo": "Full screen",
   "Descrizione": "Description",
   "Apri su {}": "Open on {}",
   "— al momento non c'è nessun pezzo disponibile": "— no piece is available at the moment",

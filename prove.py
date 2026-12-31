@@ -273489,6 +273489,57 @@ console.log(JSON.stringify(R));
         prova("una voce storta non entra", (0, 0), (r.get("storte"), r.get("testo")))
         prova("titolo e ospite non portano markup nella pagina", True, r.get("pulita"))
 
+    # --- a tutto schermo col tasto nostro: le funzioni vere, pagina di cartone ---
+    prova("il tasto di YouTube e' tolto, il nostro c'e', ed e' uno strato che l'indietro chiude",
+          (True, True, True, True),
+          ("&fs=0'" in _fn_js(mini, "function podcastAccendi("),
+           "b.onclick = podcastAllarga" in _fn_js(mini, "function podcastAccendi("),
+           "p.push({t:'pod', k:''})" in _fn_js(mini, "function navPila("),
+           "if (s.t==='pod')  return podcastStringi();" in _fn_js(mini, "function navChiudiStrato(")))
+    r = _node_banco("""
+const cl = () => { const s = new Set(); return {add: x => s.add(x), remove: x => s.delete(x), contains: x => s.has(x)}; };
+const card = {style: {}, offsetHeight: 300}, cop = {classList: cl(), closest: () => card}, velo = {classList: cl()};
+let c = cop, chiesti = 0, usciti = 0, indietro = 0, tg = null, rifiuta = false;
+const el = () => velo, haptic = () => {}, navIndietro = () => { indietro++; podcastStringi(); };
+const document = {fullscreenEnabled: true, fullscreenElement: null, body: {classList: cl()},
+  querySelector: q => q === '.pd-cop.grande' ? (cop.classList.contains('grande') ? cop : null) : c,
+  exitFullscreen: () => { usciti++; document.fullscreenElement = null; return Promise.resolve(); },
+  documentElement: {requestFullscreen: () => { chiesti++; if (rifiuta) return Promise.reject(new Error('no')); document.fullscreenElement = {}; return Promise.resolve(); }}};
+"""
+        + "let podPieno = false;\n" + re.search(r"const podInGrande = .*?;\n", mini).group(0)
+        + "".join(_fn_js(mini, f) for f in ("function podcastAllarga(", "function podcastStringi(", "function podPienoFinito("))
+        + """
+const stato = () => [cop.classList.contains('grande'), velo.classList.contains('open'), document.body.classList.contains('pod-grande'), card.style.minHeight || ''];
+(async () => {
+const R = {};
+c = null; podcastAllarga(); R.spento = [stato(), chiesti]; c = cop;
+podcastAllarga(); podcastAllarga(); R.aperto = [stato(), chiesti];
+podcastStringi(); podcastStringi(); R.chiuso = [stato(), usciti];
+rifiuta = true; podcastAllarga(); await new Promise(f => setTimeout(f)); R.rifiuto = [stato(), podPieno];
+podPienoFinito(); R.resta = [stato()[0], indietro]; podcastStringi();
+let tgc = 0, tge = 0;
+tg = {initData: 'x', isFullscreen: false, isVersionAtLeast: () => true, requestFullscreen(){ tgc++; tg.isFullscreen = true; }, exitFullscreen(){ tge++; tg.isFullscreen = false; }};
+podcastAllarga(); podcastStringi(); R.telegram = [tgc, tge, chiesti];
+tg.isFullscreen = true; podcastAllarga(); podcastStringi(); R.gia = [tgc, tge, tg.isFullscreen];
+tg.isFullscreen = false; podcastAllarga(); tg.isFullscreen = false; podPienoFinito(); R.tasti = [stato()[0], indietro, tge];
+tg.isFullscreen = false; tg.isVersionAtLeast = () => false; podcastAllarga(); R.vecchio = [stato()[0], tgc];
+console.log(JSON.stringify(R));
+})();
+""")
+    if r is None:
+        salta("la puntata a tutto schermo", "node non installato")
+    else:
+        su, giu = [True, True, True, "300px"], [False, False, False, ""]
+        prova("senza un video acceso non si apre niente", [giu, 0], r.get("spento"))
+        prova("il tocco apre e chiede lo schermo una volta sola", [su, 1], r.get("aperto"))
+        prova("chiudendo torna tutto com'era, e lo schermo intero si lascia", [giu, 1], r.get("chiuso"))
+        prova("se il browser dice di no il video resta grande lo stesso", [su, False], r.get("rifiuto"))
+        prova("...e uno schermo intero non nostro che finisce non lo chiude", [True, 0], r.get("resta"))
+        prova("in Telegram lo si chiede a Telegram, e si lascia chiudendo", [1, 1, 2], r.get("telegram"))
+        prova("uscito coi tasti di Telegram, il video torna al suo posto", [False, 1, 1], r.get("tasti"))
+        prova("se Telegram era gia' a tutto schermo ci resta", [1, 1, True], r.get("gia"))
+        prova("un Telegram vecchio: grande quanto la finestra", [True, 2], r.get("vecchio"))
+
 
 def prove_natale():
     """LA HOME DI NATALE (8 dic 2026, cantiere natale, Andrea: «mi prepari
