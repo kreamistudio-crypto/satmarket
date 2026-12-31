@@ -2566,3 +2566,9 @@ frase: «Info P2P» e «Il pagamento protetto» sono più corte: c'è quello che
 dove: Profilo → Aiuto → «📖 Guide e novità»; «Leggi tutto» in «Info P2P» e in «Il pagamento protetto».
 leva: nessuna
 pubblico: no
+
+## 2026-12-31 · tappo-sul-sito
+frase: Sul sito di Barattolo c'è Tappo in basso a destra: tocchi il logo e gli chiedi come funziona, anche senza accesso, e ti porta alla pagina giusta.
+dove: Il sito aperto dal browser, logo di Tappo in basso a destra → la chat, i tasti «Vai a…» e «🙋 Scrivi a una persona».
+leva: ASSISTENTE_SITO_ATTIVO spenta di serie
+pubblico: sì

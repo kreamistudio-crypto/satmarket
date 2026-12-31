@@ -18380,6 +18380,50 @@ body.ospite #view-profilo .grp:not(#grpSupporto),body.ospite #profiloTestata,bod
   .test-card .btn{margin-top:14px}
 
   /* ---------- modale pagamento ---------- */
+  /* TAPPO SUL SITO (#166): il logo in basso a destra e la sua chat, solo
+     nel browser. z-index 39: sopra la barra in basso (30), SOTTO fogli e
+     veli (40 in su), cosi' un pagamento non lo trova mai davanti */
+  #tappoFab,#tappoChat{position:fixed;right:12px;z-index:39;display:none;
+    bottom:calc(var(--tappo-su,0px) + 12px + env(safe-area-inset-bottom))}
+  html.con-tappo #tappoFab{display:block}
+  html.con-tappo.tappo-scrivi:not(.tappo-aperto) #tappoFab{display:none}
+  #tappoFab{width:58px;height:58px;padding:0;border-radius:50%;border:2px solid var(--sats);
+    background:#000;cursor:pointer;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+  #tappoFab img{display:block;width:100%;height:100%;object-fit:cover}
+  /* in fondo alle pagine resta lo spazio per scorrere via da sotto il logo */
+  html.con-tappo .view.active::after{content:"";display:block;height:76px}
+  #tappoChat{width:min(380px,calc(100vw - 24px));flex-direction:column;overflow:hidden;
+    height:min(560px,calc(100dvh - var(--tappo-su,0px) - 150px));
+    margin-bottom:68px;background:var(--card);color:var(--ink);
+    border:1.5px solid var(--field-line);border-radius:18px;box-shadow:0 12px 34px rgba(0,0,0,.35)}
+  html.con-tappo.tappo-aperto #tappoChat{display:flex}
+  /* con la tastiera su il logo si toglie e la chat prende il suo posto */
+  html.con-tappo.tappo-aperto.tappo-tastiera #tappoFab{display:none}
+  html.con-tappo.tappo-tastiera #tappoChat{margin-bottom:0;
+    height:min(560px,calc(var(--tappo-alta,100dvh) - 20px))}
+  .tappo-testa{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line)}
+  .tappo-testa > div{flex:1;min-width:0}
+  .tappo-testa b{display:block;font-size:16px}
+  .tappo-testa small{display:block;font-size:11.5px;color:var(--muted);line-height:1.3}
+  #tappoChiudi{border:0;background:var(--chip-bg);color:var(--ink);border-radius:50%;
+    width:34px;height:34px;flex:none;font-size:18px;cursor:pointer}
+  #tappoFila{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:10px 12px;
+    display:flex;flex-direction:column;gap:8px}
+  .tappo-msg{max-width:88%;align-self:flex-start;padding:8px 11px;border-radius:14px;
+    background:var(--chip-bg);font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+  .tappo-msg p{margin:0;white-space:pre-wrap}
+  .tappo-msg.io{align-self:flex-end;background:var(--ink);color:var(--on-ink)}
+  .tappo-tasto{display:block;width:100%;margin-top:7px;padding:8px 10px;border-radius:999px;
+    border:1.5px solid var(--sats);background:var(--card);color:var(--ink);
+    font:inherit;font-weight:800;font-size:13px;text-align:center;text-decoration:none;cursor:pointer}
+  #tappoModulo{display:flex;gap:8px;padding:8px 12px 4px}
+  #tappoCampo{flex:1;min-width:0;border:1.5px solid var(--field-line);background:var(--card);
+    color:var(--ink);border-radius:999px;padding:9px 13px;font:inherit;font-size:16px}
+  #tappoInvia{border:0;border-radius:999px;background:var(--sats);color:#1a1206;
+    font:inherit;font-weight:800;padding:0 15px;cursor:pointer}
+  #tappoInvia:disabled{opacity:.5}
+  #tappoPersona{display:block;text-align:center;padding:4px 12px 9px;font-size:12.5px;
+    font-weight:700;color:var(--ink-soft)}
   .sheet-bg{position:fixed;inset:0;background:rgba(20,20,22,.5);z-index:40;display:none}
   .sheet-bg.open{display:block;animation:fadein .15s}
   /* Il foglio SCORRE quando il contenuto eccede (ago 2026, dal campo:
@@ -20897,20 +20941,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'b80ec104d0';
+const LINGUA_VER = '0052ec6d80';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '5a8004a986';
+const LINGUA_VER_ES = '90464bd2a4';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '3726ea53df';
-const LINGUA_VER_FR = '0de3cad24c';
+const LINGUA_VER_DE = '18ef4a0f53';
+const LINGUA_VER_FR = '840266fe60';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -22802,6 +22846,7 @@ document.getElementById('cartello')?.remove();</script>
              di mezz'ora solo in RAM; il nome lo vede una persona solo
              se si tocca «Parla con una persona». -->
         <li><span class="em">💬</span><b>L'assistente del bot</b>, quando è acceso: se scrivi una domanda al bot, la domanda e le ultime battute della conversazione arrivano ad <b>Anthropic</b>, l'azienda dell'intelligenza artificiale che ti risponde, insieme alle nostre guide — <b>mai il tuo nome, il tuo account né i tuoi ordini</b>. Anthropic non usa questi testi per addestrare i suoi modelli. Noi le conversazioni <b>non le salviamo</b>: il server ricorda le ultime battute per mezz'ora, solo in memoria, poi spariscono. Se tocchi «🙋 Parla con una persona», la tua ultima domanda arriva ai moderatori insieme al tuo nome Telegram.</li>
+        <li><span class="em">🫙</span><b>Tappo sul sito</b>, quando è acceso: quello che scrivi nella chat in basso a destra arriva ad <b>Anthropic</b> con le nostre guide, anche qui senza il tuo nome né i tuoi ordini. La conversazione resta nella scheda del browser e se ne va quando la chiudi; noi non la salviamo. Per non far consumare tutto a una persona sola, contiamo le domande per indirizzo IP, solo in memoria e per un giorno.</li>
         <li><span class="em">💱</span><b>Il cambio euro/bitcoin</b>, che chiediamo noi una volta al minuto e non il tuo browser: così nessun terzo sa che stai guardando un prezzo.</li>
       </ul>
 
@@ -27091,6 +27136,25 @@ document.getElementById('cartello')?.remove();</script>
     </div>
   </div>
   <div id="attesaOverlay"><div class="attesa-card"><span class="attesa-anello"></span><span class="attesa-spunta" aria-hidden="true">✓</span> <span id="attesaTesto">Invio sats in corso…</span></div></div>
+</div>
+
+<!-- TAPPO SUL SITO (#166): fuori da #app; lo accende `tappoSitoAvvia`,
+     solo nel browser e solo se il server dice che e' acceso -->
+<button type="button" id="tappoFab" aria-label="Chiedi a Tappo" title="Chiedi a Tappo"
+        aria-expanded="false" aria-controls="tappoChat" onclick="tappoSitoApri()"><img
+        src="/assets/stradina/tappo-pedina.webp" alt=""></button>
+<div id="tappoChat" role="dialog" aria-labelledby="tappoTitolo">
+  <div class="tappo-testa">
+    <div><b id="tappoTitolo" translate="no">Tappo</b><small>Assistente automatico: è un'intelligenza artificiale, può sbagliare.</small></div>
+    <button type="button" id="tappoChiudi" aria-label="Chiudi la chat" onclick="tappoSitoChiudi()">×</button>
+  </div>
+  <div id="tappoFila" aria-live="polite"></div>
+  <form id="tappoModulo" onsubmit="event.preventDefault();tappoSitoManda()">
+    <input id="tappoCampo" type="text" maxlength="1500" autocomplete="off"
+           aria-label="Scrivi la tua domanda" placeholder="Scrivi la tua domanda">
+    <button type="submit" id="tappoInvia">Invia</button>
+  </form>
+  <a id="tappoPersona" href="https://t.me/barattolostore?direct" target="_blank" rel="noopener">🙋 Scrivi a una persona</a>
 </div>
 
 <script>
@@ -93805,6 +93869,7 @@ async function esciWeb(){
   try { await fetch(`${API_BASE}/logout`, {method:'POST',
     headers: tg?.initData ? {'X-Tg-Init-Data': authHdr()} : {}}); } catch(e){}
   if (typeof miniAccount === 'function' && miniAccount()) { scriviContoMini(''); CONTO_MINI = ''; }
+  try { tappoSitoScorda(); } catch(e){}
   navDaCapo(); location.reload();
 }
 
@@ -93859,6 +93924,201 @@ function apriTappo(){
   }
   window.open(tappoLink, '_blank', 'noopener');
 }
+/* ---------------- TAPPO SUL SITO (#166) ----------------
+   La chat in basso a destra, solo nel sito aperto dal browser (dentro
+   Telegram e nell'app installata c'e' gia' il resto). Il motore e' quello
+   del bot, sul server; qui si disegna e basta. Quel che scrivono la
+   persona e l'intelligenza artificiale va SOLO in textContent. La
+   conversazione sta in sessionStorage: dura quanto la scheda. */
+const TAPPO_CHIAVE = 'tappoChat';
+const TAPPO_MAX_MESSAGGI = 40;
+/* le sezioni che Tappo puo' offrire: chiave -> [testo del tasto, gesto].
+   Quel che il server manda e non sta qui non diventa un tasto */
+const TAPPO_VAI = {
+  esplora:   ['Vai alla vetrina', () => vaiEsplora()],
+  vendi:     ['Vai a Vendi', () => go('vendi')],
+  ordini:    ['Vai agli Ordini', () => go('affari')],
+  profilo:   ['Vai al Profilo', () => go('profilo')],
+  p2p:       ['Vai al P2P', () => vaiP2P()],
+  swap:      ['Apri lo Swap', () => toccaSwap()],
+  sicurezza: ['Leggi la pagina Sicurezza', () => apriSicurezza('')],
+  privacy:   ['Leggi la pagina Privacy', () => apriPrivacy('')],
+};
+const TAPPO_ERRORI = {
+  piano: 'Troppe domande in poco tempo: riprova fra un minuto.',
+  limite_persona: 'Per oggi ho risposto a tutte le domande che potevo. Scrivi a una persona.',
+  limite_giorno: 'Per oggi ho già risposto a tante domande. Scrivi a una persona.',
+  ai_non_risponde: 'In questo momento non riesco a rispondere. Riprova fra poco o scrivi a una persona.',
+};
+/* le barre ferme in fondo allo schermo: il logo ci sta sopra */
+const TAPPO_BARRE = 'nav,#barraCompra,#barraPacco,.vendi-piede,#view-acquisto .ctrl-fondo,.szq-piede,.caccia-appiccicato,#negozioRientra';
+let tappoMessaggi = [], tappoOccupato = false, tappoContatto = '', tappoGiro = 0;
+
+/* PURA: quel che si rilegge dalla scheda, ripulito (niente di storto
+   arriva al disegno) */
+function tappoSitoLeggi(testo){
+  let v;
+  try { v = JSON.parse(testo || '[]'); } catch(e) { return []; }
+  return (Array.isArray(v) ? v : []).filter(m => m && (m.chi === 'io' || m.chi === 'tappo')
+      && (typeof m.t === 'string' || Object.hasOwn(TAPPO_ERRORI, m.errore)))
+    .slice(-TAPPO_MAX_MESSAGGI);
+}
+/* PURA: le ultime tre battute RIUSCITE, per il server */
+function tappoSitoStoria(messaggi){
+  const b = [];
+  for (let i = 1; i < messaggi.length; i++){
+    const d = messaggi[i-1], r = messaggi[i];
+    if (d.chi === 'io' && r.chi === 'tappo' && !r.errore) b.push({domanda: d.t, risposta: r.t});
+  }
+  return b.slice(-3);
+}
+function tappoSitoSalva(){
+  try { sessionStorage.setItem(TAPPO_CHIAVE, JSON.stringify(tappoMessaggi.slice(-TAPPO_MAX_MESSAGGI))); } catch(e){}
+}
+function tappoSitoScorda(){
+  tappoMessaggi = [];
+  try { sessionStorage.removeItem(TAPPO_CHIAVE); } catch(e){}
+}
+function tappoSitoNodo(tipo, classe, testo){
+  const e = document.createElement(tipo);
+  if (classe) e.className = classe;
+  if (testo != null) e.textContent = testo;
+  return e;
+}
+function tappoSitoBolla(m){
+  const bolla = tappoSitoNodo('div', 'tappo-msg' + (m.chi === 'io' ? ' io' : ''));
+  const p = tappoSitoNodo('p', '', m.errore ? t(TAPPO_ERRORI[m.errore]) : m.t);
+  /* le parole della persona e dell'AI non passano dal traduttore */
+  if (!m.errore && m.t) p.setAttribute('translate', 'no');
+  bolla.appendChild(p);
+  for (const k of (Array.isArray(m.vai) ? m.vai : [])){
+    if (!Object.hasOwn(TAPPO_VAI, k)) continue;
+    const b = tappoSitoNodo('button', 'tappo-tasto', t(TAPPO_VAI[k][0]));
+    b.type = 'button';
+    b.onclick = () => tappoSitoVai(k);
+    bolla.appendChild(b);
+  }
+  if (m.errore && m.errore !== 'piano'){
+    const a = tappoSitoNodo('a', 'tappo-tasto', t('🙋 Scrivi a una persona'));
+    a.href = tappoContatto; a.target = '_blank'; a.rel = 'noopener';
+    bolla.appendChild(a);
+  }
+  return bolla;
+}
+function tappoSitoDisegna(){
+  const fila = el('tappoFila');
+  fila.textContent = '';
+  fila.appendChild(tappoSitoBolla({chi: 'tappo',
+    t: t('Ciao! Chiedimi come funziona Barattolo. Non scrivere mai chiavi o parole di recupero.')}));
+  for (const m of tappoMessaggi) fila.appendChild(tappoSitoBolla(m));
+  if (tappoOccupato) fila.appendChild(tappoSitoBolla({chi: 'tappo', t: t('Tappo sta scrivendo…')}));
+  fila.scrollTop = fila.scrollHeight;
+  el('tappoInvia').disabled = tappoOccupato;
+}
+function tappoSitoApri(){
+  if (document.documentElement.classList.contains('tappo-aperto')) return tappoSitoChiudi();
+  document.documentElement.classList.add('tappo-aperto');
+  el('tappoFab').setAttribute('aria-expanded', 'true');
+  tappoSitoDisegna();
+  tappoSitoPosto();
+  /* sul tocco niente tastiera addosso: la apre chi vuole scrivere */
+  el(matchMedia('(pointer:fine)').matches ? 'tappoCampo' : 'tappoChiudi').focus();
+}
+function tappoSitoChiudi(){
+  document.documentElement.classList.remove('tappo-aperto', 'tappo-tastiera');
+  el('tappoFab').setAttribute('aria-expanded', 'false');
+  el('tappoFab').focus();
+}
+function tappoSitoVai(k){
+  if (!Object.hasOwn(TAPPO_VAI, k)) return;
+  if (innerWidth < 768) tappoSitoChiudi();
+  TAPPO_VAI[k][1]();
+}
+/* `/?vai=vendi`: il tasto di Tappo da barattolo.online */
+function tappoSitoVaiDaUrl(){
+  const q = new URLSearchParams(location.search), k = q.get('vai');
+  if (!k || !Object.hasOwn(TAPPO_VAI, k) || tg?.initData) return;
+  q.delete('vai');
+  const resto = q.toString();
+  history.replaceState(history.state, '', location.pathname + (resto ? '?' + resto : ''));
+  TAPPO_VAI[k][1]();
+}
+async function tappoSitoManda(){
+  const campo = el('tappoCampo'), domanda = campo.value.trim();
+  if (!domanda || tappoOccupato) return;
+  const storia = tappoSitoStoria(tappoMessaggi);
+  tappoMessaggi.push({chi: 'io', t: domanda});
+  campo.value = '';
+  tappoOccupato = true;
+  tappoSitoSalva(); tappoSitoDisegna();
+  let risposta = {chi: 'tappo', errore: 'ai_non_risponde'};
+  const ferma = new AbortController(), tetto = setTimeout(() => ferma.abort(), 90000);
+  try {
+    const r = await fetch(`${API_BASE}/tappo/sito`, {method: 'POST', signal: ferma.signal,
+      headers: {'Content-Type': 'application/json'}, body: JSON.stringify({domanda, storia})});
+    const j = await r.json();
+    if (r.ok && typeof j.risposta === 'string')
+      risposta = {chi: 'tappo', t: j.risposta,
+                  vai: (Array.isArray(j.vai) ? j.vai : []).map(v => v && v.chiave)};
+    else if (j.errore === 'spento') tappoSitoSpegni();
+    else if (Object.hasOwn(TAPPO_ERRORI, j.errore)) risposta.errore = j.errore;
+  } catch(e) {}
+  clearTimeout(tetto);
+  tappoOccupato = false;
+  tappoMessaggi.push(risposta);
+  tappoSitoSalva(); tappoSitoDisegna();
+}
+/* dove sta il logo: sopra le barre in fondo che ci sono in questo momento,
+   e via mentre si scrive in un campo della pagina col telefono */
+function tappoSitoPosto(){
+  const radice = document.documentElement, H = innerHeight, W = innerWidth;
+  let su = 0;
+  for (const e of document.querySelectorAll(TAPPO_BARRE)){
+    const r = e.getBoundingClientRect();
+    if (!r.height || r.top < H / 2 || r.top >= H || r.right < W - 70) continue;
+    su = Math.max(su, H - r.top);
+  }
+  const a = document.activeElement;
+  const scrive = !!a && a.matches('input:not([type=checkbox]):not([type=radio]):not([type=button]),textarea')
+    && matchMedia('(pointer:coarse)').matches;
+  const dentro = scrive && !!a.closest('#tappoChat');
+  radice.classList.toggle('tappo-scrivi', scrive && !dentro);
+  radice.classList.toggle('tappo-tastiera', dentro);
+  const vv = window.visualViewport;
+  if (dentro && vv){
+    su = Math.max(0, H - vv.height - vv.offsetTop);
+    radice.style.setProperty('--tappo-alta', Math.round(vv.height) + 'px');
+  }
+  radice.style.setProperty('--tappo-su', Math.round(su) + 'px');
+}
+function tappoSitoSpegni(){
+  document.documentElement.classList.remove('con-tappo', 'tappo-aperto', 'tappo-tastiera');
+  clearInterval(tappoGiro);
+}
+/* Esc chiude la chat; un foglio aperto sopra ha la precedenza */
+function tappoSitoEsc(e){
+  if (e.key !== 'Escape' || !document.documentElement.classList.contains('tappo-aperto')) return;
+  if (getComputedStyle(el('sheetBg')).display !== 'none') return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  tappoSitoChiudi();
+}
+async function tappoSitoAvvia(){
+  if (!STORIA || tg?.initData || mqApp.matches) return;
+  let stato;
+  try { stato = await (await fetch(`${API_BASE}/tappo/sito`, {cache: 'no-store'})).json(); }
+  catch(e) { return; }
+  if (stato?.attivo !== true) return;
+  tappoContatto = String(stato.contatto || '').startsWith('https://t.me/')
+    ? stato.contatto : el('tappoPersona').href;
+  el('tappoPersona').href = tappoContatto;
+  try { tappoMessaggi = tappoSitoLeggi(sessionStorage.getItem(TAPPO_CHIAVE)); } catch(e){}
+  document.documentElement.classList.add('con-tappo');
+  addEventListener('keydown', tappoSitoEsc, true);
+  tappoGiro = setInterval(tappoSitoPosto, 300);
+  window.visualViewport?.addEventListener('resize', tappoSitoPosto);
+  tappoSitoPosto();
+}
+
 /* ---------------- 🔩 LA CACCIA A TAPPO (17 nov 2026) ----------------
    Il gioco (richiesta di Andrea: «un gioco di barattolo con dentro
    Tappo... bello complesso, deve durare anche tra vent'anni... una
@@ -168958,11 +169218,13 @@ tinteVociP2P();   /* le voci della barra P2P si accendono con uno strato */
    aspetta lei (un ordine condiviso si apre un attimo dopo la fine
    dell'avvio). Su ogni altro indirizzo `guscioArrivoP2P` e' gia'
    sciolta e la catena e' quella di ieri. */
-Promise.allSettled([Promise.race([Promise.all([guscioVetrina, guscioArrivo]),
+const giroDiAvvio = Promise.allSettled([Promise.race([Promise.all([guscioVetrina, guscioArrivo]),
                                   avvia().then(() => guscioArrivo)]),
                     document.fonts?.ready])
   .then(() => immaginiPronte())
   .finally(() => togliGuscio());
+/* Tappo sul sito (#166), ad avvio finito: la chat e il `?vai=` */
+giroDiAvvio.finally(() => { tappoSitoVaiDaUrl(); tappoSitoAvvia(); });
 /* Il calore delle illustrazioni delle categorie (vedi scaldaSfoglia): a
    riposo, DOPO che la vetrina ha avuto la rete per se'. Una volta per
    sessione — setCollaudo rilancia avvia(), non questo. */

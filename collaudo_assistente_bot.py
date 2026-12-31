@@ -26,6 +26,8 @@ Le domande a cui risponde:
   · «🙋 Parla con una persona»: i moderatori avvisati con l'ultima
     domanda, nell'argomento «assistenza», e chi chiede riceve la porta
     privata; anche a leva spenta;
+  · TAPPO SUL SITO (#166): le rotte /api/tappo/sito per chi non ha fatto
+    l'accesso, coi freni, le origini ammesse e le sezioni;
   · IL PANNELLO DELLE LEVE mostra il gruppo, e della chiave dice solo
     se c'e'.
 
@@ -322,6 +324,119 @@ def main():
           (True, False),
           (bool(voci["ASSISTENTE_AI_ATTIVO"].get("scrivibile")),
            bool(voci["ASSISTENTE_API_KEY"].get("scrivibile"))))
+
+    # ------------------------------------------------------------------
+    print("\n[Tappo sul sito (#166)]")
+    R = "/api/tappo/sito"
+    web = TestClient(server.app)       # un browser senza accesso
+    persona = "https://t.me/barattolostore?direct"
+    ip = lambda n: {"x-forwarded-for": f"93.40.{n // 250}.{n % 250 + 1}"}
+
+    def chiedi(n, domanda="come vendo?", **kw):
+        server._SECCHI.clear()
+        return web.post(R, json={"domanda": domanda, **kw}, headers=ip(n))
+
+    CHIESTE.clear()
+    prova("la leva del sito e' spenta di serie, anche col bot acceso",
+          (False, True),
+          (server.ASSISTENTE_SITO_ATTIVO, server.ASSISTENTE_AI_ATTIVO))
+    r = web.get(R)
+    prova("a leva spenta: attivo false, col contatto",
+          (200, {"attivo": False, "contatto": persona}),
+          (r.status_code, r.json()))
+    r = chiedi(1)
+    prova("...e una domanda riceve 404 senza chiamate", (404, "spento", 0),
+          (r.status_code, r.json()["errore"], len(CHIESTE)))
+
+    server.ASSISTENTE_SITO_ATTIVO = True
+    server.ASSISTENTE_AI_ATTIVO = False
+    prova("accesa (il bot puo' restare spento)", True, web.get(R).json()["attivo"])
+    CLAUDE.update(testo="Tocca **Vendi**.\n[[VAI:vendi]] [[VAI:admin]]",
+                  stop="end_turn", esplodi=False)
+    r = web.post(R, json={"domanda": "come vendo?", "storia": [
+        {"domanda": "a", "risposta": "b"}] * 5 + [{"domanda": 7}]},
+        headers={**ip(2), "X-Tg-Init-Data": "collaudo:999:Admin",
+                 "Cookie": "barattolo_sessione=x",
+                 "Origin": "http://testserver"})
+    j = r.json()
+    prova("senza accesso risponde: testo pulito, solo la sezione ammessa",
+          (200, "Tocca Vendi.", ["vendi"], persona),
+          (r.status_code, j["risposta"], [v["chiave"] for v in j["vai"]],
+           j["contatto"]))
+    prova("...con l'indirizzo pronto per l'altro sito", True,
+          j["vai"][0]["url"].startswith("https://")
+          and j["vai"][0]["url"].endswith("/?vai=vendi"))
+    q = CHIESTE[-1]
+    tutto = repr(q)
+    prova("...la richiesta: nessuno strumento, niente IP ne' identita'",
+          (False, False, False, False),
+          ("tools" in q, "93.40." in tutto, "999:Admin" in tutto,
+           "barattolo_sessione" in tutto))
+    prova("...tre battute al massimo, e le istruzioni del sito fuori dalla cache",
+          (7, True, False),
+          (len(q["messages"]), "SUL SITO" in q["system"][1]["text"],
+           "SUL SITO" in q["system"][0]["text"]))
+
+    CLAUDE["esplodi"] = True
+    r = chiedi(3)
+    prova("l'AI non risponde: messaggio chiaro e la persona",
+          (503, "ai_non_risponde", persona),
+          (r.status_code, r.json()["errore"], r.json()["contatto"]))
+    CLAUDE["esplodi"] = False
+    prova("una domanda vuota o un modulo non partono", (422, 422, 422),
+          (chiedi(4, "  ").status_code,
+           web.post(R, data={"domanda": "x"}, headers=ip(4)).status_code,
+           web.post(R, content=b'["x"]', headers={
+               **ip(4), "content-type": "application/json"}).status_code))
+
+    server._ASSISTENTE.update(ip={}, sito=0, totale=0)
+    stati = [chiedi(5).status_code for _ in range(11)]
+    prova("dieci domande al giorno per IP, l'undicesima invita a una persona",
+          ([200] * 10, 429, "limite_persona", persona),
+          (stati[:10], stati[10], chiedi(5).json()["errore"],
+           chiedi(5).json()["contatto"]))
+    r = web.post(R, json={"domanda": "x"}, headers={
+        "x-forwarded-for": "93.40.0.6, 1.2.3.4"})
+    prova("...vale il primo X-Forwarded-For, quello che Caddy riscrive",
+          429, r.status_code)
+    prova("...un altro IP passa ancora", 200, chiedi(6).status_code)
+    server._ASSISTENTE.update(sito=150, totale=150)
+    r = chiedi(7)
+    prova("il sito si ferma a 150 delle 300", (429, "limite_giorno"),
+          (r.status_code, r.json()["errore"]))
+    server.ASSISTENTE_AI_ATTIVO = True
+    DETTI.clear()
+    scrivi(tel, 8888, "come si paga?")
+    prova("...e il bot continua a rispondere", 151, server._ASSISTENTE["totale"])
+    server._ASSISTENTE.update(sito=0, totale=300)
+    prova("finite le 300 di tutti, anche il sito si ferma", "limite_giorno",
+          chiedi(9).json()["errore"])
+    server._ASSISTENTE.update(totale=0)
+    server._SECCHI.clear()
+    raffica = [web.post(R, json={"domanda": "x"}, headers=ip(10)).status_code
+               for _ in range(7)]
+    prova("sei al minuto, poi «piano»", ([200] * 6, 429),
+          (raffica[:6], raffica[6]))
+
+    print("\n[Tappo sul sito: chi puo' chiamare dal browser]")
+    for origine in ("https://barattolo.online", "https://www.barattolo.online"):
+        r = web.options(R, headers={"Origin": origine,
+                                    "Access-Control-Request-Method": "POST"})
+        r2 = web.get(R, headers={"Origin": origine})
+        prova(f"{origine}: permesso col suo nome, mai «*»",
+              (204, origine, 200, origine),
+              (r.status_code, r.headers.get("access-control-allow-origin"),
+               r2.status_code, r2.headers.get("access-control-allow-origin")))
+    CHIESTE.clear()
+    for origine in ("https://cattivo.example", "null"):
+        r = web.options(R, headers={"Origin": origine,
+                                    "Access-Control-Request-Method": "POST"})
+        r2 = web.post(R, json={"domanda": "x"},
+                      headers={**ip(11), "Origin": origine})
+        prova(f"origine «{origine}»: 403, nessun permesso, nessuna spesa",
+              (403, 403, None, 0),
+              (r.status_code, r2.status_code,
+               r2.headers.get("access-control-allow-origin"), len(CHIESTE)))
 
     print("\n" + "=" * 58)
     print(f"  {PASSATE} passate, {FALLITE} fallite")
