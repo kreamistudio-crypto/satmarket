@@ -8236,7 +8236,8 @@ body.ospite #view-profilo .grp:not(#grpSupporto),body.ospite #profiloTestata,bod
   @keyframes podVicino{from{transform:none}to{transform:scale(1.14)}}
   .sc-pod-t{position:absolute;z-index:1;left:5.2%;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
   .sc-pod-p.cop .sc-pod-t{left:52%;bottom:23%}
-  .sc-pod-t svg{display:block;width:95px;width:27.5cqw;height:auto}
+  .sc-pod-t .lockup{font-size:26px;font-size:7.4cqw}
+  .sc-pod-t .pd-logo svg{min-width:56%}
   .sc-pod-t .sc-pod-n{margin-top:15px;margin-top:4.2cqw;font:800 11.5px/1 'Nunito',sans-serif;font-size:3.35cqw;color:#FFB15C}
   .sc-pod-t .sc-pod-o{margin-top:5px;margin-top:1.4cqw;font:800 20px/1.06 'Baloo 2',sans-serif;font-size:calc(min(6.4, 82 / var(--l,11)) * 1cqw);white-space:nowrap}
   .sc-pod-p.cop .sc-pod-o{font-size:18px;font-size:calc(min(6.4, 74 / var(--l,11)) * 1cqw)}
@@ -39198,7 +39199,7 @@ function podcastCardHTML(puntate){
     return `<span class="sc-pod-p${p.clip ? '' : ' cop'}${k ? '' : ' su'}">${p.clip
       ? `<video src="${esc(p.clip)}" poster="${esc(p.posa || '')}" muted loop playsinline preload="none" disableremoteplayback></video>`
       : `<i><u style="background-image:url('${esc(p.foto)}')"></u></i>`}<span class="sc-pod-t" style="--l:${lunga}"
-      ><svg viewBox="0 0 400 107">${POD_SVG}</svg><span class="sc-pod-n">N° ${Number(p.n)} · con</span><b class="sc-pod-o" translate="no">${righe.map(esc).join('<br>')}</b></span></span>`;
+      >${podLogo('')}<span class="sc-pod-n">N° ${Number(p.n)} · con</span><b class="sc-pod-o" translate="no">${righe.map(esc).join('<br>')}</b></span></span>`;
   };
   return `<span class="sc-pod" aria-hidden="true">${puntate.map(faccia).join('')}<i class="pd-play"></i></span>`;
 }
