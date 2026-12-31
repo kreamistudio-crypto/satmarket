@@ -361,6 +361,8 @@ def main():
         "titolo": ch.findtext("title") == "Barattolo Podcast", "lingua": ch.findtext("language") == "it",
         "descrizione": len(ch.findtext("description")) > 50, "autore": bool(ch.findtext(IT + "author")),
         "foto": ch.find(IT + "image").get("href", "").endswith("/podcast/copertina.jpg"),
+        "foto della puntata (#171)": [getattr(v.find(IT + "image"), "attrib", None) for v in ch.findall("item")]
+        == [{"href": SRV.URL_PUBBLICO + "/podcast/copertina.jpg"}],
         "categoria": ch.find(IT + "category").get("text") == "Business", "esplicito": ch.findtext(IT + "explicit") == "false",
         "guid": len(ch.findtext(POD + "guid") or "") == 36, "id puntata": i.findtext("guid") == "barattolo-podcast-1",
         "data": i.findtext("pubDate", "").endswith("GMT"), "durata": i.findtext(IT + "duration") == "179",

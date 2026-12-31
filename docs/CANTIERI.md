@@ -106410,3 +106410,10 @@ COSA. Nella pagina del Podcast, sotto l'ultima puntata, «🎧 Ascolta su Spotif
 DECISO DAL CANTIERE. Un tasto solo per lo show e non uno per puntata: Spotify prende le puntate dal nostro feed, e il link di ognuna non lo sappiamo. L'indirizzo è una costante nella pagina (`PODCAST_SPOTIFY`): vuota, il tasto sparisce. Niente leva, niente server.
 FUORI DAL CODICE, 31 dic. Le puntate N° 1 e N° 2 mandate al bot e nel feed vero (mp3 riscaricati, uguali agli originali); feed iscritto a Podcast Index e a Spotify, account «Barattolo».
 PROVATO. `prove_podcast` col banco del tasto e tre rotture apposta (link vuoto, tasto fuori posto, aperto dentro la Mini App), tutte rosse; le sezioni della lingua e dei documenti; i collaudi podcast e lingua. La pagina di Spotify si è aperta in meno di un'ora, con le due puntate. DA GUARDARE. Il tasto su un telefono vero.
+
+## Podcast: la foto anche nelle puntate del feed (31 dic 2026, #171)
+DA DOVE. Andrea, guardando Fountain: «manca la foto». La copertina del podcast si vedeva, le due puntate avevano il riquadro rotto.
+PERCHÉ. Le puntate senza `itunes:image` Fountain le veste con la miniatura del podcast (`images.fountain.fm/content/<podcast>/medium`), che per i podcast poco seguiti risponde 404 e lì non ha riserva. Con una foto propria l'indirizzo porta `?original=` e si vede: guardato su altri tre podcast. Dal nostro lato la copertina rispondeva già giusta.
+COSA. `_podcast_feed` scrive la copertina del podcast in ogni puntata.
+SCARTATO. La copertina di YouTube della puntata: è 16:9, e Apple e Spotify la vogliono quadrata.
+PROVATO. `collaudo_podcast`, e rosso togliendo la riga. DA GUARDARE. Fountain dopo la promozione: quando rilegge le puntate che ha già lo decide lui.

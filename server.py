@@ -180939,6 +180939,9 @@ def _podcast_feed(righe: list, email: str) -> str:
             f"<description>{x(_podcast_testo_html(testo))}</description>"
             f'<enclosure url="{x(URL_PUBBLICO)}/podcast/audio/{x(r["file"])}" '
             f'length="{int(r["byte"])}" type="audio/mpeg"/>{durata}'
+            # la foto anche in OGNI puntata (#171): senza, Fountain chiede una
+            # miniatura sua che per i podcast nuovi non c'e', e resta rotta
+            f'<itunes:image href="{x(foto)}"/>'
             f"<itunes:episode>{n}</itunes:episode>"
             "<itunes:episodeType>full</itunes:episodeType>"
             "<itunes:explicit>false</itunes:explicit></item>")
