@@ -17375,6 +17375,7 @@
   "Il prossimo ospite potresti essere tu": "Le prochain invité, ce pourrait être toi",
   "Scrivi nei commenti l'argomento che porteresti e perché proprio tu.": "Écris dans les commentaires le sujet que tu apporterais et pourquoi toi.",
   "Scrivi un commento su YouTube": "Écris un commentaire sur YouTube",
+  "🎧 Ascolta su Spotify": "🎧 Écouter sur Spotify",
   "N° {} · {}": "N° {} · {}",
   "Cosa ti va di mangiare?": "Qu'est-ce que tu as envie de manger ?",
   "Che lezione cerchi?": "Quel cours cherches-tu ?",

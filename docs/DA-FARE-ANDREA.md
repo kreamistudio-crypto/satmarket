@@ -2080,18 +2080,11 @@ Chi tiene il plugin vecchio va avanti come prima, senza l'invito.
 **La prova:** al primo ordine vero, toccato «Ho pagato con …», si tocca
 «Continua su Barattolo»: l'ordine deve comparire in «Ordini», col numero del sito.
 
-## 62. Barattolo Podcast in audio: Spotify, AntennaPod e Fountain (31 dic 2026, #168)
-**Perché.** Il feed nasce col primo mp3 mandato al bot. Va fatto DOPO la
-promozione; sul VPS non c'è niente da fare. Gli account li apre Andrea.
+## 62. Barattolo Podcast in audio: una puntata nuova (31 dic 2026, #168, #169)
+Il feed è iscritto a Spotify e a Podcast Index (AntennaPod, Fountain): non si
+rifà. A ogni puntata nuova resta un gesto, dopo il sì dell'ospite all'audio:
 
-1. Al bot, in privato: `/podcast email nome@dominio.it`. L'indirizzo lo vedono
-   tutti: non quello personale. Serve a Spotify per mandare il codice.
-2. Al bot, l'mp3 della N° 1 con la didascalia `/podcast 1`. La N° 2 uguale
-   (`/podcast 2`), SOLO dopo il sì di Marco all'audio.
-3. Aprire barattolo.store/podcast/feed.xml: deve comparire la puntata.
-4. podcastindex.org/add, incollare quel link: da lì leggono AntennaPod e Fountain.
-5. creators.spotify.com, «Find an existing show», «Somewhere else», lo stesso
-   link, poi il codice di 8 cifre arrivato all'email del punto 1.
+1. Al bot, in privato, l'mp3 con la didascalia `/podcast 3` (il suo numero).
 
-**La prova:** dopo qualche ora, cercare «Barattolo Podcast» su Spotify, Fountain
-e AntennaPod e far partire la puntata. A ogni puntata nuova resta solo il punto 2.
+**La prova:** il bot risponde «✅ N° 3 in audio», e dopo qualche ora la puntata
+è su Spotify e nelle app di podcast.

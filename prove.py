@@ -273458,6 +273458,24 @@ def prove_podcast():
            "youtube-nocookie.com/embed/" in _fn_js(mini, "function podcastAccendi("),
            "if (view !== 'sezione' && typeof podcastSpegni === 'function') podcastSpegni();" in mini))
 
+    # --- lo show su Spotify (#169): un tasto sotto l'ultima puntata, e fuori dalla Mini App ---
+    r = _node_banco("let aperti = [], tg = null, podcastPuntate = [{n: 2, video: 'abcdefghijk'}, {n: 1}];\n"
+                    "const haptic = () => {}, window = {open: (...a) => aperti.push(a)}, podCampanellaHTML = () => '', podClipHTML = () => '', "
+                    "podPuntataHTML = (p, c) => `[${c} ${p.n}]`;\n"
+                    + blocco[blocco.index("const PODCAST_SPOTIFY = "):blocco.index("/* il corpo da solo")]
+                    + _fn_js(mini, "function podCorpoHTML(") + re.search(r"const podcastCommenta = .*\n", mini).group(0)
+                    + _fn_js(mini, "function podApriFuori(") + """
+const h = podCorpoHTML(), k = /onclick="(podApriFuori[^"]*)">🎧 Ascolta su Spotify</.exec(h);
+eval(k[1]); tg = {initData: 'x', openLink: u => aperti.push(['tg', u])}; eval(k[1]); podcastCommenta();
+console.log(JSON.stringify([h.split('Ascolta su Spotify').length - 1, h.indexOf('[pd-uno 2]') < k.index && k.index < h.indexOf('[pd-r 1]'),
+  /^https:\\/\\/open\\.spotify\\.com\\/show\\/[A-Za-z0-9]{22}$/.test(PODCAST_SPOTIFY), aperti.map(a => a.map(x => x === PODCAST_SPOTIFY ? 'SHOW' : x))]));
+""")
+    if r is None:
+        salta("il tasto di Spotify", "node non installato")
+    else:
+        prova("il tasto di Spotify e' uno, fra l'ultima puntata e le altre, col link di uno show; si apre fuori dalla Mini App",
+              [1, True, True, [["SHOW", "_blank", "noopener"], ["tg", "SHOW"], ["tg", "https://www.youtube.com/watch?v=abcdefghijk"]]], r)
+
     # --- il podcast in audio (#168): la storia intera e' in `collaudo_podcast` ---
     i = _SORGENTE.index("PODCAST_TESTI = {")
     exec(_SORGENTE[i:_SORGENTE.index("def _tabella_podcast_audio(", i)], amb)
