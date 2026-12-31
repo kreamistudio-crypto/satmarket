@@ -8337,8 +8337,10 @@ body.ospite #view-profilo .grp:not(#grpSupporto),body.ospite #profiloTestata,bod
       width:calc(100dvh / var(--fs-zoom,1) - 64px - var(--tg-sopra,0px) - env(safe-area-inset-bottom));
       transform:rotate(90deg);transform-origin:0 0}
   }
-  .pd-spo{display:block;width:calc(100% - 32px);min-height:46px;margin:0 16px 12px;border-radius:14px;border:1.5px solid rgba(255,255,255,.28);
-    background:rgba(255,255,255,.08);color:#fff;font:800 15.5px/1.1 'Nunito',sans-serif;cursor:pointer}
+  .pd-asc{display:flex;flex-wrap:wrap;gap:8px;margin:4px 16px 22px}
+  .pd-asc b{flex:1 0 100%;font:800 15px/1.2 'Nunito',sans-serif;color:#f3f1ec}
+  .pd-asc button{flex:1 1 0;min-width:0;min-height:46px;padding:0 4px;border-radius:14px;border:1.5px solid rgba(255,255,255,.28);
+    background:rgba(255,255,255,.08);color:#fff;font:800 15px/1.1 'Nunito',sans-serif;cursor:pointer}
   .pd-osp{margin:26px 16px 0;padding:18px;border-radius:18px;background:#22190c;border:1px solid rgba(255,159,46,.4)}
   .pd-osp b{display:block;font:800 19px/1.15 'Baloo 2',sans-serif;color:#fff}
   .pd-osp span{display:block;margin:6px 0 14px;font:600 14.5px/1.4 'Nunito',sans-serif;color:#e4ddcf}
@@ -20897,20 +20899,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'b80ec104d0';
+const LINGUA_VER = '09252dc8c5';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '5a8004a986';
+const LINGUA_VER_ES = '091318a557';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '3726ea53df';
-const LINGUA_VER_FR = '0de3cad24c';
+const LINGUA_VER_DE = 'a62249c957';
+const LINGUA_VER_FR = 'ff880fb2d7';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -39796,16 +39798,21 @@ function podPuntataHTML(p, classe){
     <span class="pd-t"><span class="pd-n">N° ${p.n} · ${podData(p.uscita)}</span><b>${esc(p.titolo)}</b>
       <span class="pd-o">con <span translate="no">${esc(p.ospite)}</span></span><i class="pd-play"></i></span></button></div>`;
 }
-/* LO SHOW SU SPOTIFY (31 dic 2026, #169, Andrea: «aggiungi il link di Spotify
-   ovunque»): uno per tutte le puntate, Spotify le prende dal nostro feed.
-   Vuoto = niente tasto. */
-const PODCAST_SPOTIFY = 'https://open.spotify.com/show/0ZjhCx7P5Aged9MyrdIEkN';
-const podSpotifyHTML = () => PODCAST_SPOTIFY ? '<button type="button" class="pd-spo" onclick="podApriFuori(PODCAST_SPOTIFY)">🎧 Ascolta su Spotify</button>' : '';
+/* DOVE SI ASCOLTA (31 dic 2026, #169 e #172, Andrea: «i tasti per Spotify e
+   altro»): uno per app e non per puntata, le app le prendono dal nostro feed.
+   AntennaPod non ha una pagina sua: il link e' il suo «iscriviti» col feed. */
+const PODCAST_APP = [
+  ['Spotify', 'https://open.spotify.com/show/0ZjhCx7P5Aged9MyrdIEkN'],
+  ['Fountain', 'https://fountain.fm/show/GB7bnyA8tvsCkJRqfIJd'],
+  ['AntennaPod', 'https://antennapod.org/deeplink/subscribe?url=https%3A%2F%2Fbarattolo.store%2Fpodcast%2Ffeed.xml&title=Barattolo+Podcast'],
+];
+const podAscoltaHTML = () => `<div class="pd-asc"><b>🎧 Ascolta su</b>${PODCAST_APP.map(([nome], i) =>
+  `<button type="button" onclick="podApriFuori(PODCAST_APP[${i}][1])">${nome}</button>`).join('')}</div>`;
 /* il corpo da solo: quando arrivano tutte le puntate si cambia questo, e il
    logo in testa finisce la sua entrata */
 function podCorpoHTML(){
   const [ultima, ...altre] = podcastPuntate;
-  return `<div class="pd-h-riga"><h2 class="pd-h">L'ultima puntata</h2>${podCampanellaHTML()}</div>${podPuntataHTML(ultima, 'pd-uno')}${podSpotifyHTML()}<div id="podClip">${podClipHTML()}</div>`
+  return `<div class="pd-h-riga"><h2 class="pd-h">L'ultima puntata</h2>${podCampanellaHTML()}</div>${podPuntataHTML(ultima, 'pd-uno')}${podAscoltaHTML()}<div id="podClip">${podClipHTML()}</div>`
     + (altre.length ? `<h2 class="pd-h">Le altre puntate</h2><div class="pd-altre">${altre.map(p => podPuntataHTML(p, 'pd-r')).join('')}</div>` : '')
     + `<div class="pd-osp"><b>Il prossimo ospite potresti essere tu</b><span>Scrivi nei commenti l'argomento che porteresti e perché proprio tu.</span>
       <button type="button" onclick="podcastCommenta()">Scrivi un commento su YouTube</button></div>`;

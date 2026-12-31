@@ -106417,3 +106417,9 @@ PERCHÉ. Le puntate senza `itunes:image` Fountain le veste con la miniatura del 
 COSA. `_podcast_feed` scrive la copertina del podcast in ogni puntata.
 SCARTATO. La copertina di YouTube della puntata: è 16:9, e Apple e Spotify la vogliono quadrata.
 PROVATO. `collaudo_podcast`, e rosso togliendo la riga. DA GUARDARE. Fountain dopo la promozione: quando rilegge le puntate che ha già lo decide lui.
+
+## Podcast: i tasti Spotify, Fountain e AntennaPod (31 dic 2026, #172)
+DA DOVE. Andrea: «Li puoi mettere anche nella sezione barattolo podcast nell'app, i tasti per Spotify e altro».
+COSA. Al posto del tasto solo di Spotify (#169), «🎧 Ascolta su» con tre tasti in una riga (`PODCAST_APP`, una voce per app). I nomi delle app non si traducono, la scritta sì.
+ANTENNAPOD non ha una pagina per podcast: il link è il loro «Apri in AntennaPod» (`antennapod.org/deeplink/subscribe`, dalla loro documentazione) col nostro feed; chi non ha l'app vede come scaricarla.
+PROVATO. La pagina vera di produzione in Chromium con questa app, a 390 e 360 di larghezza; `prove_podcast` con le rotture apposta; sezioni della lingua; collaudi podcast e lingua. DA GUARDARE. I tre tasti su un telefono vero, AntennaPod sopra tutti.

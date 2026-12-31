@@ -273458,23 +273458,27 @@ def prove_podcast():
            "youtube-nocookie.com/embed/" in _fn_js(mini, "function podcastAccendi("),
            "if (view !== 'sezione' && typeof podcastSpegni === 'function') podcastSpegni();" in mini))
 
-    # --- lo show su Spotify (#169): un tasto sotto l'ultima puntata, e fuori dalla Mini App ---
+    # --- dove si ascolta (#169, #172): un tasto per app sotto l'ultima puntata, e fuori dalla Mini App ---
     r = _node_banco("let aperti = [], tg = null, podcastPuntate = [{n: 2, video: 'abcdefghijk'}, {n: 1}];\n"
                     "const haptic = () => {}, window = {open: (...a) => aperti.push(a)}, podCampanellaHTML = () => '', podClipHTML = () => '', "
                     "podPuntataHTML = (p, c) => `[${c} ${p.n}]`;\n"
-                    + blocco[blocco.index("const PODCAST_SPOTIFY = "):blocco.index("/* il corpo da solo")]
+                    + blocco[blocco.index("const PODCAST_APP = "):blocco.index("/* il corpo da solo")]
                     + _fn_js(mini, "function podCorpoHTML(") + re.search(r"const podcastCommenta = .*\n", mini).group(0)
                     + _fn_js(mini, "function podApriFuori(") + """
-const h = podCorpoHTML(), k = /onclick="(podApriFuori[^"]*)">🎧 Ascolta su Spotify</.exec(h);
-eval(k[1]); tg = {initData: 'x', openLink: u => aperti.push(['tg', u])}; eval(k[1]); podcastCommenta();
-console.log(JSON.stringify([h.split('Ascolta su Spotify').length - 1, h.indexOf('[pd-uno 2]') < k.index && k.index < h.indexOf('[pd-r 1]'),
-  /^https:\\/\\/open\\.spotify\\.com\\/show\\/[A-Za-z0-9]{22}$/.test(PODCAST_SPOTIFY), aperti.map(a => a.map(x => x === PODCAST_SPOTIFY ? 'SHOW' : x))]));
+const h = podCorpoHTML(), k = [...h.matchAll(/onclick="(podApriFuori[^"]*)">([^<]*)</g)];
+k.forEach(x => eval(x[1])); tg = {initData: 'x', openLink: u => aperti.push(['tg', u])}; eval(k[0][1]); podcastCommenta();
+console.log(JSON.stringify([k.map(x => x[2]), h.indexOf('[pd-uno 2]') < h.indexOf('🎧 Ascolta su<') && h.indexOf('🎧 Ascolta su<') < k[0].index && k[2].index < h.indexOf('[pd-r 1]'),
+  aperti.slice(0, 3).map(a => [new URL(a[0]).origin + new URL(a[0]).pathname.replace(/\\/[A-Za-z0-9]{20,22}$/, '/ID'), ...a.slice(1)]),
+  new URL(aperti[2][0]).searchParams.get('url'), aperti.slice(3).map(a => [a[0], a[1] === aperti[0][0] ? 'SHOW' : a[1]])]));
 """)
     if r is None:
-        salta("il tasto di Spotify", "node non installato")
+        salta("i tasti per ascoltare", "node non installato")
     else:
-        prova("il tasto di Spotify e' uno, fra l'ultima puntata e le altre, col link di uno show; si apre fuori dalla Mini App",
-              [1, True, True, [["SHOW", "_blank", "noopener"], ["tg", "SHOW"], ["tg", "https://www.youtube.com/watch?v=abcdefghijk"]]], r)
+        fuori = ["_blank", "noopener"]
+        prova("un tasto per app, fra l'ultima puntata e le altre: ognuno apre la sua, fuori dalla Mini App; ad AntennaPod va il nostro feed",
+              [["Spotify", "Fountain", "AntennaPod"], True,
+               [["https://open.spotify.com/show/ID"] + fuori, ["https://fountain.fm/show/ID"] + fuori, ["https://antennapod.org/deeplink/subscribe"] + fuori],
+               "https://barattolo.store/podcast/feed.xml", [["tg", "SHOW"], ["tg", "https://www.youtube.com/watch?v=abcdefghijk"]]], r)
 
     # --- il podcast in audio (#168): la storia intera e' in `collaudo_podcast` ---
     i = _SORGENTE.index("PODCAST_TESTI = {")
