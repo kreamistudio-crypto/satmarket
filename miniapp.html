@@ -8220,8 +8220,13 @@ body.ospite #view-profilo .grp:not(#grpSupporto),body.ospite #profiloTestata,bod
   .pd-play::after{content:'';position:absolute;left:39%;top:29%;width:36%;height:42%;background:#1a1005;clip-path:polygon(0 0,100% 50%,0 100%)}
   .pd-n{display:block;font:800 12.5px/1.2 'Nunito',sans-serif;color:#FFB15C}
   .sz-pagina.sz-podcast{background:#000;color:#f3f1ec;padding-bottom:124px;margin-bottom:-84px;min-height:100vh}
-  .pd-testa{text-align:center;padding:74px 18px 0;background:radial-gradient(50% 190px at 50% 118px,rgba(255,150,50,.15),transparent)}
-  .pd-testa .pd-logo .lockup{font-size:58px}
+  /* TUTTO DENTRO LA FOTO (31 dic 2026, Andrea): il logo e' l'insegna sulla
+     parete vuota, fra la lampada e il tavolo; le parole stanno sul pavimento.
+     La foto ha una misura fissa, cosi' il logo cade sempre li'; dove lo
+     schermo e' piu' largo di lei i lati sfumano nel nero. */
+  .pd-testa{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;align-items:center;
+    box-sizing:border-box;height:354px;padding:64px 18px 8px;text-align:center}
+  .pd-testa .pd-logo .lockup{font-size:52px}
   /* L'ENTRATA E' QUELLA DEL FINALE DEI VIDEO (31 dic 2026, Andrea: «nel video
      la scritta podcast non esce fuori così»), misurata a 25 fotogrammi al
      secondo sul N° 2: il neon di ₿arattolo si accende con due sfarfallii
@@ -8242,10 +8247,11 @@ body.ospite #view-profilo .grp:not(#grpSupporto),body.ospite #profiloTestata,bod
   @keyframes pdTarga{0%{filter:brightness(.294)}90.2%{filter:var(--pd-alone)}95.1%{filter:brightness(.67)}}
   @keyframes pdNeon{0%{color:#c5c3c1}16.6%,83.3%{color:#161412;-webkit-text-stroke:.022em #b8b2a8;text-shadow:none}50%{color:#eae8e6}}
   @keyframes pdNeonB{0%{color:#c67d28}16.6%,83.3%{color:#2b1b0a;-webkit-text-stroke-color:#E08C2A}50%{color:#ee952c}}
-  .pd-sotto{margin:24px auto 0;max-width:320px;font:700 15.5px/1.35 'Nunito',sans-serif;color:#e9e6df}
-  .pd-ai{display:inline-block;margin-top:12px;padding:7px 12px;border-radius:99px;background:rgba(255,255,255,.1);font:700 12.5px/1 'Nunito',sans-serif;color:#e9e6df}
-  .pd-studio{display:block;width:calc(100% + 36px);max-width:none;margin:6px -18px 0;aspect-ratio:16/9;object-fit:cover;
-    -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 14%,#000 80%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 14%,#000 80%,transparent 100%)}
+  .pd-sotto{margin:auto 0 0;max-width:320px;font:700 15.5px/1.35 'Nunito',sans-serif;color:#f3f1ec;text-shadow:0 1px 5px #000,0 0 14px #000}
+  .pd-ai{margin-top:10px;padding:7px 12px;border-radius:99px;background:rgba(40,40,42,.82);font:700 12.5px/1 'Nunito',sans-serif;color:#e9e6df}
+  .pd-studio{position:absolute;left:50%;top:26px;z-index:-1;width:540px;height:304px;max-width:none;margin-left:-270px;
+    --su:linear-gradient(180deg,transparent 0,#000 15%,#000 72%,transparent 100%);--lati:linear-gradient(90deg,transparent 0,#000 13%,#000 87%,transparent 100%);
+    -webkit-mask-image:var(--su),var(--lati);-webkit-mask-composite:source-in;mask-image:var(--su),var(--lati);mask-composite:intersect}
   .pd-h{margin:14px 18px 12px;font:800 21px/1.1 'Baloo 2',sans-serif;color:#fff}
   .pd-h-riga{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 16px 8px 18px}
   .pd-h-riga .pd-h{margin:0}
@@ -18110,7 +18116,7 @@ body.ospite #view-profilo .grp:not(#grpSupporto),body.ospite #profiloTestata,bod
   /* la sedia vuota, da vicino: la luce la indica */
   #tourSb .giro-fig.tpd-sedia{background-size:auto 165%;background-position:100% 62%}
   .tpd-sedia::after{content:"";position:absolute;inset:0;
-    background:radial-gradient(34% 62% at 76% 56%,rgba(255,159,46,.34),transparent 72%)}
+    background:radial-gradient(34% 62% at 80% 66%,rgba(255,159,46,.34),transparent 72%)}
   html.p2p-sfocata #app > .view.active,
   html.p2p-sfocata #app > nav{filter:blur(4px);will-change:filter}
   html.p2p-a-fuoco #app > .view.active,
@@ -20579,15 +20585,14 @@ body.ospite #view-profilo .grp:not(#grpSupporto),body.ospite #profiloTestata,bod
     /* ₿enessere non ha la riga «Quando? / Quanti siete?»: il riquadro piu' basso, cosi'
        «Questa settimana» sta sotto la foto come i titoli delle altre sezioni */
     html:root .sz-olistica .sz-fondo{height:600px}
-    /* BARATTOLO PODCAST (31 dic 2026, #165): lo studio al centro coi lati che
-       sfumano, l'ultima puntata con la copertina accanto al testo, le altre due
+    /* BARATTOLO PODCAST (31 dic 2026, #165): lo studio al centro,
+       in grande, l'ultima puntata con la copertina accanto al testo, le altre due
        per riga; accesa, una puntata prende la riga intera */
-    html:root .sz-podcast .pd-testa .pd-logo .lockup{font-size:84px}
+    html:root .sz-podcast .pd-testa{height:566px;padding-top:98px}
+    html:root .sz-podcast .pd-testa .pd-logo .lockup{font-size:80px}
     html:root .sz-podcast .pd-sotto{max-width:620px;font-size:18px}
-    html:root .sz-podcast .pd-studio{width:min(860px,100%);margin:6px auto 0;
-      -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 14%,#000 80%,transparent 100%),linear-gradient(90deg,transparent 0,#000 14%,#000 86%,transparent 100%);
-      mask-image:linear-gradient(180deg,transparent 0,#000 14%,#000 80%,transparent 100%),linear-gradient(90deg,transparent 0,#000 14%,#000 86%,transparent 100%);
-      -webkit-mask-composite:source-in;mask-composite:intersect}
+    html:root .sz-podcast .pd-studio{top:0;width:1000px;height:562px;margin-left:-500px;
+      --su:linear-gradient(180deg,#000 78%,transparent 100%)}
     html:root .sz-podcast .pd-corpo{max-width:1080px;margin:0 auto}
     html:root .sz-podcast .pd-uno:not(.acceso) .pd-tocco{display:flex;align-items:center}
     html:root .sz-podcast .pd-uno:not(.acceso) .pd-cop{flex:none;width:58%}

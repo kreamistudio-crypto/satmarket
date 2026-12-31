@@ -106371,3 +106371,9 @@ COSA. «🔔 Avvisami» accanto a «L'ultima puntata»; a ogni puntata nuova un 
 DECISO DAL CANTIERE. Spenta di serie, e una rotta che dice «accesa» o «spenta» invece di un tocco che gira: due telefoni non si contraddicono. Chi non ha mai scritto al bot se lo sente chiedere da Telegram al tocco. Un riavvio a metà invio perde gli avvisi rimasti, mai li raddoppia (il patto delle campagne).
 SCARTATO. Aggiungere `podcast` a INTERESSI: è la lista delle funzioni in arrivo, col conto pubblico.
 PROVATO. `collaudo_podcast` (server vero, tabella di ieri, sei rotture apposta tutte rosse), `prove_podcast`, la pagina in Chromium a 320, 390 e 1366, il messaggio nelle cinque lingue. MAI: un messaggio vero del bot, un telefono vero.
+
+## Podcast: lo studio vuoto, col logo dentro (31 dic 2026, #165)
+DA DOVE. Andrea: «metti la foto senza me seduto … è sfocata», «fai sì che il titolo, il logo, tutto quanto sia nella foto e non sopra».
+COSA. `assets/sezioni/podcast.webp` è un fotogramma 1920x1080 del finale del N° 1 (due sedie vuote), non un ritocco. In `.pd-testa` la foto sta sotto e ha una misura FISSA (540x304, da PC 1000x562): il logo cade sempre sulla parete vuota, fra la lampada e il tavolo; più larga dello schermo si taglia ai lati, più stretta sfuma nel nero. Stessa foto nel tutorial e in `assets/og/sezione-podcast.jpg`.
+SCARTATO. La foto alta quanto il riquadro (`cover`): sul telefono le sedie restano fuori, ed è la sedia vuota il senso della foto.
+PROVATO. La pagina in Chromium a 320, 390 e 1366, l'entrata del logo ferma a due istanti, il tutorial. MAI: un telefono vero.
