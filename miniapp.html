@@ -8203,7 +8203,52 @@ body.ospite #view-profilo .grp:not(#grpSupporto),body.ospite #profiloTestata,bod
   .con-mappa-unica #ordiniScena .scena-riga{flex-wrap:wrap}
   .sz-su .mappa-porta{position:absolute;top:calc(10px + var(--tg-safe-top,0px));right:54px;min-height:34px;height:34px;padding:0 12px;
     border-color:rgba(255,255,255,.25);background:rgba(20,14,8,.66);color:#fff}
-  #view-sezione[data-sz="bnb"] .sz-su .mappa-porta,#view-sezione[data-sz="lavoro"] .sz-su .mappa-porta{display:none}
+  #view-sezione[data-sz="podcast"] .sz-su .mappa-porta,#view-sezione[data-sz="bnb"] .sz-su .mappa-porta,#view-sezione[data-sz="lavoro"] .sz-su .mappa-porta{display:none}
+  /* ---- BARATTOLO PODCAST (31 dic 2026, #165): la sezione.
+     IL LOGO E' QUELLO DELL'ULTIMO FOTOGRAMMA DEL VIDEO (Andrea:
+     «deve essere come il logo finale del video»): ₿arattolo bianco con la ₿
+     arancio e l'alone, sotto PODCAST nero nel rettangolo bianco a spigoli
+     vivi. Le lettere di PODCAST sono un tracciato (Inter non sta fra i
+     caratteri dell'app). NERO nei due temi, come il video. */
+  .pd-logo{display:inline-flex;flex-direction:column;align-items:center;line-height:1}
+  .pd-logo .lockup{color:#FAFAFA;text-shadow:0 0 .05em rgba(255,250,240,.55),0 0 .3em rgba(255,190,110,.35),0 0 .9em rgba(255,140,30,.28)}
+  .pd-logo .lockup .bmark{color:#FF9F2E}
+  .pd-logo svg{display:block;width:37.7%;height:auto;margin-top:.75em;
+    filter:drop-shadow(0 0 5px rgba(255,235,210,.45)) drop-shadow(0 0 16px rgba(255,160,60,.25))}
+  .pd-cop img,.pd-cop iframe{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border:0;display:block}
+  .pd-play{position:absolute;right:10px;bottom:10px;width:34px;height:34px;border-radius:50%;background:#FF8A00}
+  .pd-play::after{content:'';position:absolute;left:39%;top:29%;width:36%;height:42%;background:#1a1005;clip-path:polygon(0 0,100% 50%,0 100%)}
+  .pd-n{display:block;font:800 12.5px/1.2 'Nunito',sans-serif;color:#FFB15C}
+  .sz-pagina.sz-podcast{background:#000;color:#f3f1ec;padding-bottom:124px;margin-bottom:-84px;min-height:100vh}
+  .pd-testa{text-align:center;padding:74px 18px 0;background:radial-gradient(50% 190px at 50% 118px,rgba(255,150,50,.15),transparent)}
+  .pd-testa .pd-logo .lockup{font-size:58px}
+  .pd-testa .pd-logo svg.sz-mf{transform:scaleX(0);opacity:0}
+  .pd-testa .pd-logo svg.sz-mf.fatto{transform:none;opacity:1;transition:transform .45s cubic-bezier(.2,1.2,.4,1),opacity .2s}
+  .pd-testa .pd-logo svg.sz-mf.senza-corsa{transition:none}
+  .pd-sotto{margin:24px auto 0;max-width:320px;font:700 15.5px/1.35 'Nunito',sans-serif;color:#e9e6df}
+  .pd-ai{display:inline-block;margin-top:12px;padding:7px 12px;border-radius:99px;background:rgba(255,255,255,.1);font:700 12.5px/1 'Nunito',sans-serif;color:#e9e6df}
+  .pd-studio{display:block;width:calc(100% + 36px);max-width:none;margin:6px -18px 0;aspect-ratio:16/9;object-fit:cover;
+    -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 14%,#000 80%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 14%,#000 80%,transparent 100%)}
+  .pd-h{margin:14px 18px 12px;font:800 21px/1.1 'Baloo 2',sans-serif;color:#fff}
+  .pd-p{margin:0 16px 12px;border-radius:18px;overflow:hidden;background:#141414;border:1px solid rgba(255,255,255,.1)}
+  .pd-tocco{display:block;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+  .pd-cop{position:relative;display:block;aspect-ratio:16/9;background:#161616}
+  .pd-t{position:relative;display:block;padding:14px 78px 16px 16px}
+  .pd-t .pd-play{right:16px;bottom:16px;width:48px;height:48px}
+  .pd-t b{display:block;margin:6px 0 5px;font:800 18.5px/1.22 'Baloo 2',sans-serif;color:#fff}
+  .pd-o{display:block;font:700 14px/1.2 'Nunito',sans-serif;color:#c9c6be}
+  .pd-r:not(.acceso) .pd-tocco{display:flex;gap:12px;align-items:center;padding:10px}
+  .pd-r:not(.acceso) .pd-cop{flex:none;width:138px;border-radius:10px;overflow:hidden}
+  .pd-r:not(.acceso) .pd-t{flex:1;min-width:0;padding:0}
+  .pd-r:not(.acceso) .pd-t b{margin:4px 0;font-size:15px}
+  .pd-r .pd-t .pd-play{display:none}
+  .pd-p.acceso .pd-tocco{cursor:default}
+  .pd-p.acceso .pd-play{display:none}
+  .pd-p.acceso .pd-t{padding-right:16px}
+  .pd-osp{margin:26px 16px 0;padding:18px;border-radius:18px;background:#22190c;border:1px solid rgba(255,159,46,.4)}
+  .pd-osp b{display:block;font:800 19px/1.15 'Baloo 2',sans-serif;color:#fff}
+  .pd-osp span{display:block;margin:6px 0 14px;font:600 14.5px/1.4 'Nunito',sans-serif;color:#e4ddcf}
+  .pd-osp button{width:100%;min-height:48px;border:0;border-radius:14px;background:#FF8A00;color:#1a1005;font:800 16px/1.1 'Baloo 2',sans-serif;cursor:pointer}
   html:not(.con-mappa-unica) nav .mappa-tondo{display:none}
   @media (min-width:900px) and (min-height:501px),(min-width:900px) and (pointer:fine){
     #view-mappa{max-width:1280px}
@@ -20465,6 +20510,25 @@ body.ospite #view-profilo .grp:not(#grpSupporto),body.ospite #profiloTestata,bod
     /* ₿enessere non ha la riga «Quando? / Quanti siete?»: il riquadro piu' basso, cosi'
        «Questa settimana» sta sotto la foto come i titoli delle altre sezioni */
     html:root .sz-olistica .sz-fondo{height:600px}
+    /* BARATTOLO PODCAST (31 dic 2026, #165): lo studio al centro coi lati che
+       sfumano, l'ultima puntata con la copertina accanto al testo, le altre due
+       per riga; accesa, una puntata prende la riga intera */
+    html:root .sz-podcast .pd-testa .pd-logo .lockup{font-size:84px}
+    html:root .sz-podcast .pd-sotto{max-width:620px;font-size:18px}
+    html:root .sz-podcast .pd-studio{width:min(860px,100%);margin:6px auto 0;
+      -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 14%,#000 80%,transparent 100%),linear-gradient(90deg,transparent 0,#000 14%,#000 86%,transparent 100%);
+      mask-image:linear-gradient(180deg,transparent 0,#000 14%,#000 80%,transparent 100%),linear-gradient(90deg,transparent 0,#000 14%,#000 86%,transparent 100%);
+      -webkit-mask-composite:source-in;mask-composite:intersect}
+    html:root .sz-podcast .pd-corpo{max-width:1080px;margin:0 auto}
+    html:root .sz-podcast .pd-uno:not(.acceso) .pd-tocco{display:flex;align-items:center}
+    html:root .sz-podcast .pd-uno:not(.acceso) .pd-cop{flex:none;width:58%}
+    html:root .sz-podcast .pd-uno:not(.acceso) .pd-t{flex:1;padding:20px 92px 20px 26px}
+    html:root .sz-podcast .pd-uno:not(.acceso) .pd-t .pd-play{right:26px;bottom:calc(50% - 24px)}
+    html:root .sz-podcast .pd-uno .pd-t b{font-size:26px}
+    html:root .sz-podcast .pd-altre{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:0 16px}
+    html:root .sz-podcast .pd-altre .pd-p{margin:0}
+    html:root .sz-podcast .pd-altre .acceso{grid-column:1 / -1}
+    html:root .sz-podcast .pd-osp button{width:auto;padding:0 26px}
   }
   /* IL MONITOR GRANDE (22 dic 2026, decisione del proprietario sulla issue #45): la colonna
      delle sezioni cresce con lo schermo, e con lei il riquadro della foto di testa — 1600 da
@@ -20747,20 +20811,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'd0085a072c';
+const LINGUA_VER = 'efea1dd337';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '7ad5d472f6';
+const LINGUA_VER_ES = 'd06c04c26a';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = 'b05b3fc354';
-const LINGUA_VER_FR = 'c92d56fa1e';
+const LINGUA_VER_DE = '6abfedd5eb';
+const LINGUA_VER_FR = 'a3f560aca0';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -27174,7 +27238,7 @@ function percorsoDaStartapp(p){
   /* LE SEZIONI SOPRA IL MARKET (13 dic 2026): `sez_<nome>`, il link
      condiviso dalla pagina della sezione. Si rilegge in `/sezione/<nome>`,
      che `apriSezioneDaUrl` sa aprire */
-  const sz = /^sez_(bnb|libri|motori|lavoro|gift|mangiare|olistica)$/.exec(p);
+  const sz = /^sez_(bnb|libri|motori|lavoro|gift|mangiare|olistica|podcast)$/.exec(p);
   if (sz) return '/sezione/' + sz[1];
   /* «💬 CONTATTA» (3 dic 2026): il tasto dell'avviso di un messaggio
      nuovo, `contatta_<numero>`. Si rilegge in `/?contatta=<numero>`, che
@@ -27592,7 +27656,7 @@ function startappDaLink(link, base){
   /* la pagina «Ordini» (23 dic 2026): il gemello di `_startapp_da_link` */
   if (u === base + '/?ordini=1') return 'ordini';
   /* le sezioni sopra il Market (13 dic 2026): il gemello di `_startapp_da_link` */
-  const sz = /^\/sezione\/(bnb|libri|motori|lavoro|gift|mangiare|olistica)$/.exec(u.indexOf(base) === 0 ? u.slice(base.length) : '');
+  const sz = /^\/sezione\/(bnb|libri|motori|lavoro|gift|mangiare|olistica|podcast)$/.exec(u.indexOf(base) === 0 ? u.slice(base.length) : '');
   if (sz) return 'sez_' + sz[1];
   /* «💬 Contatta» (3 dic 2026): il gemello di `_startapp_da_link` */
   const ct = /^\/\?contatta=([1-9][0-9]{0,11})$/.exec(u.indexOf(base) === 0 ? u.slice(base.length) : '');
@@ -30147,6 +30211,9 @@ async function loadListings(anonimo){
   }
   /* ...e quella di Mercato e Lavoro: chiave assente = spenta */
   if (j.mercato_lavoro !== undefined) aggiornaMercatoLavoro(j.mercato_lavoro === true);
+  /* ...e le puntate del podcast (31 dic 2026, #165), PRIMA delle linguette:
+     la sua nasce con loro, senza un secondo disegno */
+  if (j.podcast !== undefined) aggiornaPodcast(j.podcast);
   if (j.macro_sezioni !== undefined) aggiornaMacroSezioni(j.macro_sezioni === true, j.sezioni_nuove || []);
   /* ...e il prestito dei libri (13 dic 2026, Prestolo): chiave assente =
      server di ieri = «Prendi in prestito» resta «In arrivo» */
@@ -30710,9 +30777,13 @@ const SEZIONI_MACRO = ['market', 'bnb', 'libri', 'motori', 'lavoro', 'gift'];
    (`sezioni_nuove`). Chi non le vede trova cene e lezioni dove stavano */
 const SEZIONI_NUOVE = ['mangiare', 'olistica'];
 let sezioniNuove = [];
-const sezioniVisibili = () => SEZIONI_MACRO.concat(SEZIONI_NUOVE.filter(k => sezioniNuove.includes(k)));
+/* (31 dic 2026, #165) «Podcast» sta accanto a Market (scelta di Andrea), e
+   c'e' solo se c'e' almeno una puntata */
+let podcastPuntate = [];
+const sezioniVisibili = () => ['market'].concat(podcastPuntate.length ? ['podcast'] : [], SEZIONI_MACRO.slice(1),
+  SEZIONI_NUOVE.filter(k => sezioniNuove.includes(k)));
 const NOMI_LINGUETTE = {market: 'Market', bnb: 'B&B', libri: 'Libri',
-  motori: 'Motori', lavoro: 'Lavoro', gift: 'Gift card', mangiare: 'Mangiare', olistica: 'Olistica'};
+  motori: 'Motori', lavoro: 'Lavoro', gift: 'Gift card', mangiare: 'Mangiare', olistica: 'Olistica', podcast: 'Podcast'};
 /* le categorie che escono dal Market: le case nel B&B, i Buoni nelle
    Gift card */
 const CAT_IN_SEZIONE = {'Case e soggiorni': 'bnb', 'Buoni ed esperienze': 'gift', 'Libri e media': 'libri',
@@ -30757,6 +30828,7 @@ const SEZ_PAROLE = {
   gift: /^(gift ?card|gift ?box|giftcard|buon[oi] regalo|cart[ae] regalo|voucher)$/,
   mangiare: /^(ristorant[ei]|cen[ae]|cena in casa|home restaurant|mangiare|dove mangiare|pizzeri[ae]|trattori[ae]|osteri[ae]|bar|pub|aperitiv[oi]|cors[oi] di cucina)$/,
   olistica: /^(yoga|hatha( yoga)?|vinyasa( yoga)?|qi ?gong|meditazion[ei]|pilates|olistic[ao]|discipline olistiche|ayurved[ai]?|massagg[io]|riflessologia|shirodh?ara|benessere)$/,
+  podcast: /^barattolo podcast$/,
 };
 function sezioneDaParole(q){
   if (!macroSezioni) return '';
@@ -30790,7 +30862,7 @@ const szFotoPronte = [];
 function precaricaSezioni(){
   if (szFotoPronte.length) return;
   const nomi = ['bnb-mare', 'bnb-montagna', 'libri', 'scena-libri', 'motori-alta', 'lavoro', 'scena-lavoro', 'gift']
-    .concat(sezioniNuove);
+    .concat(sezioniNuove, podcastPuntate.length ? ['podcast'] : []);
   const urls = nomi.map(SZ_IC);
   Object.keys(SEZ_PAGINE).filter(k => sezioniVisibili().includes(k))
     .forEach(k => (SEZ_PAGINE[k].voci || []).forEach(v => { if (v.img) urls.push(v.img); }));
@@ -30813,6 +30885,7 @@ const SEZ_NUOVA = {
   gift: {vista: () => hintDismesso('sez_gift'), timbra: () => timbraVisto('sez_gift')},
   mangiare: {vista: () => hintDismesso('sez_mangiare'), timbra: () => timbraVisto('sez_mangiare')},
   olistica: {vista: () => hintDismesso('sez_olistica'), timbra: () => timbraVisto('sez_olistica')},
+  podcast: {vista: () => hintDismesso('sez_podcast'), timbra: () => timbraVisto('sez_podcast')},
 };
 function renderLinguette(){
   const w = el('sezLing');
@@ -31017,6 +31090,9 @@ const SEZ_PAGINE = {
       {n: 'Ayurveda', img: SZ_IC('ol-ic-ayurveda'), tile: 1, tipo: 'ayurveda', parole: /ayurved|shirodh?ara|swedana|abhyanga/},
       {n: 'Massaggi', img: SZ_IC('ol-ic-massaggi'), tile: 1, tipo: 'massaggi', parole: /massagg|riflessolog|shiatsu|\btao\b/},
     ]},
+  /* IL PODCAST (31 dic 2026, #165): puntate, non annunci. La disegna
+     renderPodcast(), non renderSezione() */
+  podcast: {titolo: '', sotto: '', voci: []},
 };
 const SZ_PAESAGGI = ['montagna', 'mare', 'lago', 'citta', 'campagna'];
 /* LE FOTO CHE GIRANO in cima al B&B (Andrea 14 dic: «fammi molte foto… non siano tutte uguali»):
@@ -31218,6 +31294,7 @@ const SZ_CHIP_MAPPA = `<button type="button" id="sezMappaChip" class="sz-mappa-c
 function renderSezione(){
   const k = sezAperta, P = SEZ_PAGINE[k], st = sezSt(k);
   if (!P) return;
+  if (k === 'podcast') return renderPodcast();
   const esplora = `<div class="sz-esp"><div class="sz-esp-tit">${P.esplora}</div>
     <div class="sz-esp-riga">${P.voci.map((v, i) => `
       <button type="button" class="sz-esp-c${i === st.voce ? ' on' : ''}" onclick="sezScegliVoce(${i})">
@@ -31758,6 +31835,7 @@ function sezCercaOra(){
 async function caricaSezione(altri){
   const k = sezAperta, st = sezSt(k), P = SEZ_PAGINE[k];
   if (!P) return;
+  if (k === 'podcast') return caricaPodcast();
   const v = P.voci[st.voce];
   const giro = ++sezGiro;
   if (!altri && !st.pronto) { el('sezLista') && (el('sezLista').innerHTML = '<div class="sz-vuoto">Un attimo…</div>'); }
@@ -35857,6 +35935,8 @@ function go(view){
   /* ...e il video della descrizione solo nella scheda (14 dic 2026):
      uscendo, l'iframe se ne va e il riquadro torna il bottone */
   if (view !== 'dettaglio' && typeof spegniVideoDescrizione === 'function') spegniVideoDescrizione();
+  /* ...e la puntata del podcast solo nella sua sezione (31 dic 2026, #165) */
+  if (view !== 'sezione' && typeof podcastSpegni === 'function') podcastSpegni();
   /* ...e la macchinina delle strade di ₿rum ₿rum gira solo sul mercatino
      (15 dic 2026): fuori dalla sua vista il giro si ferma da solo, qui
      riparte tornando (senza la mappa delle strade aperta non fa niente) */
@@ -39578,6 +39658,106 @@ function renderEvidenza(){
   evidenzaFirma = html;
   el('evidenzaFila').innerHTML = html;
   aggiornaFrecce('evidenzaFila');
+}
+
+/* ================ BARATTOLO PODCAST (31 dic 2026, #165) ==============
+   Le puntate le trova il SERVER nell'elenco pubblico del canale YouTube e
+   arrivano con la busta (le ultime) e da /api/podcast (tutte): qui nessun
+   titolo e nessun id e' scritto a mano, quindi una puntata non ancora
+   uscita non c'e'. Senza puntate non c'e' la linguetta.
+   Le copertine sono servite da noi e l'iframe di
+   youtube-nocookie.com nasce al tocco (il patto dei video nella
+   descrizione): prima Google non vede nessuno. */
+const POD_SVG = '<path fill="#fff" d="M0 0h400v107H0z"/><path d="M24 82H35.8V62.4H46.3C59.2 62.4 67.3 55.2 67.3 43.7C67.3 32.2 59.3 25 46.5 25H24ZM35.8 52.5V34.9H45.7C52 34.9 55.8 38.3 55.8 43.7C55.8 49.1 52 52.5 45.7 52.5ZM95.4 82.9C110.7 82.9 122.3 71.7 122.3 53.5C122.3 35.4 110.7 24.1 95.4 24.1C80 24.1 68.5 35.4 68.5 53.5C68.5 71.6 80 82.9 95.4 82.9ZM95.4 72.5C86.6 72.5 80.4 65.6 80.4 53.5C80.4 41.4 86.6 34.5 95.4 34.5C104.2 34.5 110.4 41.4 110.4 53.5C110.4 65.6 104.2 72.5 95.4 72.5ZM145.9 82C163.4 82 174.1 71 174.1 53.5C174.1 36 163.3 25 146.2 25H125.8V82ZM137.6 72.1V34.9H145.4C156.8 34.9 162.2 41.5 162.2 53.5C162.2 65.5 156.8 72.1 145.3 72.1ZM202.9 82.9C216.2 82.9 226.2 74.7 228 62H216.1C214.7 68.7 209.8 72.5 203 72.5C193.3 72.5 187.7 65.1 187.7 53.5C187.7 41.9 193.4 34.5 203 34.5C209.8 34.5 214.7 38.4 216.1 45.1H228C226.2 32.3 216.2 24.1 202.9 24.1C187.2 24.1 175.8 35.3 175.8 53.5C175.8 71.6 187.2 82.9 202.9 82.9ZM227.5 82H240.2L244.3 69.6H265.7L269.6 82H282.7L262.7 25H247.5ZM247.5 60.2 249.5 54.3C251.3 48.5 253.1 42.6 255.1 35.6C257.2 42.6 258.9 48.5 260.7 54.3L262.6 60.2ZM305.8 82.9C319.8 82.9 328.4 76.1 328.4 65.2C328.4 56.6 323 51.6 310.8 49L305.4 47.8C298.4 46.3 295.5 44.4 295.5 40.8C295.5 36.7 299.6 33.8 305.4 33.8C311.6 33.8 315.6 37.1 316 42.5H327C326.7 31 318.5 24.1 305.4 24.1C292.4 24.1 283.7 31 283.7 41.4C283.7 49.6 289.2 54.8 300.5 57.2L306.5 58.5C313.7 60.1 316.7 62.3 316.7 65.9C316.7 70.4 312.4 73.2 305.9 73.2C298.5 73.2 294.1 69.6 294 63.3H282.6C282.6 75.7 291.2 82.9 305.8 82.9ZM329.7 35.1H347V82H358.7V35.1H376V25H329.7Z"/>';
+const podLogo = classe => `<span class="pd-logo" role="img" aria-label="Barattolo Podcast"><b class="lockup" aria-hidden="true">${SZ_BM}arattolo</b><svg${classe ? ` class="${classe}"` : ''} viewBox="0 0 400 107" aria-hidden="true">${POD_SVG}</svg></span>`;
+const podVera = p => !!p && Number.isInteger(p.n) && ID_VIDEO_YT.test(String(p.video || '')) && !!p.titolo;
+/* «29 dicembre»; di un altro anno, e di piu' di dieci mesi fa, anche l'anno */
+function podData(ts){
+  const d = new Date(Number(ts) * 1000);
+  const lontana = Date.now() - d.getTime() > 300 * 86400000;
+  return `${d.getDate()} ${MESI_IT[d.getMonth()]}${lontana ? ' ' + d.getFullYear() : ''}`;
+}
+function aggiornaPodcast(lista){
+  const nuove = (Array.isArray(lista) ? lista : []).filter(podVera);
+  const cera = podcastPuntate.length > 0;
+  /* la busta porta solo le ultime: se la pagina le ha gia' chieste tutte,
+     le piu' vecchie restano */
+  const minimo = nuove.length ? nuove[nuove.length - 1].n : 0;
+  podcastPuntate = nuove.concat(nuove.length ? podcastPuntate.filter(p => p.n < minimo) : []);
+  if (cera !== podcastPuntate.length > 0 && el('sezLing')) {
+    el('sezLing').innerHTML = '';
+    if (macroSezioni) renderLinguette();
+  }
+}
+function podPuntataHTML(p, classe){
+  return `<div class="pd-p ${classe}" data-n="${p.n}"><button type="button" class="pd-tocco" onclick="podcastAccendi(${p.n})">
+    <span class="pd-cop"><img src="${esc(p.foto)}" alt="" decoding="async"></span>
+    <span class="pd-t"><span class="pd-n">N° ${p.n} · ${podData(p.uscita)}</span><b>${esc(p.titolo)}</b>
+      <span class="pd-o">con <span translate="no">${esc(p.ospite)}</span></span><i class="pd-play"></i></span></button></div>`;
+}
+function renderPodcast(){
+  const [ultima, ...altre] = podcastPuntate;
+  el('view-sezione').dataset.sz = 'podcast';
+  el('sezPagina').className = 'sz-pagina sz-podcast';
+  if (!ultima) { el('sezPagina').innerHTML = ''; return; }
+  el('sezPagina').innerHTML = `<div class="pd-testa">${podLogo('sz-mf' + (szScrittaFatta ? ' fatto senza-corsa' : ''))}
+      <div class="pd-sotto">Bitcoin, soldi e privacy: AndreAI e un ospite, uno di fronte all'altro.</div>
+      <span class="pd-ai">🤖 Volti e voci sono cloni AI</span>
+      <img class="pd-studio" src="${SZ_IC('podcast')}" alt=""></div>
+    <div class="pd-corpo"><h2 class="pd-h">L'ultima puntata</h2>${podPuntataHTML(ultima, 'pd-uno')}`
+    + (altre.length ? `<h2 class="pd-h">Le altre puntate</h2><div class="pd-altre">${altre.map(p => podPuntataHTML(p, 'pd-r')).join('')}</div>` : '')
+    + `<div class="pd-osp"><b>Il prossimo ospite potresti essere tu</b><span>Scrivi nei commenti l'argomento che porteresti e perché proprio tu.</span>
+      <button type="button" onclick="podcastCommenta()">Scrivi un commento su YouTube</button></div></div>`;
+}
+/* tutte le puntate, all'apertura della pagina; senza rete restano quelle
+   della busta. Si ridisegna solo se e' cambiato qualcosa, e mai con una
+   puntata accesa: il video si fermerebbe */
+async function caricaPodcast(){
+  sezSt('podcast').pronto = true;
+  try {
+    const r = await fetch(`${API_BASE}/podcast`);
+    if (!r.ok) return;
+    const tutte = ((await r.json()).puntate || []).filter(podVera);
+    if (!tutte.length || JSON.stringify(tutte) === JSON.stringify(podcastPuntate)) return;
+    podcastPuntate = tutte;
+    if (sezAperta === 'podcast' && !document.querySelector('#sezPagina .pd-p.acceso')) renderPodcast();
+  } catch (e) {}
+}
+/* UNA PUNTATA ALLA VOLTA: accenderne una spegne l'altra */
+function podcastAccendi(n){
+  const p = podcastPuntate.find(x => x.n === n);
+  const q = document.querySelector(`#sezPagina .pd-p[data-n="${Number(n)}"]`);
+  if (!p || !q) return null;
+  if (q.classList.contains('acceso')) return q;
+  podcastSpegni();
+  const f = document.createElement('iframe');
+  f.src = 'https://www.youtube-nocookie.com/embed/' + p.video + '?autoplay=1&playsinline=1&rel=0';
+  f.title = p.titolo;
+  f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+  f.allowFullscreen = true;
+  f.referrerPolicy = 'strict-origin-when-cross-origin';
+  /* un iframe non sta dentro un bottone: il bottone diventa un riquadro */
+  const r = document.createElement('div');
+  r.className = 'pd-tocco';
+  r.innerHTML = q.querySelector('.pd-tocco').innerHTML;
+  r.querySelector('.pd-cop').replaceChildren(f);
+  q.replaceChildren(r);
+  q.classList.add('acceso');
+  return q;
+}
+function podcastSpegni(){
+  document.querySelectorAll('#sezPagina .pd-p.acceso').forEach(q => {
+    const p = podcastPuntate.find(x => x.n === Number(q.dataset.n));
+    const t = document.createElement('template');
+    t.innerHTML = p ? podPuntataHTML(p, q.classList.contains('pd-uno') ? 'pd-uno' : 'pd-r') : '';
+    q.replaceWith(t.content);
+  });
+}
+function podcastCommenta(){
+  const u = 'https://www.youtube.com/watch?v=' + (podcastPuntate[0]?.video || '');
+  haptic();
+  if (tg?.initData && tg.openLink) tg.openLink(u);
+  else window.open(u, '_blank', 'noopener');
 }
 
 /* ================ I CONSIGLIATI (set 2026) ========================
@@ -68011,7 +68191,7 @@ function condividiCategoria(c){
    suoi meta come /consigliati; dentro Telegram diventa `startapp=sez_<nome>`
    e apre la Mini App gia' sulla sezione */
 const SEZ_NOMI = {bnb: 'B&Barattolo', libri: 'Li₿rattolo', motori: '₿enzina', lavoro: '₿ottega', gift: 'Gift₿ox',
-  mangiare: '₿anchetto', olistica: '₿enessere'};
+  mangiare: '₿anchetto', olistica: '₿enessere', podcast: 'Barattolo Podcast'};
 /* CONDIVIDI CON LA FOTO (14 dic 2026, Andrea: «la foto nella sezione
    del tasto condividi … deve entrare in questa promozione»). Due strade,
    e se una non va si ripiega SEMPRE sul link di prima (condividiLink):
@@ -68027,7 +68207,7 @@ const SEZ_NOMI = {bnb: 'B&Barattolo', libri: 'Li₿rattolo', motori: '₿enzina'
 async function condividiSezione(){
   if (DEMO || !SEZ_NOMI[sezAperta]) return;
   const k = sezAperta, nome = SEZ_NOMI[k];
-  const link = `${baseCondivisione()}/sezione/${k}`, testo = `${nome} su Barattolo 🫙`;
+  const link = `${baseCondivisione()}/sezione/${k}`, testo = k === 'podcast' ? `${nome} 🫙` : `${nome} su Barattolo 🫙`;
   if (tg?.initData && typeof tg.shareMessage === 'function' && tg.isVersionAtLeast?.('8.0')) {
     haptic();
     try {
@@ -165301,12 +165481,14 @@ function apriConsigliatiDaUrl(){
    della vetrina, e prima non si sa se le sezioni ci sono. A leva spenta
    o con un nome che non e' una sezione si resta sul Market. Esce dal
    basso come dalla ricerca, e la scritta «Barattolo» si trasforma. */
-const SEZIONE_URL = location.pathname.match(/^\/sezione\/(bnb|libri|motori|lavoro|gift|mangiare|olistica)\/?$/);
+/* `/podcast` (31 dic 2026, #165): l'indirizzo corto, da dire a voce */
+const SEZIONE_URL = /^\/podcast\/?$/.test(location.pathname) ? ['', 'podcast'] : location.pathname.match(/^\/sezione\/(bnb|libri|motori|lavoro|gift|mangiare|olistica|podcast)\/?$/);
 let sezioneApertaDaUrl = false;
 function apriSezioneDaUrl(){
   if (!SEZIONE_URL || sezioneApertaDaUrl) return;
   sezioneApertaDaUrl = true;
   if (!macroSezioni || !SEZ_PAGINE[SEZIONE_URL[1]]) return;
+  if (SEZIONE_URL[1] === 'podcast' && !podcastPuntate.length) return;
   const w = window.innerWidth, h = window.innerHeight;
   apriSezione(SEZIONE_URL[1], {da: {left: w / 2 - 40, right: w / 2 + 40, top: h - 60, bottom: h}});
 }

@@ -49273,7 +49273,8 @@ def prove_sezione_link():
     print("\n[il link delle sezioni]")
     import json as _j
     BASE = "https://barattolo.store"
-    NOMI = ["bnb", "libri", "motori", "lavoro", "gift", "mangiare", "olistica"]
+    NOMI = ["bnb", "libri", "motori", "lavoro", "gift", "mangiare", "olistica",
+            "podcast"]
     STORTI = ["market", "pippo", "BNB", "bnb/", "bnb?x=1", "", "gift/../p2p"]
     # --- il server: la parola, e la testa di ogni sezione -----------
     amb = {"re": re, "TELEGRAM_MINIAPP_LINK": "", "URL_PUBBLICO": BASE}
@@ -49360,7 +49361,7 @@ console.log(JSON.stringify(R));
     prova("l'arrivo apre la sezione da tutti e due gli avvii", 2,
           mini.count("    apriConsigliatiDaUrl();\n    apriSezioneDaUrl();\n"))
     prova("...solo coi nomi delle sezioni, e solo a leva accesa", True,
-          "/^\\/sezione\\/(bnb|libri|motori|lavoro|gift|mangiare|olistica)\\/?$/" in mini
+          "/^\\/sezione\\/(bnb|libri|motori|lavoro|gift|mangiare|olistica|podcast)\\/?$/" in mini
           and "if (!macroSezioni || !SEZ_PAGINE[SEZIONE_URL[1]]) return;" in mini)
     prova("la pagina ha il tasto per condividerla", True,
           'onclick="condividiSezione()"' in mini
@@ -66303,6 +66304,7 @@ LEVE_NEL_LIBRO = {
     # ₿anchetto e ₿enessere (18 dic 2026, cantiere sezioni-mangiare-olistica)
     "SEZIONE_MANGIARE": "₿anchetto, la sezione del mangiare",
     "SEZIONE_OLISTICA": "₿enessere, la sezione olistica",
+    "PODCAST_ATTIVO": "Barattolo Podcast, la sezione",
     "TURNI_PRENOTA_ATTIVO": "₿anchetto e ₿enessere, prenoti e paghi il posto",
     # il prestito dei libri (13 dic 2026, cantiere prestolo)
     "PRESTOLO_ATTIVO": "Prestolo, il prestito dei libri",
@@ -273397,6 +273399,96 @@ console.log(JSON.stringify([stili['--p2p-k'], osservati]));
           mini.count("#view-swap > *{max-width:560px"))
 
 
+def prove_podcast():
+    """BARATTOLO PODCAST (31 dic 2026, #165): la sezione e la linguetta.
+    La storia intera (il canale, le uscite, le puntate
+    tolte) la fa `collaudo_podcast`; qui i pezzi che si leggono: la riga che
+    fa di un video una puntata, e quel che il telefono ne fa."""
+    print("\n[Barattolo Podcast: la riga, la linguetta, il lettore]")
+    import json as _j
+    mini = open("miniapp.html", encoding="utf-8").read()
+    amb = {"re": re}
+    i = _SORGENTE.index("PODCAST_RIGA = re.compile(")
+    exec(_SORGENTE[i:_SORGENTE.index("_TASK_PODCAST = None", i)], amb)
+    amb["_ID_VIDEO_YOUTUBE"] = re.compile(r"^[A-Za-z0-9_-]{11}$")
+    for f in ("_podcast_leggi", "_podcast_numero", "_podcast_titolo"):
+        exec(pezzo(f), amb)
+
+    def numero(descr):
+        return amb["_podcast_numero"]({"descrizione": descr})
+    prova("la riga, come la si scrive di fretta", [(3, "Anna Neri")] * 6, [numero(d) for d in (
+        "Barattolo Podcast N° 3, con Anna Neri", "ciao\n🎙️ barattolo podcast n.3 con Anna Neri.",
+        "Barattolo Podcast N° 3, con Anna Neri | seconda parte", "Barattolo Podcast N°3 con  Anna  Neri (Milano)",
+        "BARATTOLO PODCAST n 3, CON Anna Neri https://x.it", "Barattolo Podcast, n° 3, con Anna Neri,")])
+    prova("...e quel che non lo e'", [None] * 5, [numero(d) for d in (
+        "", "Nel Barattolo Podcast N° 3, con Anna Neri, si parla", "Barattolo Podcast N° 0, con Anna Neri",
+        "Barattolo Podcast N° 3, con ", "Barattolo Podcast con Anna Neri")])
+    prova("il titolo perde la coda che si legge gia' accanto",
+          ["Il bello", "Il bello", "Prezzi | e poi", "Anna Neri"],
+          [amb["_podcast_titolo"](t, "Anna Neri") for t in (
+              "Il bello | Anna Neri", "Il bello | Anna Neri | Barattolo Podcast", "Prezzi | e poi", "Anna Neri")])
+
+    # --- le clip fatte a mano: file pubblici, leggeri, e solo di puntate col file ---
+    clip = amb["CLIP_PODCAST"]
+    cart = os.path.join("assets", "podcast")
+    prova("ogni clip ha il suo file, e in cartella non c'e' altro (una puntata non uscita non ci sta)",
+          sorted(clip.values()), sorted(os.listdir(cart)))
+    prova("...sotto i 400 KB: si scaricano dal telefono", [],
+          [n for n in clip.values() if os.path.getsize(os.path.join(cart, n)) > 400_000])
+    j = mini.index("/* ================ BARATTOLO PODCAST (31 dic 2026, #165)")
+    blocco = mini[j:mini.index("/* ================ I CONSIGLIATI", j)]
+    prova("nell'app nessun video e nessun ospite scritto a mano: arrivano dal server", [],
+          [x for x in list(clip) + ["Bimbati", "Cavicchioli", "youtu.be"] if x in blocco])
+    prova("in collaudo a mano YouTube non si chiede", True,
+          "if not MODALITA_COLLAUDO:\n        _TASK_PODCAST" in pezzo("avvia_podcast"))
+    prova("il lettore di YouTube nasce solo al tocco, e uscendo dalla pagina si spegne", (1, True, True),
+          (blocco.count("youtube-nocookie.com/embed/"),
+           "youtube-nocookie.com/embed/" in _fn_js(mini, "function podcastAccendi("),
+           "if (view !== 'sezione' && typeof podcastSpegni === 'function') podcastSpegni();" in mini))
+
+    # --- il telefono: la linguetta accanto a Market, e solo se c'e' una puntata ---
+    k = mini.index("const SEZIONI_NUOVE = [")
+    r = _node_banco(
+        "const SEZIONI_MACRO = " + re.search(r"const SEZIONI_MACRO = (\[[^\]]*\])", mini).group(1) + ";\n"
+        + mini[k:mini.index("const NOMI_LINGUETTE", k)]
+        + re.search(r"const ID_VIDEO_YT = .*?;", mini).group(0)
+        + "\nlet macroSezioni = true, disegni = 0;\nconst fila = {innerHTML: 'x'};\n"
+        + "const el = () => fila, renderLinguette = () => { disegni++; };\n"
+        + "const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\"/g,'&quot;');\n"
+        + "const MESI_IT = ['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'];\n"
+        + re.search(r"const podVera = .*?;\n", mini).group(0)
+        + "".join(_fn_js(mini, f) for f in ("function podData(", "function aggiornaPodcast(", "function podPuntataHTML("))
+        + """
+const p = n => ({n, video: 'abcdefghij' + n, titolo: 'T' + n, ospite: 'O', foto: '/f', uscita: 1});
+const R = {};
+R.vuota = sezioniVisibili();
+aggiornaPodcast([p(3), p(2)]);
+R.piena = sezioniVisibili().slice(0, 3); R.disegni = disegni;
+podcastPuntate = [p(3), p(2), p(1)];
+aggiornaPodcast([p(4), p(3), p(2)]);
+R.tutte = podcastPuntate.map(x => x.n); R.ancora = disegni;
+aggiornaPodcast([]);
+R.tolte = [podcastPuntate.length, sezioniVisibili().includes('podcast'), disegni];
+aggiornaPodcast([{n: 1, video: '"><script>', titolo: 'x'}, {n: 'a', video: 'abcdefghijk', titolo: 'x'}, null, {n: 5, video: 'abcdefghijk'}]);
+R.storte = podcastPuntate.length;
+aggiornaPodcast('no'); R.testo = podcastPuntate.length;
+const h = podPuntataHTML({...p(1), titolo: '<img src=x onerror=alert(1)>', ospite: '<b>'}, 'pd-r');
+R.pulita = !h.includes('<img src=x') && !h.includes('<b></span>');
+console.log(JSON.stringify(R));
+""")
+    if r is None:
+        salta("la linguetta del podcast nel client", "node non installato")
+    else:
+        prova("senza puntate niente linguetta", False, "podcast" in r.get("vuota", ["podcast"]))
+        prova("con una puntata sta subito dopo Market, e la fila si ridisegna una volta",
+              (["market", "podcast", "bnb"], 1), (r.get("piena"), r.get("disegni")))
+        prova("la busta porta le ultime: le piu' vecchie gia' chieste restano", ([4, 3, 2, 1], 1),
+              (r.get("tutte"), r.get("ancora")))
+        prova("tolta l'ultima, la linguetta se ne va", [0, False, 2], r.get("tolte"))
+        prova("una voce storta non entra", (0, 0), (r.get("storte"), r.get("testo")))
+        prova("titolo e ospite non portano markup nella pagina", True, r.get("pulita"))
+
+
 def prove_natale():
     """LA HOME DI NATALE (8 dic 2026, cantiere natale, Andrea: «mi prepari
     la versione di Natale di Barattolo? [...] un berretto di Babbo Natale
@@ -277836,7 +277928,7 @@ CATEGORIE = {
     sollecito_a_comando sat_non_e_barattolo ai_segnala piani_condivisi
     filtro_avorio obiezione_punto ordini_fermi numero_ordine
     promesse_badge promesse_raggiungibili percentuale_della_promessa
-    verde_e_filtri prezzo_accordo scoprire scoprire_quadra strisce_web sponsor occasioni_a_fianco velo_adulti natale
+    verde_e_filtri prezzo_accordo scoprire scoprire_quadra strisce_web sponsor occasioni_a_fianco velo_adulti natale podcast
     mensola_amati
     numeri_negozio racconto_girato racconti_bozza storia_dal_link
     consigliati salti_home link_invito_canale foglio_satispay guardia_is_bot altri_scorrimento widget ricerca
@@ -285974,6 +286066,7 @@ def main():
               prove_velo_adulti,
               prove_mensola_amati,
               prove_natale,
+              prove_podcast,
               prove_nav_salvadanaio,
               prove_sbaratto_consiglio,
               prove_sbaratto_sotto_minimo,
