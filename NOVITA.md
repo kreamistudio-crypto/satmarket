@@ -2554,3 +2554,9 @@ frase: Chi compra senza account ora non ha più il tetto di 100 €: compra a qu
 dove: Dal browser, senza essere entrati: un annuncio → «Acquista» → «Compra senza account»; a ordine concluso, nella scheda «Ordini», «⭐ Lascia un feedback».
 leva: COMPRA_DA_OSPITE accesa di serie
 pubblico: no
+
+## 2026-12-31 · barattolo-podcast
+frase: Barattolo Podcast ha la sua sezione: AndreAI e un ospite, uno di fronte all'altro, su Bitcoin, soldi e privacy. Le puntate si guardano dentro Barattolo e in home ognuna ha la sua anteprima. Volti e voci sono cloni AI.
+dove: Esplora → la linguetta «Podcast», accanto a «Market»; in home, le anteprime sopra le linguette. Link diretto: barattolo.store/podcast
+leva: PODCAST_ATTIVO accesa di serie
+pubblico: sì

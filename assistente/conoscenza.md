@@ -228,7 +228,8 @@ Le sezioni sopra il Market (dal 13 dicembre 2026, se nelle REGOLAZIONI del panne
 <!-- pezzo libro-033 | libro -->
 ## Libro · Comprare nel mercatino (8/69)
 
-Le sezioni su computer e tablet, dal 22 dicembre 2026: la pagina di una sezione (B&Barattolo, Li₿rattolo, ₿enzina, ₿ottega, Gift₿ox, ₿anchetto, ₿enessere) usa tutta la larghezza da 768 pixel in su, sul computer (nel browser e anche nella Mini App di Telegram Desktop) e sul tablet, dritto o girato: gli annunci stanno in una griglia, due per riga su un tablet o una finestra stretta, tre su uno schermo da computer, quattro da 1920 pixel e cinque sui monitor grandissimi (da 2400), dentro una colonna al centro che cresce con lo schermo; la ricerca e il cruscotto restano larghi quanto si legge comodo, e la foto in cima sta in un riquadro largo quanto gli annunci. Sul telefono (anche girato, nell'app per Android o nella Mini App) la sezione resta una colonna come prima. Col dito i tasti piccoli («Azzera» del cruscotto di ₿enzina, «Comprali nel P2P», il − e + di «Quanti siete?», le pillole «Di persona / Online») si prendono anche toccando un po' accanto.
+Barattolo Podcast, la sezione delle puntate (dal 31 dicembre 2026, se nelle REGOLAZIONI del pannello «Barattolo Podcast, la sezione e la fascia in home» è accesa): è la linguetta «Podcast», subito dopo «Market». Barattolo Podcast è il podcast video di Barattolo su Bitcoin, soldi e privacy: AndreAI e un ospite, uno di fronte all'altro. Volti e voci sono cloni AI, e la pagina lo dice («🤖 Volti e voci sono cloni AI»). La pagina mostra «L'ultima puntata» grande e sotto «Le altre puntate»: si tocca una puntata e il video parte lì, dentro Barattolo, senza passare da YouTube; prima del tocco YouTube non viene contattato. In fondo «Il prossimo ospite potresti essere tu» col tasto «Scrivi un commento su YouTube»: chi vuole partecipare scrive nei commenti l'argomento che porterebbe e perché. Nella home, sopra le linguette, ogni puntata ha la sua anteprima che si muove, senza audio: un tocco apre la sezione con quella puntata già accesa. Il link diretto è barattolo.store/podcast. Una puntata compare in Barattolo pochi minuti dopo l'uscita sul canale YouTube; prima non c'è, e se chiedono delle prossime puntate rispondi che si vedono lì quando escono, senza anticipare ospiti o date. Nella fila c'è solo quel che è uscito: finché non c'è nessuna puntata non compaiono né la linguetta né le anteprime.
+Le sezioni su computer e tablet, dal 22 dicembre 2026: la pagina di una sezione (B&Barattolo, Li₿rattolo, ₿enzina, ₿ottega, Gift₿ox, ₿anchetto, ₿enessere, Barattolo Podcast) usa tutta la larghezza da 768 pixel in su, sul computer (nel browser e anche nella Mini App di Telegram Desktop) e sul tablet, dritto o girato: gli annunci stanno in una griglia, due per riga su un tablet o una finestra stretta, tre su uno schermo da computer, quattro da 1920 pixel e cinque sui monitor grandissimi (da 2400), dentro una colonna al centro che cresce con lo schermo; la ricerca e il cruscotto restano larghi quanto si legge comodo, e la foto in cima sta in un riquadro largo quanto gli annunci. Sul telefono (anche girato, nell'app per Android o nella Mini App) la sezione resta una colonna come prima. Col dito i tasti piccoli («Azzera» del cruscotto di ₿enzina, «Comprali nel P2P», il − e + di «Quanti siete?», le pillole «Di persona / Online») si prendono anche toccando un po' accanto.
 
 <!-- pezzo libro-034 | libro -->
 ## Libro · Comprare nel mercatino (9/69)
@@ -6133,3 +6134,11 @@ frase: Chi compra senza account ora non ha più il tetto di 100 €: compra a qu
 dove: Dal browser, senza essere entrati: un annuncio → «Acquista» → «Compra senza account»; a ordine concluso, nella scheda «Ordini», «⭐ Lascia un feedback».
 leva: COMPRA_DA_OSPITE accesa di serie
 pubblico: no
+
+<!-- pezzo novita-420 | novita -->
+## Novità · 2026-12-31 · barattolo-podcast
+
+frase: Barattolo Podcast ha la sua sezione: AndreAI e un ospite, uno di fronte all'altro, su Bitcoin, soldi e privacy. Le puntate si guardano dentro Barattolo e in home ognuna ha la sua anteprima. Volti e voci sono cloni AI.
+dove: Esplora → la linguetta «Podcast», accanto a «Market»; in home, le anteprime sopra le linguette. Link diretto: barattolo.store/podcast
+leva: PODCAST_ATTIVO accesa di serie
+pubblico: sì

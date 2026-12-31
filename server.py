@@ -34917,7 +34917,7 @@ def _startapp_da_link(url) -> str:
         nome = u[len(testa):]
         return "sez_" + nome if nome in (
             "bnb", "libri", "motori", "lavoro", "gift",
-            "mangiare", "olistica") else ""
+            "mangiare", "olistica", "podcast") else ""
     base = URL_PUBBLICO + "/p2p"
     if u == base:
         return "p2p"
@@ -48813,6 +48813,19 @@ except ImportError:
     SEZIONI_NUOVE_SOLO_ADMIN = False
 
 
+# LA SEZIONE «PODCAST» (31 dic 2026, #165; Andrea: «Sì, linguetta accanto
+# a Market»): le puntate di Barattolo Podcast, che non sono annunci. La
+# linguetta e la fascia in home seguono le sezioni (`macro_sezioni_per`).
+# ACCESA di serie: solo un False nel config la spegne, e spenta la busta
+# non porta puntate, quindi l'app e' quella di prima. Il resto sta
+# accanto alle immagini delle sezioni («LE PUNTATE DI BARATTOLO PODCAST»).
+try:
+    from config import PODCAST_ATTIVO
+    PODCAST_ATTIVO = PODCAST_ATTIVO is not False
+except ImportError:
+    PODCAST_ATTIVO = True
+
+
 def sezioni_nuove_per(tg_id) -> tuple:
     """Il giudice unico delle due sezioni nuove: quali vede questa
     persona (0 = anonimo). Vuota se non vede le sezioni del tutto."""
@@ -49783,6 +49796,10 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
         # (₿anchetto, ₿enessere), dallo stesso giudice della vetrina
         risposta["sezioni_nuove"] = list(
             sezioni_nuove_per(user["id"] if user else 0))
+        # ...e le PUNTATE DEL PODCAST (31 dic 2026, #165): le ultime, per la
+        # fascia in home; la pagina le chiede tutte a /api/podcast. Vuoto =
+        # niente fascia e niente linguetta
+        risposta["podcast"] = podcast_pubbliche(con, PODCAST_IN_HOME)
         # ...e quella del PRESTITO DEI LIBRI (13 dic 2026, Prestolo): il
         # selettore «Compra | Prendi in prestito» di Li₿rattolo e la casella
         # del form Vendi. `globals()`: la leva nasce piu' giu' nel file
@@ -60661,6 +60678,13 @@ def _leve_stato():
                   acceso="la linguetta «Olistica»: yoga, qigong, "
                          "meditazione e trattamenti",
                   spento="niente linguetta: le lezioni restano nel Lavoro"),
+            _leva("Barattolo Podcast, la sezione e la fascia in home",
+                  "PODCAST_ATTIVO", PODCAST_ATTIVO,
+                  acceso="la linguetta «Podcast» e la fascia in home con le "
+                         "puntate pubbliche del canale YouTube; una nuova "
+                         "compare da sola",
+                  spento="niente linguetta e niente fascia; il canale "
+                         "YouTube non viene letto"),
             _leva("₿anchetto e ₿enessere: solo moderatori",
                   "SEZIONI_NUOVE_SOLO_ADMIN", SEZIONI_NUOVE_SOLO_ADMIN,
                   acceso="le due sezioni nuove le vedono solo i moderatori, "
@@ -92321,7 +92345,7 @@ VISTI_NOTI = ("tour", "tour_p2p", "cartello", "notizie", "condcat", "checklistvi
               # le sezioni sopra il Market, 13 dic 2026: il pallino «Nuovo»
               # di ogni linguetta (via al primo tocco) e il saltello, una volta
               "sez_bnb", "sez_libri", "sez_motori", "sez_lavoro", "sez_gift",
-              "sez_mangiare", "sez_olistica",
+              "sez_mangiare", "sez_olistica", "sez_podcast",
               "sez_saltello")
 
 
@@ -162473,7 +162497,9 @@ TITOLI_SEZIONE = {"bnb": "B&Barattolo", "libri": "Li₿rattolo",
                   "motori": "₿enzina", "lavoro": "₿ottega",
                   "gift": "Gift₿ox",
                   # (18 dic 2026) le due sezioni nuove
-                  "mangiare": "₿anchetto", "olistica": "₿enessere"}
+                  "mangiare": "₿anchetto", "olistica": "₿enessere",
+                  # (31 dic 2026, #165) le puntate del podcast
+                  "podcast": "Barattolo Podcast"}
 META_TESTO_SEZIONE = {
     "bnb": "Case e stanze da chi le abita. Paghi in sats o in euro.",
     "libri": "Gli scaffali di chi abita vicino a te.",
@@ -162484,7 +162510,9 @@ META_TESTO_SEZIONE = {
     "mangiare": "A tavola da chi cucina col cuore. Prenoti il posto, "
                 "paghi in sats.",
     "olistica": "Yoga, qigong e meditazione vicino a te. Prenoti la "
-                "lezione, paghi in sats."}
+                "lezione, paghi in sats.",
+    "podcast": "Bitcoin, soldi e privacy: AndreAI e un ospite, uno di "
+               "fronte all'altro."}
 # L'ANTEPRIMA DI OGNI SEZIONE (14 dic 2026, Andrea: «al posto del disegno
 # del barattolo una foto personalizzata»): una foto Flow fatta apposta
 # col nome della sezione e barattolo.store, 1200x630 come i reparti, in
@@ -163730,6 +163758,14 @@ def pagina_sezione(nome: str):
     return _pagina_con_meta(testa or META_GENERICI + META_NOINDEX, titolo)
 
 
+@app.get("/podcast")
+@app.get("/podcast/", include_in_schema=False)
+def pagina_podcast():
+    """L'INDIRIZZO CORTO DEL PODCAST (31 dic 2026, #165), da dire a voce:
+    la stessa pagina di /sezione/podcast, stessa testa."""
+    return pagina_sezione("podcast")
+
+
 # CONDIVIDI UNA SEZIONE COME FOTO (14 dic 2026, Andrea: «la foto nella
 # sezione del tasto condividi … deve entrare in questa promozione»).
 # Dentro la Mini App il link t.me non ha anteprima: il messaggio si
@@ -163762,7 +163798,8 @@ async def condividi_sezione_foto(nome: str, x_tg_init_data: str = Header("")):
         "user_id": tg_id,
         "result": {"type": "photo", "id": f"sez_{nome}",
                    "photo_url": foto, "thumbnail_url": foto,
-                   "caption": f"{titolo} su Barattolo 🫙",
+                   "caption": f"{titolo} 🫙" if nome == "podcast"
+                   else f"{titolo} su Barattolo 🫙",
                    "reply_markup": {"inline_keyboard": [[
                        {"text": f"Apri {titolo}", "url": link}]]}},
         "allow_user_chats": True, "allow_bot_chats": True,
@@ -180218,7 +180255,9 @@ FILE_SEZIONI = ("bnb-montagna.webp", "bnb-mare.webp", "bnb-lago.webp",
                 "ol-ic-qigong.webp", "ol-ic-pilates.webp", "ol-ic-meditazione.webp",
                 "ol-ic-ayurveda.webp", "ol-ic-massaggi.webp",
                 # (21 dic 2026) le fasce sotto la foto della scheda, dal Market
-                "fascia-mangiare.webp", "fascia-olistica.webp")
+                "fascia-mangiare.webp", "fascia-olistica.webp",
+                # (31 dic 2026, #165) lo studio di Barattolo Podcast
+                "podcast.webp")
 
 
 @app.get("/assets/sezioni/{nome}")
@@ -180229,6 +180268,357 @@ def asset_sezione(nome: str, if_none_match: str = Header("")):
     if not os.path.exists(percorso):
         raise HTTPException(404, "immagine non trovata")
     return _file_con_etag(percorso, "image/webp", "public, no-cache",
+                          if_none_match)
+
+
+# ===== LE PUNTATE DI BARATTOLO PODCAST (31 dic 2026, #165) =====
+# La sezione «Podcast» e la fascia in home. Una puntata nuova compare DA
+# SOLA: Andrea la pubblica su YouTube e nella descrizione scrive la riga
+# «Barattolo Podcast N° X, con NOME»; qui ogni cinque minuti si legge
+# l'elenco PUBBLICO del canale (il feed, gli ultimi 15 video).
+# SOLO IL FEED DECIDE CHE UNA PUNTATA E' USCITA: un video non in elenco li'
+# non c'e'. L'anteprima oembed e la copertina di YouTube invece rispondono
+# anche per quelli: chiederle PRIMA vorrebbe dire mostrare un video che
+# deve ancora uscire.
+# LE IMMAGINI LE SERVIAMO NOI, dal database (`podcast_puntate`), e il
+# lettore di YouTube nasce solo al tocco: prima Google non vede nessuno
+# (il patto dei video nella descrizione). L'anteprima animata la fa il
+# server coi tre fotogrammi che YouTube ricava da ogni video; dove c'e'
+# una clip fatta a mano (`CLIP_PODCAST`) il client usa quella.
+PODCAST_CANALE = "UC91mUHQB5c66ngIrnefP_-Q"      # @AndreaiITA
+PODCAST_FEED = ("https://www.youtube.com/feeds/videos.xml?channel_id="
+                + PODCAST_CANALE)
+PODCAST_FOTO = "https://i.ytimg.com/vi/"
+PODCAST_PASSO_S = 300
+PODCAST_FEED_QUANTI = 15        # quanti video porta il feed, al massimo
+PODCAST_IN_HOME = 6
+PODCAST_RIFOTO_S = 86400        # la copertina cambiata su YouTube, entro un giorno
+PODCAST_RIGA = re.compile(
+    r"\W*barattolo\s+podcast\s*,?\s*n\s*\.?\s*[°º]?\s*([1-9][0-9]{0,2})\b"
+    r"\s*,?\s*con\s+(.+)", re.IGNORECASE)
+# La prima puntata e' uscita prima che la riga esistesse: finche' non c'e',
+# vale questa voce.
+PODCAST_SENZA_RIGA = {"mDTgnyGyTQI": (1, "Alan Bimbati")}
+# Le clip fatte a mano, 480x270 senza audio, in assets/podcast/. Una clip si
+# aggiunge SOLO a puntata uscita: questo file e' pubblico.
+CLIP_PODCAST = {"mDTgnyGyTQI": "1.mp4"}
+_TASK_PODCAST = None
+_PODCAST_DETTO = {"riga": ""}
+
+
+def _podcast_leggi(raw: bytes) -> list:
+    """PURA: il feed del canale -> [{video, titolo, descrizione,
+    pubblicato}]. Storto, vuoto o con un DOCTYPE = ValueError: chi chiama
+    tiene l'elenco di prima, non lo svuota."""
+    import xml.etree.ElementTree as ET
+    from datetime import datetime
+    if len(raw) > 2_000_000 or b"<!DOCTYPE" in raw[:4096].upper() \
+            or b"<!ENTITY" in raw.upper():
+        raise ValueError("feed rifiutato")
+    try:
+        radice = ET.fromstring(raw)
+    except ET.ParseError as e:
+        raise ValueError(f"feed non leggibile: {e}")
+    A, Y, M = ("{http://www.w3.org/2005/Atom}",
+               "{http://www.youtube.com/xml/schemas/2015}",
+               "{http://search.yahoo.com/mrss/}")
+    fuori = []
+    for e in radice.findall(A + "entry"):
+        video = (e.findtext(Y + "videoId") or "").strip()
+        try:
+            quando = int(datetime.fromisoformat(
+                (e.findtext(A + "published") or "").strip()
+                .replace("Z", "+00:00")).timestamp())
+        except ValueError:
+            continue
+        if not _ID_VIDEO_YOUTUBE.match(video):
+            continue
+        fuori.append({
+            "video": video, "pubblicato": quando,
+            "titolo": " ".join((e.findtext(A + "title") or "").split()),
+            "descrizione": e.findtext(f"{M}group/{M}description") or ""})
+    if not fuori:
+        raise ValueError("feed senza video")
+    return fuori
+
+
+def _podcast_numero(v: dict):
+    """PURA: (numero, ospite) se il video e' una puntata, o None. La riga
+    apre la riga: «nel Barattolo Podcast N° 3, con...» detto dentro una
+    frase di un altro video non ne fa una puntata."""
+    for riga in v["descrizione"].splitlines():
+        m = PODCAST_RIGA.match(riga)
+        if m:
+            ospite = re.split(r"\s*[|(]|\s+https?://", m.group(2))[0]
+            ospite = " ".join(ospite.split()).strip(" .,;:")[:60]
+            if ospite:
+                return int(m.group(1)), ospite
+    return PODCAST_SENZA_RIGA.get(v["video"])
+
+
+def _podcast_titolo(titolo: str, ospite: str) -> str:
+    """PURA: il titolo senza la coda «| Ospite» o «| Barattolo Podcast», che
+    accanto si legge gia'."""
+    pezzi = [p.strip() for p in titolo.split("|")]
+    while len(pezzi) > 1 and (ospite.lower() in pezzi[-1].lower()
+                              or "barattolo podcast" in pezzi[-1].lower()):
+        pezzi.pop()
+    return (" | ".join(pezzi) or titolo)[:160]
+
+
+def _tabella_podcast(con) -> None:
+    con.execute(
+        """CREATE TABLE IF NOT EXISTS podcast_puntate(
+            numero INTEGER PRIMARY KEY,
+            video TEXT NOT NULL,
+            titolo TEXT NOT NULL,
+            ospite TEXT NOT NULL,
+            pubblicato INTEGER NOT NULL,     -- la data che dice YouTube
+            uscita INTEGER NOT NULL,         -- quella che si mostra
+            visibile INTEGER DEFAULT 1,      -- 0 = tolta dal canale
+            copertina BLOB,                  -- webp 960x540
+            anteprima BLOB,                  -- webp animata 480x270
+            foto_v INTEGER DEFAULT 0,        -- cambia con le immagini
+            foto_quando INTEGER DEFAULT 0    -- l'ultima volta chieste
+        )""")
+
+
+def _podcast_salva(con, voci: list, adesso: int) -> list:
+    """Il feed letto -> la tabella. Torna le puntate a cui servono le
+    immagini, [(numero, video)].
+    TOLTA DAL CANALE = nascosta: il video non c'e' piu' e, per data, nel
+    feed ci starebbe ancora (o il feed non e' pieno). Uno piu' vecchio dei
+    15 che si leggono non c'e' perche' e' vecchio, e resta.
+    STESSO NUMERO SU DUE VIDEO = vince il piu' vecchio: uno spezzone
+    pubblicato dopo con la stessa descrizione non prende il posto della
+    puntata."""
+    _tabella_podcast(con)
+    letti = {v["video"]: v for v in voci}
+    minimo = min(v["pubblicato"] for v in voci)
+    r = con.execute("SELECT valore FROM impostazioni WHERE chiave="
+                    "'podcast_letto'").fetchone()
+    try:
+        prima = json.loads(r["valore"]) if r else None
+    except ValueError:
+        prima = None
+    puntate = {}
+    for v in sorted(voci, key=lambda v: v["pubblicato"]):
+        n = _podcast_numero(v)
+        if n and n[0] not in puntate:
+            puntate[n[0]] = dict(v, ospite=n[1])
+    di_prima = {r["numero"]: r for r in con.execute(
+        "SELECT numero, video, pubblicato, visibile FROM podcast_puntate")}
+    for n, r in di_prima.items():
+        v = letti.get(r["video"])
+        tolta = (_podcast_numero(v) or (0,))[0] != n if v else (
+            len(voci) < PODCAST_FEED_QUANTI or r["pubblicato"] > minimo)
+        if tolta:
+            con.execute("UPDATE podcast_puntate SET visibile=0 "
+                        "WHERE numero=?", (n,))
+        elif v is None:
+            puntate.pop(n, None)      # la puntata vera e' fuori dai 15
+    for n, v in puntate.items():
+        titolo = _podcast_titolo(v["titolo"], v["ospite"])
+        vecchia = di_prima.get(n)
+        if vecchia and vecchia["video"] == v["video"]:
+            con.execute("UPDATE podcast_puntate SET titolo=?, ospite=?, "
+                        "visibile=1 WHERE numero=?", (titolo, v["ospite"], n))
+            continue
+        # LA DATA: YouTube tiene quella del CARICAMENTO anche per un video
+        # reso pubblico giorni dopo. Se al giro prima non c'era e avrebbe
+        # dovuto esserci, e' uscito adesso.
+        uscita = v["pubblicato"]
+        if prima and v["video"] not in prima["video"] \
+                and prima["minimo"] < uscita < prima["quando"]:
+            uscita = adesso
+        con.execute(
+            "INSERT OR REPLACE INTO podcast_puntate(numero, video, titolo, "
+            "ospite, pubblicato, uscita) VALUES(?,?,?,?,?,?)",
+            (n, v["video"], titolo, v["ospite"], v["pubblicato"], uscita))
+    con.execute(
+        "INSERT INTO impostazioni(chiave, valore) VALUES('podcast_letto', ?) "
+        "ON CONFLICT(chiave) DO UPDATE SET valore=excluded.valore",
+        (json.dumps({"quando": adesso, "minimo": minimo,
+                     "video": sorted(letti)}),))
+    con.commit()
+    return [(r["numero"], r["video"]) for r in con.execute(
+        "SELECT numero, video FROM podcast_puntate WHERE visibile=1 "
+        "AND (copertina IS NULL OR foto_quando < ?)",
+        (adesso - PODCAST_RIFOTO_S,)) if r["video"] in letti]
+
+
+def _podcast_webp(copertina: bytes, fotogrammi: list) -> tuple:
+    """Copertina e anteprima animata, dai JPEG di YouTube. Le `hq` sono 4:3
+    con le bande nere: il ritaglio al centro a 16:9 le leva."""
+    def apri(raw, lato):
+        with ImmaginePillow.open(io.BytesIO(raw)) as im:
+            return ImageOps.fit(im.convert("RGB"), lato)
+    b = io.BytesIO()
+    apri(copertina, (960, 540)).save(b, "WEBP", quality=82)
+    if len(fotogrammi) < 2:
+        return b.getvalue(), None
+    quadri = [apri(f, (480, 270)) for f in fotogrammi]
+    g = io.BytesIO()
+    quadri[0].save(g, "WEBP", save_all=True, append_images=quadri[1:],
+                   duration=1100, loop=0, quality=72)
+    return b.getvalue(), g.getvalue()
+
+
+async def _podcast_foto(c, video: str) -> tuple:
+    """Le immagini di una puntata GIA' PUBBLICA (chi chiama la prende dal
+    feed). (None, None) se la copertina non arriva: si riprova al giro
+    dopo."""
+    async def una(*nomi):
+        for nome in nomi:
+            r = await c.get(f"{PODCAST_FOTO}{video}/{nome}.jpg")
+            if r.status_code == 200 and 1000 < len(r.content) < 3_000_000:
+                return r.content
+        return None
+    if ImmaginePillow is None or not _ID_VIDEO_YOUTUBE.match(video):
+        return None, None
+    cop = await una("maxresdefault", "hqdefault")
+    if not cop:
+        return None, None
+    fot = [f for f in [await una(f"maxres{i}", f"hq{i}") for i in (1, 2, 3)] if f]
+    return await asyncio.to_thread(_podcast_webp, cop, fot)
+
+
+def _podcast_scrivi_foto(numero: int, video: str, cop: bytes, ant,
+                         adesso: int) -> None:
+    con = db()
+    try:
+        r = con.execute("SELECT copertina, anteprima FROM podcast_puntate "
+                        "WHERE numero=? AND video=?", (numero, video)).fetchone()
+        if r and (r["copertina"], r["anteprima"]) != (cop, ant or r["anteprima"]):
+            con.execute("UPDATE podcast_puntate SET copertina=?, anteprima=?, "
+                        "foto_v=? WHERE numero=?",
+                        (cop, ant or r["anteprima"], adesso, numero))
+        con.execute("UPDATE podcast_puntate SET foto_quando=? WHERE numero=?",
+                    (adesso, numero))
+        con.commit()
+    finally:
+        con.close()
+
+
+async def _podcast_giro() -> None:
+    def salva(voci, adesso):
+        con = db()
+        try:
+            return _podcast_salva(con, voci, adesso)
+        finally:
+            con.close()
+    async with httpx.AsyncClient(timeout=15, follow_redirects=False) as c:
+        r = await c.get(PODCAST_FEED)
+        if r.status_code != 200:
+            raise ValueError(f"YouTube risponde {r.status_code}")
+        voci = _podcast_leggi(r.content)
+        for n, video in await asyncio.to_thread(salva, voci, int(time.time())):
+            cop, ant = await _podcast_foto(c, video)
+            if cop:
+                await asyncio.to_thread(_podcast_scrivi_foto, n, video, cop,
+                                        ant, int(time.time()))
+
+
+async def orologio_podcast():
+    """Un giro ogni PODCAST_PASSO_S. Nel journal una riga solo quando lo
+    stato cambia: un canale muto per ore non lo riempie."""
+    while True:
+        riga = ""
+        if PODCAST_ATTIVO:
+            try:
+                await _podcast_giro()
+                riga = "🎙️ Podcast: il canale YouTube si legge"
+            except Exception as e:
+                riga = (f"⚠️ Podcast: canale non letto ({type(e).__name__}: "
+                        f"{str(e)[:120]}), resta l'elenco di prima")
+        if riga != _PODCAST_DETTO["riga"]:
+            _PODCAST_DETTO["riga"] = riga
+            if riga:
+                print(riga, flush=True)
+        await asyncio.sleep(PODCAST_PASSO_S)
+
+
+@app.on_event("startup")
+async def avvia_podcast():
+    """In collaudo a mano YouTube non si chiede: nessuna rete."""
+    global _TASK_PODCAST
+    con = db()
+    _tabella_podcast(con)
+    con.commit()
+    con.close()
+    if not MODALITA_COLLAUDO:
+        _TASK_PODCAST = asyncio.create_task(orologio_podcast())
+
+
+def podcast_pubbliche(con, quante: int = 500) -> list:
+    """Le puntate da mostrare, la piu' nuova per prima. Senza copertina non
+    esce: una casella vuota in home e' peggio di cinque minuti di attesa.
+    Fail-open: qui passa la busta della vetrina."""
+    if not PODCAST_ATTIVO:
+        return []
+    try:
+        righe = con.execute(
+            "SELECT numero, video, titolo, ospite, uscita, foto_v, "
+            "anteprima IS NOT NULL AS mossa FROM podcast_puntate "
+            "WHERE visibile=1 AND copertina IS NOT NULL "
+            "ORDER BY numero DESC LIMIT ?", (quante,)).fetchall()
+    except sqlite3.OperationalError:
+        return []
+    fuori = []
+    for r in righe:
+        base = f"/podcast/foto/{r['numero']}"
+        voce = {"n": r["numero"], "video": r["video"], "titolo": r["titolo"],
+                "ospite": r["ospite"], "uscita": r["uscita"],
+                "foto": f"{base}.webp?v={r['foto_v']}"}
+        if r["mossa"]:
+            voce["mossa"] = f"{base}-mossa.webp?v={r['foto_v']}"
+        clip = CLIP_PODCAST.get(r["video"])
+        if clip and os.path.exists(os.path.join("assets", "podcast", clip)):
+            voce["clip"] = f"/assets/podcast/{clip}"
+        fuori.append(voce)
+    return fuori
+
+
+@app.get("/api/podcast")
+def api_podcast():
+    con = db()
+    try:
+        return JSONResponse({"puntate": podcast_pubbliche(con)},
+                            headers={"Cache-Control": "no-cache"})
+    finally:
+        con.close()
+
+
+@app.get("/podcast/foto/{nome}")
+def podcast_foto(nome: str):
+    """Copertina (`<n>.webp`) e anteprima (`<n>-mossa.webp`), dal database:
+    il nome e' un numero, e una puntata tolta dal canale risponde 404."""
+    m = re.fullmatch(r"([1-9][0-9]{0,2})(-mossa)?\.webp", nome)
+    if not m or not PODCAST_ATTIVO:
+        raise HTTPException(404, "immagine non trovata")
+    colonna = "anteprima" if m.group(2) else "copertina"
+    con = db()
+    try:
+        r = con.execute(f"SELECT {colonna} AS b FROM podcast_puntate "
+                        "WHERE numero=? AND visibile=1",
+                        (int(m.group(1)),)).fetchone()
+    except sqlite3.OperationalError:
+        r = None
+    finally:
+        con.close()
+    if not r or not r["b"]:
+        raise HTTPException(404, "immagine non trovata")
+    return Response(r["b"], media_type="image/webp",
+                    headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/assets/podcast/{nome}")
+def asset_podcast(nome: str, if_none_match: str = Header("")):
+    """Le clip fatte a mano: whitelist chiusa (CLIP_PODCAST)."""
+    percorso = os.path.join("assets", "podcast", nome)
+    if nome not in CLIP_PODCAST.values() or not os.path.exists(percorso):
+        raise HTTPException(404, "video non trovato")
+    return _file_con_etag(percorso, "video/mp4", "public, no-cache",
                           if_none_match)
 
 
