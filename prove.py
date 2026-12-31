@@ -59528,7 +59528,7 @@ def prove_scoprire_p2p(mini=None, node=None):
              + _fetta("function lancioP2P(){", "\n}") + "\n"
              + _fetta("function toccaLancioP2P(){", "\n}") + "\n"
              # (31 dic 2026) la card del Podcast, VERA: senza puntate non c'e'
-             + "let podcastPuntate = [];\nconst apriPodcastDaCard = () => scritte.push('podcast'), POD_SVG = '';\n"
+             + "let podcastPuntate = [];\nconst apriPodcastDaCard = () => scritte.push('podcast'), podLogo = () => '';\n"
              + _fetta("const conPodcast = ", ";\n")
              + _fetta("function vocePodcast(){", "\n}") + "\n"
              + _fetta("function podcastCardHTML(", "\n}") + "\n"
@@ -273477,7 +273477,7 @@ def prove_podcast():
         "const SEZIONI_MACRO = " + re.search(r"const SEZIONI_MACRO = (\[[^\]]*\])", mini).group(1) + ";\n"
         + mini[k:mini.index("const NOMI_LINGUETTE", k)]
         + re.search(r"const ID_VIDEO_YT = .*?;", mini).group(0)
-        + "\nlet macroSezioni = true;\nconst POD_SVG = 'TARGA', apriPodcastDaCard = 'tocco';\n"
+        + "\nlet macroSezioni = true;\nconst podLogo = () => 'LOGO', apriPodcastDaCard = 'tocco';\n"
         + "const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\"/g,'&quot;');\n"
         + "const MESI_IT = ['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'];\n"
         + re.search(r"const podVera = .*?;\n", mini).group(0)
@@ -273510,7 +273510,7 @@ const h = podPuntataHTML({...p(1), titolo: '<img src=x onerror=alert(1)>', ospit
 R.pulita = !h.includes('<img src=x') && !h.includes('<b></span>');
 const c = podcastCardHTML([{...p(7), ospite: 'Anna De Neri', clip: '/c.mp4', posa: '/c.webp'}, {...p(6), ospite: '<i>Bo'}]);
 R.card = [c.split('sc-pod-p').length - 1, c.includes('<video src="/c.mp4" poster="/c.webp" muted loop playsinline preload="none"'),
-  c.includes('Anna<br>De Neri') && c.split('TARGA').length === 3, c.includes(`sc-pod-p cop"><i><u style="background-image:url('/f6')"`), c.includes('<i>Bo')];
+  c.includes('Anna<br>De Neri') && c.split('LOGO').length === 3, c.includes(`sc-pod-p cop"><i><u style="background-image:url('/f6')"`), c.includes('<i>Bo')];
 console.log(JSON.stringify(R));
 """)
     if r is None:
@@ -273527,7 +273527,7 @@ console.log(JSON.stringify(R));
         prova("esce una puntata senza clip: restano i video di prima, mai la foto; con la clip la card passa a lei",
               [[[3, 2], "Barattolo Podcast, N° 3"], [[4, 3], "Barattolo Podcast, N° 4"], [[3], "Barattolo Podcast, N° 3"]], r.get("attesa"))
         prova("tolta l'ultima, la card se ne va", [0, False, 0], r.get("tolte"))
-        prova("con la sola targa PODCAST; con la clip l'ospite si muove, senza c'e' il volto della copertina, e il nome non porta markup",
+        prova("col logo intero; con la clip l'ospite si muove, senza c'e' il volto della copertina, e il nome non porta markup",
               [2, True, True, True, False], r.get("card"))
         prova("una voce storta non entra", (0, 0), (r.get("storte"), r.get("testo")))
         prova("titolo e ospite non portano markup nella pagina", True, r.get("pulita"))
