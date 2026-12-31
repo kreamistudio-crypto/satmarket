@@ -8244,9 +8244,14 @@ body.ospite #view-profilo .grp:not(#grpSupporto),body.ospite #profiloTestata,bod
   .pd-r .pd-t .pd-play{display:none}
   .pd-p.acceso .pd-tocco{cursor:default}
   .pd-p.acceso .pd-play{display:none}
-  .pd-allarga{position:absolute;right:16px;bottom:16px;width:48px;height:48px;padding:0;border:0;border-radius:50%;background:#FF8A00;color:#1a1005;cursor:pointer;
-    display:flex;align-items:center;justify-content:center}
-  .pd-allarga svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+  /* dentro il video, SOPRA quello di YouTube, che nella finestra di Telegram
+     non fa niente: il suo resta acceso sotto apposta, cosi' nell'angolo non
+     scivola un altro comando. Il tocco e' di 44 px, si vede un quadratino di 36 */
+  .pd-allarga{position:absolute;right:2px;bottom:2px;width:44px;height:44px;padding:4px;border:0;background:none;color:#fff;cursor:pointer}
+  .pd-allarga svg{display:block;box-sizing:border-box;width:36px;height:36px;padding:8px;border-radius:10px;background:rgba(15,15,15,.82);
+    fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+  .pd-allarga .pd-giu,.pd-cop.grande .pd-su{display:none}
+  .pd-cop.grande .pd-giu{display:inline}
   /* LA PUNTATA A TUTTO SCHERMO (31 dic 2026, #165; vedi podcastAllarga): il
      velo nero con la ✕ e sopra il riquadro del video, che NON si sposta nella
      pagina (un iframe spostato riparte da capo). La ✕ sta sempre fuori dal
@@ -39779,23 +39784,24 @@ function podcastAccendi(n){
   if (q.classList.contains('acceso')) return q;
   podcastSpegni();
   const f = document.createElement('iframe');
-  f.src = 'https://www.youtube-nocookie.com/embed/' + p.video + '?autoplay=1&playsinline=1&rel=0&fs=0';
+  f.src = 'https://www.youtube-nocookie.com/embed/' + p.video + '?autoplay=1&playsinline=1&rel=0';
   f.title = p.titolo;
-  f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+  /* gli ultimi due servono al «Condividi» di YouTube: senza, copiare il link
+     da' errore (31 dic 2026, Andrea) */
+  f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write; web-share';
   f.allowFullscreen = true;
   f.referrerPolicy = 'strict-origin-when-cross-origin';
   /* un iframe non sta dentro un bottone: il bottone diventa un riquadro */
   const r = document.createElement('div');
   r.className = 'pd-tocco';
   r.innerHTML = q.querySelector('.pd-tocco').innerHTML;
-  r.querySelector('.pd-cop').replaceChildren(f);
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'pd-allarga';
   b.setAttribute('aria-label', 'A tutto schermo');
-  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>';
-  b.onclick = podcastAllarga;
-  r.querySelector('.pd-t').append(b);
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="pd-su" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="pd-giu" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>';
+  b.onclick = () => podInGrande() ? navIndietro() : podcastAllarga();
+  r.querySelector('.pd-cop').replaceChildren(f, b);
   q.replaceChildren(r);
   q.classList.add('acceso');
   return q;
@@ -39803,7 +39809,7 @@ function podcastAccendi(n){
 /* A TUTTO SCHERMO, COL TASTO NOSTRO (31 dic 2026, Andrea: «schiaccio il
    pulsante per allargare il video, non si allarga»). Quello di YouTube chiede
    lo schermo al browser, e la finestra di un'app (Telegram) puo' non darlo:
-   il tasto c'era e non faceva niente. Si toglie (`fs=0`) e lo facciamo noi:
+   il tasto c'era e non faceva niente. Il nostro gli sta sopra, e fa da solo:
    il riquadro copre la pagina comunque, e in piu' si chiede lo schermo intero
    a Telegram o al browser; un no lascia il video grande quanto la finestra.
    E' uno STRATO della navigazione (`pod` in navPila): lo chiudono la ✕, Esc e

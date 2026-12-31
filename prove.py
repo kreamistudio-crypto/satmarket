@@ -273490,10 +273490,15 @@ console.log(JSON.stringify(R));
         prova("titolo e ospite non portano markup nella pagina", True, r.get("pulita"))
 
     # --- a tutto schermo col tasto nostro: le funzioni vere, pagina di cartone ---
-    prova("il tasto di YouTube e' tolto, il nostro c'e', ed e' uno strato che l'indietro chiude",
-          (True, True, True, True),
-          ("&fs=0'" in _fn_js(mini, "function podcastAccendi("),
-           "b.onclick = podcastAllarga" in _fn_js(mini, "function podcastAccendi("),
+    acc = _fn_js(mini, "function podcastAccendi(")
+    prova("il «Condividi» di YouTube puo' copiare il link e aprire il foglio del telefono", True,
+          {"clipboard-write", "web-share"} <= set(re.search(r"f\.allow = '([^']*)'", acc).group(1).split("; ")))
+    prova("il tasto sta dentro il riquadro del video (li' va a tutto schermo con lui), e da grande richiude",
+          (True, True),
+          ("r.querySelector('.pd-cop').replaceChildren(f, b);" in acc,
+           "b.onclick = () => podInGrande() ? navIndietro() : podcastAllarga();" in acc))
+    prova("...ed e' uno strato che l'indietro chiude", (True, True),
+          (
            "p.push({t:'pod', k:''})" in _fn_js(mini, "function navPila("),
            "if (s.t==='pod')  return podcastStringi();" in _fn_js(mini, "function navChiudiStrato(")))
     r = _node_banco("""

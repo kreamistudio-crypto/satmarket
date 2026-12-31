@@ -106352,3 +106352,9 @@ COSA. Il tasto di YouTube è tolto (`fs=0`); al suo posto uno nostro, tondo e ar
 SCARTATO. Aprire YouTube fuori: chi guarda uscirebbe da Barattolo. Spostare il video in un velo in fondo alla pagina: ripartirebbe da capo.
 RESTA. I video nelle descrizioni degli annunci (`accendiVideoDescrizione`) usano lo stesso lettore di YouTube, e il loro tasto potrebbe avere lo stesso difetto: non toccati.
 PROVATO. `prove_podcast` (apre, chiude, rifiuto, uscita coi tasti di Telegram), con le rotture apposta; in Chromium col lettore finto a 390 dritto, 844 girato e 1366: riempie, ✕, indietro ed Esc lo chiudono, il video non si ricarica e la pagina resta al suo punto. MAI: un telefono vero, dentro Telegram, il lettore vero di YouTube.
+
+## Podcast: il tasto dentro il video, e il link che si copia (31 dic 2026, #165)
+DA DOVE. Andrea, provato sul telefono: l'allarga funziona, ma il tondo arancione sotto al video «è troppo invasivo», lo vuole dentro il video come quello di YouTube; e il «Condividi» di YouTube diceva «Impossibile copiare il link negli appunti».
+COSA. Un quadratino scuro con l'icona bianca, nell'angolo del video, sopra quello di YouTube; da grande richiude. Il lettore ha anche i permessi `clipboard-write` e `web-share`: senza il primo Chrome blocca la copia dentro un iframe.
+DA SAPERE. Le regole di YouTube per i lettori incorporati («Required Minimum Functionality») vietano di mettere elementi sopra il lettore. Andrea lo vuole lì; se un giorno YouTube protesta, il posto è la riga del titolo (il commit prima di questo).
+PROVATO. `prove_podcast` con le rotture apposta; in Chromium un iframe senza il permesso viene bloccato e con il permesso copia; il tasto a 390, 844 e 1366, con un lettore finto. MAI: il lettore vero coi comandi a vista (dal container YouTube chiede di accedere), la copia dentro Telegram.
