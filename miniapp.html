@@ -16071,16 +16071,9 @@ body.ospite #view-profilo .grp:not(#grpSupporto),body.ospite #profiloTestata,bod
   .sicu-cose li{padding-left:30px}
   .sicu-cose li::before{content:none}
   .sicu-cose .em{position:absolute;left:0;top:0;font-size:15px}
-  /* LE DUE RIGHE PER APPVERIFIER (set 2026): si copiano cosi' come sono,
-     quindi un <pre> — gli a-capo sono solo quelli che mette lo schermo
-     stretto (pre-wrap, e break-all perche' l'impronta e' una parola sola
-     da 95 caratteri). Un tocco le seleziona tutte, per chi non usa il
-     bottone. */
-  .sicu-verifica{font-family:'JetBrains Mono',monospace;font-size:12.5px;
-    line-height:1.55;color:var(--ink);background:var(--card);
-    border:1px solid var(--line);border-radius:14px;padding:12px 14px;
-    margin:4px 0 0;white-space:pre-wrap;word-break:break-all;
-    user-select:all}
+  /* accanto ai link verso barattolo.online: si vede solo dal .onion */
+  .fuori-tor{display:none;font-weight:600}
+  html.su-onion .fuori-tor{display:inline}
   .sicu-piede{margin-top:26px;padding:12px 14px;background:var(--card);
     border:1px solid var(--line);border-radius:14px;
     font-size:13.5px;font-weight:600;color:var(--ink-soft);text-align:center}
@@ -20885,20 +20878,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '6c471b2902';
+const LINGUA_VER = '461146dac4';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'aed5d58976';
+const LINGUA_VER_ES = '35584cb119';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '114853e0e9';
-const LINGUA_VER_FR = '1e654900b5';
+const LINGUA_VER_DE = 'a236651f95';
+const LINGUA_VER_FR = '03dd8ac839';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -22034,14 +22027,15 @@ document.getElementById('cartello')?.remove();</script>
       <p>«In garanzia» non è un modo di dire. La richiesta di pagamento del terzo passo è speciale: <b>si paga, ma non si incassa</b>. I sats restano appesi a mezz'aria, e da lì possono prendere <b>due strade sole</b> — andare a chi compra, oppure <b>tornare</b> a chi vende. Una terza strada non esiste: nessuno può dirottarli altrove, nemmeno chi li sta tenendo.</p>
       <p>E a tenerli è il <b>coordinatore</b>, che siamo <b>noi</b>: il programma si chiama Mostro, a farlo girare è Barattolo e il <b>nodo è nostro</b> — è lo stesso che tiene il libro degli ordini. Lo scriviamo invece di lasciartelo scoprire, perché non toglie niente a quello che c'è scritto qui sopra: le uniche due cose che il coordinatore fa coi sats sono <b>consegnarli a chi compra</b> o <b>restituirli a chi vende</b>. Non li tiene per sé e non li porta altrove.</p>
 
-      <h3>Il prezzo, e perché le cifre ballano</h3>
-      <p>Gli ordini si scrivono <b>in euro</b> — «vendo 50 € di sats» — e i sats si contano al <b>cambio del momento</b>. Il cambio si muove in continuazione, quindi finché l'ordine è nel libro la cifra in sats è una <b>stima</b>: la vedi col segno <b>≈</b> davanti, che è il modo onesto di dire «più o meno tanti».</p>
-      <p>La cifra <b>esatta si fissa quando l'ordine viene preso</b>, non un attimo prima. Da lì in poi non cambia più: quello che leggi nello scambio è quello che passa di mano.</p>
-      <p>Alcuni ordini portano un <b>intervallo</b> («da 20 a 100 €»): quelli li prendi scegliendo tu quanto, dentro la fascia.</p>
-
-      <h3>Il premio e lo sconto</h3>
-      <p>Chi pubblica può chiedere un po' più o un po' meno del mercato, fino a <b>±<span data-p2pinfo="premio"></span>%</b>. Sopra il mercato si chiama <b>premio</b> e conviene a chi vende; sotto si chiama <b>sconto</b> e conviene a chi compra. Nel conto dello scambio quella riga c'è sempre, col suo nome e la sua percentuale.</p>
-      <p class="sicu-nota">Il premio si applica <b>prima</b> della commissione: prima si calcola il controvalore col premio, poi la commissione morde su quello. È l'ordine in cui il conto mostra le righe, e non è impaginazione.</p>
+      <!-- I CAPITOLI CORTI (31 dic 2026, #167, Andrea: «barattolo.store lo
+           riempiamo di info che l'utente in quel momento non vuole
+           cercare»): prezzo, Barattozon, contanti, chat e avvisi, cosa si
+           vede di te. Per intero stanno su barattolo.online, e «Leggi
+           tutto» ci porta (`apriGuidaOnline`). Garanzia, commissione,
+           metodi, tempi e disputa restano qui, tutti. -->
+      <h3>Il prezzo, il premio e lo sconto</h3>
+      <p>I sats si contano al cambio del momento in cui l'ordine viene preso: prima vedi una stima, col segno ≈. Un premio conviene a chi vende, uno sconto a chi compra.</p>
+      <p><button type="button" class="scopri-link" onclick="apriGuidaOnline('scambio')">Leggi tutto</button><span class="fuori-tor"> (sito normale, fuori da Tor)</span></p>
 
       <h3>La commissione</h3>
       <!-- SEGNAPOSTO VUOTO e non interpolazione: la commissione la
@@ -22055,44 +22049,22 @@ document.getElementById('cartello')?.remove();</script>
       <p><b>Gli euro non passano da Barattolo.</b> Viaggiano fra te e l'altra persona sul circuito che avete scelto, come se vi foste messi d'accordo per strada. Il recapito che serve — l'IBAN, il RevTag, il numero — ve lo scambiate <b>qui dentro e cifrato</b>: lo legge solo chi deve pagare.</p>
       <p>Per questo la garanzia protegge <b>i sats e non gli euro</b>: se dici di aver inviato gli euro e non l'hai fatto, chi vende semplicemente non libera. E se li hai inviati e non liberano, c'è la disputa.</p>
 
-      <h3 id="p2pinfo-tabacchino">Barattozon: il PayCode al tabacchino, passo per passo</h3>
-      <p>È il metodo per chi non vuole passare da una banca o da un'app: chi <b>vende</b> sats fa un <b>ordine Amazon da pagare in contanti nel punto vendita</b> e chi <b>compra</b> lo paga alla cassa del tabacchino col <b>PayCode</b>. Il tabacchino incassa i contanti, l'ordine Amazon risulta pagato, e i sats si liberano. Nel libro il metodo si chiama ancora «Contanti al tabacchino»: è la parola che leggono anche le altre app.</p>
-      <!-- ⚠️ LE STESSE PAROLE DEL FOGLIO, e non una parafrasi: questo
-           paragrafo dev'essere IDENTICO a `testoBarattozonP2P(false)`,
-           e a dirlo c'e' una prova che li confronta carattere per
-           carattere. Qui il markup e' fermo e non puo' chiamare la
-           funzione, quindi la rete e' la prova. -->
-      <p>Paghi in contanti alla cassa del tabacchino un ordine Amazon di chi vende: ricevi cifrati codice, importo e scadenza appena l'ordine è tuo, e paghi solo quando la pagina dice «Sats in garanzia». Non vedi nome, indirizzo né cosa ha comprato. Per pagare non serve alcun documento. Tieni lo scontrino in caso di disputa.</p>
-      <ol class="sicu-passi">
-        <li><b>Chi vende fa l'ordine su Amazon</b> scegliendo «paga in contanti nel punto vendita». Amazon gli manda una mail con tre cose: il <b>PayCode</b> (nove cifre, come 479-868-518), l'<b>importo</b> esatto coi centesimi e una <b>scadenza</b>, settantadue ore dal checkout. Vale fino a <b>novecentonovantanove euro</b> per ordine, senza commissione; per Barattozon un PayCode vale almeno <b>venticinque euro</b>. <b>Non vale per Amazon Warehouse, contenuti digitali, oro, abbonamenti a Prime, buoni regalo e acquisti 1-Click</b>: se la mail di Amazon non offre il pagamento in contanti, l'ordine non è pagabile con Barattozon.</li>
-        <li><b>Chi vende pubblica qui</b>, con Barattozon come unico metodo, e il foglio lo porta per mano in <b>quattro passi</b>: il PayCode, l'importo, la scadenza (con un selettore di data e ora, fra un'ora e settantadue ore) e il <b>premio</b>, con lo stesso cursore degli altri ordini, da meno venti a più venti per cento, a numeri interi. <b>Un PayCode vale almeno 25 €.</b> Prima dei quattro passi si sceglie il <b>tipo di prezzo</b>, come per ogni ordine: <b>a prezzo di mercato</b> i sats si calcolano quando qualcuno prende l'ordine, col premio, sull'importo arrotondato <b>per eccesso</b> all'euro intero (25,47 € diventano 26: chi paga riceve sempre almeno il valore di quel che paga, e la differenza la mette chi pubblica); <b>a prezzo fisso</b> i sats nascono adesso, sui centesimi esatti e al cambio di oggi, e la convenienza per chi prende si muove col bitcoin. <b>Il segno decide il verso:</b> col premio positivo chi paga al tabacchino riceve meno sats del cambio pieno e la differenza resta a chi vende; col premio negativo ne riceve di più, e quella differenza la paga chi vende per la comodità. A zero passa il cambio pieno. <b>Premio più basso = più conveniente per chi paga = più probabile che qualcuno lo prenda in tempo.</b> Prima di pubblicare c'è il riepilogo, che a prezzo di mercato dice anche l'arrotondamento. Il cambio si fissa lì a prezzo fisso, alla presa a mercato; l'ordine resta nel libro fino a <b>due ore prima</b> della scadenza del PayCode (mai oltre settantadue ore): poi esce da solo.</li>
-        <li><b>Nel libro la card dice quanto conviene adesso</b>, come negli altri ordini: «più conveniente» o «meno conveniente» per chi guarda, e dal dieci per cento il cartellino dell'affare. I sats sono fissi dalla pubblicazione e il bitcoin no, quindi <b>la convenienza vera si muove col prezzo</b>, e il numero la segue, senza limiti. Nel dettaglio trovi i due numeri uno accanto all'altro: <b>il premio scelto</b> da chi vende e quello <b>al prezzo di adesso</b>. Dopo la presa il conto si ferma al prezzo di quel momento: i sats che ricevi sono quelli scritti, al satoshi.</li>
-        <li><b>Chi compra prende l'ordine</b>, indica dove ricevere i sats, e chi vende li blocca in garanzia. Il PayCode, l'importo e la scadenza gli arrivano <b>qui dentro e cifrati</b> solo quando la pagina dice «Sats in garanzia», in un riquadro col tempo che resta: prima il codice non c'è, e al tabacchino non si va. Nel libro pubblico c'è solo l'importo: il PayCode non lo vede nessun altro, nemmeno Barattolo.</li>
-        <li><b>Chi compra va a pagare</b> in un <b>punto abilitato al PayCode</b>: non tutte le tabaccherie lo sono. Si cercano sulla <button type="button" class="scopri-link" onclick="apriMappaPayCodeP2P()">mappa di Amazon</button>, che chiede un account Amazon (uno qualsiasi); <b>chi non ce l'ha</b> cerca per CAP su <button type="button" class="scopri-link" onclick="apriPuntoLisPayCodeP2P()">PuntoLis</button> spuntando «Amazon Paga in Contanti», o scrive il suo CAP a chi vende, che lo cerca per lui. Alla cassa mostra il codice e dice <b>«devo pagare un ordine Amazon in contanti con un PayCode»</b>: <b>non una ricarica, non un buono regalo</b>, che non pagano l'ordine. Paga l'importo esatto, senza commissione, e <b>controlla lo scontrino</b>: pagamento dell'ordine, non «codice acquisto» o buono. Poi <b>tiene lo scontrino</b>, la sua prova, e torna qui a toccare «Ho pagato al tabacchino».</li>
-        <li><b>Chi vende controlla su Amazon</b> che l'ordine risulti saldato, e sceglie fra due bottoni: <b>«Risulta pagato: libera i sats»</b> oppure <b>«Non risulta pagato: apri una disputa»</b>. Ha <b>ventiquattro ore</b> a vista, e Barattolo glielo ricorda su Telegram dopo un'ora, sei ore e venti ore. <b>Non esiste una conferma automatica</b>: Amazon non parla con Barattolo, e i sats non si liberano da soli. Se chi vende non fa nulla, i sats restano in garanzia e chi ha pagato può aprire lui la disputa: decide un moderatore, e lo scontrino è quel che guarda.</li>
-      </ol>
-      <p><b>Se scade.</b> Ci sono due scadenze, e vanno tenute distinte. Quella <b>del libro</b> cade almeno due ore prima di quella del PayCode: se nessuno ha preso l'ordine, esce dalla vetrina e a chi vende arriva un avviso — il PayCode vale ancora per poche ore, ma nessuno può più prenderlo; quando scade anche lui, l'ordine Amazon va rifatto e ripubblicato con un PayCode nuovo. Quella <b>del PayCode</b> conta quando i sats sono già in garanzia: la pagina dello scambio lo dice, ti avvisa <b>sei ore prima e un'ora prima</b> (anche su Telegram o Nostr, secondo le tue impostazioni) e mette in evidenza l'<b>annullo d'accordo</b>, con cui i sats tornano a chi li ha bloccati. Nessuno annulla da solo: se hai pagato in tempo, lo scontrino lo dimostra e chi vende libera.</p>
-      <p><b>Se ti danno un buono regalo.</b> Alla cassa possono emettere per errore un <b>buono regalo Amazon</b> o una ricarica: l'ordine di chi vende <b>non risulta pagato</b>. Non toccare «Ho pagato al tabacchino»: scrivi a chi vende e decidete insieme.</p>
-      <p class="sicu-nota">Prendi un ordine Barattozon solo se fai in tempo ad andare al tabacchino: quando mancano meno di sei ore, il dettaglio te lo ricorda prima di prenderlo.</p>
+      <h3 id="p2pinfo-tabacchino">Barattozon: il PayCode al tabacchino</h3>
+      <p>Chi vende sats fa un ordine Amazon da pagare in contanti. Chi compra lo paga alla cassa col PayCode, solo quando la pagina dice <b>«Sats in garanzia»</b>.</p>
+      <p>Alla cassa di': <b>«devo pagare un ordine Amazon in contanti con un PayCode»</b>. Non è una ricarica e non è un buono regalo. Tieni lo scontrino: è la tua prova.</p>
+      <p>Chi vende controlla su Amazon che l'ordine risulti pagato, poi libera i sats.</p>
+      <p><button type="button" class="scopri-link" onclick="apriGuidaOnline('barattozon')">Leggi tutto</button><span class="fuori-tor"> (sito normale, fuori da Tor)</span></p>
 
-      <!-- IL CONTANTI DI PERSONA (30 set 2026, decisione di Andrea:
-           tutti i punti dello studio attivi dal 10 ottobre; dal 1 ott
-           2026 «📍 Sono qui» e l'appuntamento). Le frasi della regola
-           sono le stesse costanti del client (REGOLA_CONTANTI_*,
-           CONSIGLI_CONTANTI, REGOLA_DISPUTA_CONTANTI): una prova le confronta.
-           Il tetto e' VIVO (la leva del server) e lo scrive
-           `renderP2PInfo` in #p2pInfoContantiTetto. -->
+      <!-- Il tetto e la cauzione sono VIVI (le leve del server) e li scrive
+           `renderP2PInfo`: restano nell'app, che altrove sarebbero fermi. -->
       <h3 id="p2pinfo-contanti">Contanti di persona</h3>
-      <p>Il metodo «Contanti» è l'<b>incontro a mano</b>: chi compra sats porta le banconote, chi vende le conta e libera i sats <b>lì, davanti a lui</b>. Una banconota non lascia ricevuta, quindi le regole sono tre e valgono dall'inizio.</p>
-      <ol class="sicu-passi">
+      <p>Vedetevi di giorno in un posto pubblico. Chi vende conta i contanti e preme <b>«Libera i sats»</b> lì, davanti a chi compra. Nessuno va via prima che lo scambio risulti concluso.</p>
+      <p>Toccate tutti e due <b>«Sono qui»</b>: se manca la prova d'incontro, in disputa si dà ragione a chi vende.</p>
+      <ul class="sicu-lista">
         <li id="p2pInfoContantiTetto"></li>
         <li id="p2pInfoCauzione"></li>
-        <li><b>Il rilascio sul posto.</b> A chi compra: <i>Consegna i contanti solo quando chi vende preme «Libera i sats» davanti a te, e controlla che lo scambio risulti concluso prima di andare via.</i> A chi vende: <i>Conta i contanti davanti a chi ti paga, poi premi «Libera i sats» lì, davanti a lui: chi compra deve vedere lo scambio concluso prima di andare via.</i> Mai prima di vedersi, mai dopo essersi salutati.</li>
-        <li><b>L'incontro.</b> Vedetevi in un posto pubblico e di giorno — un bar, un incontro bitcoin —, contate le banconote insieme, e mai grosse cifre da soli.</li>
-      </ol>
-      <p><b>🕒 L'appuntamento.</b> Chi vende indica <b>dove e quando</b> vedervi: il giorno e l'ora con pochi tocchi, e il luogo come <b>indirizzo vero</b> — mentre lo scrive gli proponiamo indirizzi esistenti, o usa la sua posizione. Chi compra lo trova in cima alla pagina dello scambio, con <b>«🧭 Apri nel navigatore»</b>. Se l'appuntamento cambia, l'altra persona riceve l'avviso.</p>
-      <p><b>📍 «Sono qui», la prova d'incontro.</b> Quando arrivate, ognuno tocca «Sono qui» dal suo telefono, senza aspettare l'altro: si registrano l'<b>ora esatta</b> e, se il telefono la dà, la <b>posizione</b>, firmate con la chiave usa-e-getta dello scambio. È <b>facoltativo</b>, per la privacy, ma aiuta a risolvere le dispute. L'altra persona vede l'ora in cui l'hai segnato, <b>mai la tua posizione</b>; un moderatore, solo in caso di disputa, vede se eravate lì insieme, all'ora e vicino al luogo dell'appuntamento. <b>Il GPS si può falsificare:</b> la posizione è una conferma, non una prova assoluta.</p>
-      <p><b>In disputa, sul contanti.</b> Se chi vende dice di non aver ricevuto i contanti e non c'è la prova d'incontro, in disputa si dà ragione a chi vende. Ma se chi compra ha segnato la presenza all'ora e vicino al luogo dell'appuntamento e chi vende no, la disputa non va in automatico a chi vende: decide il moderatore. Lo scriviamo adesso, prima dello scambio, e non il giorno della disputa.</p>
+      </ul>
+      <p><button type="button" class="scopri-link" onclick="apriGuidaOnline('contanti')">Leggi tutto</button><span class="fuori-tor"> (sito normale, fuori da Tor)</span></p>
 
       <!-- IL CONTANTE PER POSTA (17 nov 2026, proposta di Andrea: «send
            cash by mail»). Le frasi sono le costanti del client
@@ -22125,32 +22097,9 @@ document.getElementById('cartello')?.remove();</script>
            tempi letti dal coordinatore. -->
       <div id="p2pInfoPubblica"></div>
 
-      <!-- LA CHAT NELLO SCAMBIO (12 ott 2026, decisione di Andrea con
-           Alan). Le tre righe dell'elenco sono l'avviso fisso che sta
-           in cima alla chat (`CHATSC_AVVISO`), e la frase del patto e'
-           `CHATSC_PATTO`: una prova le tiene in pari. -->
-      <h3 id="p2pinfo-chat">La chat dello scambio</h3>
-      <p>Da quando l'ordine è <b>preso</b> a quando lo scambio finisce, nella sua pagina c'è una <b>chat fra voi due</b>: serve a mettervi d'accordo, a dirvi «fatto», a chiedere «ti è arrivato?». Oltre al testo puoi mandare <b>foto (jpg, png, webp) e PDF</b> fino a 20 MB, col 📎: partono <b>cifrati dal tuo telefono</b>, le foto <b>senza la posizione</b> e i PDF <b>senza i dati nascosti</b> (autore, programma, date), e se ne vanno con la chat. Il recapito per gli euro resta nel suo riquadro, così non si perde fra i messaggi.</p>
-      <p><b>È cifrata fra voi due.</b> Ogni telefono fa nascere a caso una chiave apposta per quello scambio; Barattolo trasporta i messaggi <b>già chiusi</b>. <b>A fine scambio la cancella</b>: i telefoni buttano chiave e messaggi, il nostro server cancella le buste, e nei backup non ci sono mai entrate.</p>
-      <ul class="sicu-lista">
-        <li><b>Barattolo non ti scrive mai qui.</b> Chi nella chat si presenta come «assistenza» è l'altra persona.</li>
-        <li><b>Non uscire dallo scambio per pagare.</b> I link nella chat non si aprono, e sotto un messaggio che ne porta uno, o che ti chiede di spostarti altrove, compare una riga rossa.</li>
-        <li><b>Non mandare codici o chiavi.</b> Per completare uno scambio non servono a nessuno.</li>
-      </ul>
-      <p><b>Se cambi telefono o browser a metà scambio</b> la chat ti segue, con tutti i messaggi: appena nasce, il telefono lascia sul nostro server una <b>copia sigillata</b> della chiave, chiusa con la chiave di quello scambio. La apre solo chi ha il tuo profilo di scambio, il server la riconsegna solo a te, e a fine scambio sparisce con il resto.</p>
-      <p><b>Chi la può aprire.</b> La chat è cifrata fra voi due e Barattolo la trasporta. Se il tuo account è nato su Nostr, Barattolo non la può aprire. Se è nato con Telegram (anche se poi entri con Nostr), il tuo profilo di scambio lo ricava il server: per questo ritrovi scambio e chat su ogni dispositivo, e per questo Barattolo durante lo scambio potrebbe tecnicamente aprirla. Non lo fa. A fine scambio la chat si cancella, per tutti. Il moderatore la legge solo se una di voi due apre una disputa.</p>
-      <p><b>In una disputa</b> il moderatore legge la chat <b>solo se una di voi due la apre</b>: è il telefono di chi apre la disputa a dargli la chiave, e glielo diciamo prima del tocco. Legge e non scrive al posto vostro; a disputa chiusa si cancella tutto, come a fine scambio.</p>
-
-      <h3 id="p2pinfo-avvisi">Gli avvisi: cosa ti diciamo, e quando</h3>
-      <p>Ad app aperta la pagina dello scambio <b>si muove da sola</b>: la richiesta da pagare, il foglio dove indicare i sats e il passo dopo compaiono appena arrivano — via Tor ci vogliono di solito dieci-venti secondi. Ad app chiusa ti avvisiamo su Telegram o su Nostr, secondo le tue impostazioni.</p>
-      <ul class="sicu-lista">
-        <li><b>Un avviso per ogni passo che ti riguarda, e dice quale:</b> il tuo ordine è stato <b>preso</b>, c'è la <b>garanzia da pagare</b>, i sats <b>sono in garanzia</b> e tocca a te indicare dove riceverli, l'altra persona <b>ha indicato dove ricevere i sats</b>, <b>dice di aver inviato gli euro</b>, chiede di <b>annullare</b>, ha aperto una <b>disputa</b>, il pagamento dei sats <b>non è passato</b>. E alla fine: <b>concluso</b> (con quanto hai ricevuto o pagato, commissione compresa), <b>annullato</b>, <b>tornato nel libro</b> o <b>scaduto</b>.</li>
-        <li><b>«Ti ha indicato dove inviare gli euro: tocca a te»</b>, quando chi vende ti lascia il recapito. Il recapito <b>non è nell'avviso</b>: lo leggi qui dentro, cifrato — e prima di inviare gli euro guarda che la pagina dica <b>«Sats in garanzia»</b>. Col contanti di persona è <b>«dove e quando vedervi»</b>, e se l'appuntamento cambia te lo diciamo.</li>
-        <li><b>«Hai un nuovo messaggio nello scambio»</b>, quando l'altra persona ti scrive nella chat e non la stai guardando. Il testo <b>non è nell'avviso</b>: lo leggi qui dentro. Uno per ogni volta che c'è da leggere, non uno per messaggio.</li>
-        <li><b>Niente</b>, per un gesto che hai <b>fatto tu</b>: l'hai già davanti. L'avviso va a chi deve fare il passo dopo, o deve saperlo.</li>
-      </ul>
-      <p><b>Da dove vengono.</b> A raccontarci i passi è il <b>coordinatore</b> — che facciamo girare noi — nel momento in cui succedono. Ci dice <b>quale ordine, quale passo, e fra quali due chiavi usa-e-getta</b>; degli importi ci dice solo quelli della <b>chiusura</b>. <b>Non ci manda</b> fatture, recapiti né messaggi: quelli restano cifrati fra voi due, e non li vediamo. Se un suo avviso si perde per strada, i passi pubblici — preso, concluso, annullato, scaduto — li leggiamo dal libro, e te li diciamo un minuto dopo.</p>
-      <p class="sicu-nota">Gli avvisi si spengono tutti dal cassetto «🔔 Avvisi» del profilo. A scambio aperto conviene tenerli accesi: alcuni passi hanno i minuti contati, e l'avviso dice quanti.</p>
+      <h3 id="p2pinfo-chat">La chat e gli avvisi</h3>
+      <p>La chat è cifrata fra voi due e si cancella a fine scambio. <b>Barattolo non ti scrive mai lì: chi si presenta come «assistenza» è l'altra persona.</b> Tieni accesi gli avvisi: alcuni passi hanno i minuti contati.</p>
+      <p><button type="button" class="scopri-link" onclick="apriGuidaOnline('scambio')">Leggi tutto</button><span class="fuori-tor"> (sito normale, fuori da Tor)</span></p>
 
       <h3 id="p2pinfo-storto">Se qualcosa va storto</h3>
       <p>Prima di tutto: <b>dai tempo all'altra persona</b>, e <b>scrivile nella chat dello scambio</b>. Quasi sempre è un bonifico che deve arrivare, o qualcuno che dorme.</p>
@@ -22160,15 +22109,12 @@ document.getElementById('cartello')?.remove();</script>
       <p><b>Uno scambio fermo sul passo sbagliato.</b> Se la pagina non dice quello che è successo davvero, copia la diagnosi e mandacela: racconta cosa ha visto l'app in questa sessione. <b>Non contiene chiavi, fatture né recapiti.</b></p>
       <button class="btn ghost" onclick="copiaDiagnosiP2P()">🩺 Copia la diagnosi dei tuoi scambi</button>
 
-      <h3>Chi sei, qui dentro</h3>
-      <ul class="sicu-lista sicu-cose">
-        <li><span class="em">✈️</span><b>Se il tuo account è nato con Telegram</b> (anche se poi entri con Nostr), il tuo profilo di scambio lo ricaviamo dal tuo account: ti segue da solo fra telefono e computer, e non c'è niente da creare. Il prezzo lo diciamo per intero — <b>il server di Barattolo lo sa ricavare</b>: non lo facciamo e niente nel programma lo fa, ma potremmo.</li>
-        <li><span class="em">🟣</span><b>Se il tuo account è nato su Nostr</b>, o se in passato hai reso il tuo profilo di scambio una chiave Nostr tua, quel profilo <b>non lo può ricavare nessuno</b>, noi compresi.</li>
-        <li><span class="em">🎭</span><b>Il tuo nome non c'è.</b> Ogni scambio usa una <b>chiave usa-e-getta</b>, diversa ogni volta: nell'ordine pubblico si leggono l'importo e il metodo di pagamento, mai chi sei. Anche dentro l'app, di nomi non ne compaiono.</li>
-        <li><span class="em">📖</span><b>Gli ordini sono pubblici.</b> Il libro vive fuori da qui e lo legge chiunque: è così che funziona uno scambio senza padrone. I <b>recapiti</b> e la <b>chat</b> no: sono cifrati fra voi due, e Barattolo non li legge.</li>
-      </ul>
+      <h3>Cosa si vede di te</h3>
+      <p>Nell'ordine pubblico si leggono l'importo e il metodo di pagamento, mai il tuo nome. Dentro Barattolo chi ha un account vede anche la tua foto e le tue stelline, e a ordine preso l'altra persona vede il tuo profilo.</p>
+      <p><button type="button" class="scopri-link" onclick="apriGuidaOnline('scambio')">Leggi tutto</button><span class="fuori-tor"> (sito normale, fuori da Tor)</span></p>
 
       <button class="btn ghost" onclick="apriPrivacy('priv-p2p')">🔐 Il patto sui tuoi dati, per intero</button>
+      <button class="btn ghost" style="margin-top:10px" onclick="apriGuidaOnline('indice')">📖 Leggi tutto su barattolo.online<span class="fuori-tor"> (fuori da Tor)</span></button>
 
       <div class="sicu-piede">🫙 Qualcosa non torna, o non è chiaro? Scrivici: durante il rodaggio leggiamo tutto.</div>
     </div>
@@ -22606,43 +22552,13 @@ document.getElementById('cartello')?.remove();</script>
       <p>E non lo conserviamo: <b>lo trasportiamo</b>. Nel database è cifrato, e <b>appena confermi di aver ricevuto l'oggetto viene cancellato</b> — da quel momento l'affare è chiuso e quello che succede fra te e il venditore non ci riguarda più. Se invece l'ordine si chiude <i>senza</i> la tua conferma — un rimborso, una disputa decisa da un moderatore — sparisce entro <b><span data-giorni-ind></span> giorni</b>. Finché l'ordine è aperto resta, perché è lì che serve: se un affare non si chiude mai, l'indirizzo lo aspetta.</p>
       <p class="sicu-nota">La strada che ne chiede di meno è il <b>punto di ritiro</b>: lì un indirizzo tuo non c'è proprio — al banco basta il nome del destinatario, che sceglie il venditore. Puoi lasciare <b>la tua email</b>, se vuoi che il codice di ritiro te lo mandi il corriere invece del venditore: è facoltativa, non è mai una condizione per comprare, e sparisce con l'ordine.</p>
 
-      <h3>Dove stanno i sats, e per quanto</h3>
-      <!-- Testo pesato con attenzione (deciso con Andrea): niente la
-           parola «custodia», che in ambito regolatorio ha un peso
-           specifico. Si dice dove stanno tecnicamente e per quanto. -->
-      <p>I sats restano bloccati in un <b>conto Lightning della piattaforma</b> per il tempo dell'affare, e non un minuto di più: dal pagamento alla conferma. Non è un conto tuo, non è un investimento, non li mettiamo a rendere da nessuna parte. Quando l'affare si chiude, escono — al venditore o a te.</p>
-
-      <!-- Come stiamo messi con l'infrastruttura (ago 2026): un utente
-           l'ha chiesto, e la risposta si scrive invece di aspettare la
-           domanda. Ogni riga qui dev'essere VERA: chi la ritocca
-           verifichi prima il fatto, non la frase. -->
-      <h3>Se Barattolo sparisse</h3>
-      <p>Oggi il mercatino gira su <b>un server solo, con un database solo</b>. Non è ridondato in altre nazioni: se lo spegnessero, Barattolo si fermerebbe. Meglio dirlo prima che chiederlo.</p>
-      <p>Quello che <b>non</b> si ferma con lui:</p>
-      <ul class="sicu-lista sicu-cose">
-        <li><span class="em">⚡</span><b>I sats.</b> Il deposito non vive qui dentro: sta su un <b>nodo Lightning nostro</b>, separato dal server, e la sua seed è custodita offline. Il gestionale che lo comanda è ospitato da terzi; il nodo e la seed no.</li>
-        <li><span class="em">🟣</span><b>Gli annunci.</b> Vanno su <b>Nostr</b> (NIP-99) ed esistono sui relay indipendentemente da noi. Se hai una <b>chiave Nostr tua</b>, provata, l'annuncio esce sul <b>tuo</b> account — a firmarlo è il tuo browser, la chiave non passa mai di qui — e resta tuo anche se Barattolo non c'è più. Se non ce l'hai lo firma la nostra: resta leggibile in piazza, ma a governarlo siamo noi. La chiave si collega dal Profilo, ed è il motivo per cui abbiamo scelto Nostr dal primo giorno.</li>
-        <li><span class="em">📖</span><b>Il codice.</b> È la cosa più facile da rimettere in piedi altrove.</li>
-        <li><span class="em">💾</span><b>Lo storico degli ordini</b> e la reputazione che ci avete costruito. Vivono in un posto solo, ma sono salvati ogni giorno, con copie cifrate anche fuori dal server.</li>
-      </ul>
-
-      <!-- L'APP ANDROID, E COME SI CONTROLLA (set 2026, decisione di
-           Andrea: il posto e' questo, la pagina di chi si chiede se
-           fidarsi). Le due righe sono quelle che AppVerifier sa leggere
-           — il pacchetto, a capo, l'impronta SHA-256 del certificato
-           con cui firmiamo l'APK — e le stesse stanno nelle note di ogni
-           release e nel README di barattolo-releases. Qui sono scritte a
-           mano, e a tenerle in pari con `.well-known/assetlinks.json`,
-           che e' l'impronta che Android stesso verifica, c'e' una prova:
-           un carattere diverso direbbe a chi controlla che l'app vera e'
-           falsa. Si copiano dal riquadro (copiaVerificaApp), mai da una
-           seconda copia nel JS. -->
-      <h3 id="sicu-app">L'app Android: controlla che sia nostra</h3>
-      <p>Barattolo si installa anche come <b>app per Android</b>, da <button type="button" class="scopri-link" onclick="apriLinkApp('zapstore')">Zapstore</button> o dalle <button type="button" class="scopri-link" onclick="apriLinkApp('release')">release su GitHub</button> (con <b>Obtainium</b> si aggiorna da sola). Dentro non c'è niente di diverso dal sito: è una finestra su barattolo.store.</p>
-      <p>Per essere sicuro che quella che hai sia <b>proprio la nostra</b>, e non una copia che le somiglia, controllala con <button type="button" class="scopri-link" onclick="apriLinkApp('appverifier')">AppVerifier</button>: incolla queste due righe, il nome tecnico dell'app e l'impronta del certificato con cui la firmiamo. Se non combaciano, non aprirla e scrivici.</p>
-      <pre class="sicu-verifica" id="sicuVerifica">store.barattolo.app
-2F:3F:5E:68:94:AB:A0:B8:E4:39:B7:28:9D:55:50:D5:0E:22:37:15:F3:A8:E6:4F:2C:49:38:BC:D5:A2:C2:3C</pre>
-      <button class="btn ghost" onclick="copiaVerificaApp()">📋 Copia le due righe</button>
+      <!-- UN CAPITOLO SOLO (31 dic 2026, #167): «Se Barattolo sparisse» e
+           il controllo dell'app Android stanno su barattolo.online. Resta la
+           regola di Andrea: niente la parola «custodia». L'ancora `sicu-app`
+           tiene vivi i link gia' in giro (`/sicurezza#app`). -->
+      <h3 id="sicu-app">Dove stanno i sats</h3>
+      <p>Restano fermi solo per il tempo dell'affare, su un nodo Lightning separato dal server. Non li mettiamo a rendere.</p>
+      <p><button type="button" class="scopri-link" onclick="apriGuidaOnline('sats')">Leggi tutto</button><span class="fuori-tor"> (sito normale, fuori da Tor)</span>: anche cosa succede se Barattolo sparisce e come controllare l'app Android.</p>
 
       <!-- Il link della pagina si poteva raggiungere ma non PRENDERE:
            chi voleva mandarla a qualcuno doveva ricordarsi l'indirizzo
@@ -22657,6 +22573,7 @@ document.getElementById('cartello')?.remove();</script>
            ai tuoi DATI. -->
       <button class="btn ghost" style="margin-top:10px"
               onclick="apriPrivacy()">🔐 E i tuoi dati?</button>
+      <button class="btn ghost" style="margin-top:10px" onclick="apriGuidaOnline('indice')">📖 Leggi tutto su barattolo.online<span class="fuori-tor"> (fuori da Tor)</span></button>
 
       <div class="sicu-piede">🫙 Domande, dubbi, o qualcosa che non torna? Scrivici: durante il rodaggio leggiamo tutto.</div>
     </div>
@@ -24809,6 +24726,11 @@ document.getElementById('cartello')?.remove();</script>
            pagina; dal set 2026 e' una voce-porta di «Quando compri». -->
       <div class="acc voce-porta" id="vocSicurezza">
         <button type="button" class="acc-h" onclick="apriSicurezza()"><span class="em">🔒</span>Come funziona il pagamento protetto<span class="fr">›</span></button>
+      </div>
+      <!-- LE GUIDE LUNGHE E LE NOVITA' (31 dic 2026, #167): stanno su
+           barattolo.online, il nostro storico. -->
+      <div class="acc voce-porta" id="vocGuide">
+        <button type="button" class="acc-h" onclick="apriGuidaOnline('indice')"><span class="em">📖</span>Guide e novità<span class="fuori-tor"> (fuori da Tor)</span><span class="fr">›</span></button>
       </div>
         </div>
       </div>
@@ -27642,6 +27564,9 @@ const FUORI_TG = document.documentElement.classList.contains('fuori-telegram');
 function suOnion(){
   return location.hostname.endsWith('.onion');
 }
+/* chi entra dal .onion legge, accanto ai link verso barattolo.online,
+   che la' si esce da Tor (`.fuori-tor`) */
+if (suOnion()) document.documentElement.classList.add('su-onion');
 
 /* L'INDIRIZZO .onion, dal server e MAI scritto a mano qui: un
    indirizzo hardcodato e' un indirizzo che un giorno dice il falso su
@@ -41812,23 +41737,27 @@ function tornaDalNegozio(){
   if (appNegozio && cassaNelNegozio) { esciAppNegozio(); return; }
   navIndietro();
 }
-/* L'APP ANDROID, in fondo a questa pagina (set 2026). Le due righe per
-   AppVerifier si copiano DAL RIQUADRO, e non da una seconda copia qui:
-   il riquadro e' quello che una prova confronta con assetlinks.json.
-   copiaLink e' il giudice unico della copia: senza appunti, le due
-   righe finiscono nel toast invece di sparire in silenzio. */
-function copiaVerificaApp(){
-  const righe = el('sicuVerifica')?.textContent;
-  if (righe) copiaLink(righe, 'Copiate: incollale in AppVerifier');
+/* LE GUIDE SU BARATTOLO.ONLINE (31 dic 2026, #167): le spiegazioni lunghe
+   stanno la', qui c'e' quello che serve adesso. Indirizzi nostri, scritti
+   qui: niente foglio di conferma. */
+const GUIDE_ONLINE = {
+  indice:     'https://www.barattolo.online/guide',
+  scambio:    'https://www.barattolo.online/guide/scambio-p2p-nel-dettaglio',
+  barattozon: 'https://www.barattolo.online/guide/barattozon',
+  contanti:   'https://www.barattolo.online/guide/contanti-di-persona',
+  sats:       'https://www.barattolo.online/guide/dove-stanno-i-sats',
+};
+function apriGuidaOnline(quale){
+  const url = GUIDE_ONLINE[quale];
+  if (!url) return;
+  if (tg?.initData && tg.openLink) { try { tg.openLink(url); return; } catch(e){} }
+  window.open(url, '_blank', 'noopener');
 }
-/* I TRE LINK DELLA SEZIONE sono nostri (scritti qui, non da un utente):
-   niente foglio di conferma, e la scala di casa — dentro Telegram il
-   browser del client, fuori una scheda nuova con noopener. La gemella
-   e' apriLinkGuida. */
+/* IL LINK A PACKLINK e' nostro (scritto qui, non da un utente): niente
+   foglio di conferma, e la scala di casa — dentro Telegram il browser
+   del client, fuori una scheda nuova con noopener. La gemella e'
+   apriLinkGuida. */
 const LINK_APP = {
-  zapstore:    'https://zapstore.dev',
-  release:     'https://github.com/kreamistudio-crypto/barattolo-releases/releases',
-  appverifier: 'https://github.com/soupslurpr/AppVerifier',
   /* IL LINK A PACKLINK (17 nov 2026, decisione di Andrea): SOLO un
      link, mai un'integrazione — Packlink si paga in euro (carta,
      PayPal), non in sats, e Barattolo non fa da intermediario in
@@ -121628,7 +121557,6 @@ function renderP2PInfo(){
                                                {maximumFractionDigits: 2}));
   document.querySelectorAll('[data-p2pinfo]').forEach(e => {
     const q = e.getAttribute('data-p2pinfo');
-    if (q === 'premio') e.textContent = String(P2P_PREMIO_MAX);
     /* ...senza il contante per posta a leva spenta (17 nov 2026) */
     if (q === 'metodi') e.textContent = metodiOffertiP2P(P2P_METODI, postaAttivaP2P()).join(', ');
   });

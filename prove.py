@@ -77143,10 +77143,9 @@ def prove_p2p_invii():
            cod("function rigaScambioP2P(o){").count("'inviando '")])
     i = mini.index('id="view-p2pinfo"')
     info = re.sub(r"<!--[\s\S]*?-->", "", mini[i:mini.index('id="view-p2pordine"', i)])
-    prova("Info P2P: le frasi sulla propria meta' dicono «inviare»", [True, True, True],
+    prova("Info P2P: le frasi sulla propria meta' dicono «inviare»", [True, True],
           ["Scegli con quale metodo vuoi inviare gli euro (o riceverli)" in info,
-           "se dici di aver inviato gli euro e non l'hai fatto" in info,
-           "prima di inviare gli euro guarda che la pagina dica" in info])
+           "se dici di aver inviato gli euro e non l'hai fatto" in info])
     prova("...e nessuna dice piu' «pagare» per la propria meta'", [],
           [v for v in ("vuoi pagare (o essere pagato)", "dici di aver pagato e non hai pagato",
                        "prima di pagare guarda") if v in info])
@@ -83467,8 +83466,7 @@ def prove_nav_p2p():
     # data-tempo e di #pionieriRiga — una cifra che si corregge da
     # sola sotto gli occhi e' peggio di un attimo di silenzio.
     prova("i segnaposto ci sono, vuoti", True,
-          '<span data-p2pinfo="premio"></span>' in fi
-          and '<span data-p2pinfo="metodi"></span>' in fi
+          '<span data-p2pinfo="metodi"></span>' in fi
           and '<div id="p2pInfoFee"></div>' in fi
           and '<ul class="sicu-lista" id="p2pInfoTempi"></ul>' in fi)
     _rp = pezzo_js(mini, "function renderP2PInfo(){", "\n}\n")
@@ -83493,9 +83491,8 @@ def prove_nav_p2p():
     # (17 nov 2026, cantiere leva-posta) i metodi passano da
     # `metodiOffertiP2P(P2P_METODI, ...)`: sempre il catalogo di casa,
     # meno la voce «Contante per posta» a leva spenta
-    prova("...e la fascia del premio e i metodi dai cataloghi di casa",
-          True, "P2P_PREMIO_MAX" in _rp
-          and "metodiOffertiP2P(P2P_METODI, postaAttivaP2P()).join" in _rp)
+    prova("...e i metodi dal catalogo di casa",
+          True, "metodiOffertiP2P(P2P_METODI, postaAttivaP2P()).join" in _rp)
     # `expiration_hours` si LEGGE come le altre: era l'unica finestra
     # che il lettore del 38385 buttava via, e la pagina la dice.
     prova("infoDaEvento legge anche la vita nel libro", True,
@@ -86393,15 +86390,11 @@ def prove_p2p_chiavi():
                        "dipende da dove è nato il tuo account, non da come entri",
                        "se in passato hai reso il tuo profilo di scambio una chiave Nostr che è tua")
            if f not in priv])
-    prova("...in «Come funziona» le due righe gemelle dicono lo stesso, e in tutta la pagina "
-          "nessuno dice piu' «se entri da Telegram» o «se entri con una chiave Nostr»",
-          (True, True, []),
-          ("<b>Se il tuo account è nato con Telegram</b> (anche se poi entri con Nostr), il tuo "
-           "profilo di scambio lo ricaviamo dal tuo account" in mini,
-           "<b>Se il tuo account è nato su Nostr</b>, o se in passato hai reso il tuo profilo di "
-           "scambio una chiave Nostr tua, quel profilo <b>non lo può ricavare nessuno</b>" in mini,
-           [f for f in ("<b>Se entri da Telegram</b>", "<b>Se entri con una chiave Nostr",
-                        "dipende da come entri") if f in mini]))
+    # (31 dic 2026, #167) in «Come funziona» le due righe gemelle non ci
+    # sono piu': lo dice il patto, qui sopra
+    prova("...e in tutta la pagina nessuno dice piu' «se entri da Telegram» o «se entri con una chiave Nostr»",
+          [], [f for f in ("<b>Se entri da Telegram</b>", "<b>Se entri con una chiave Nostr",
+                           "dipende da come entri") if f in mini])
     # LA COPIA CIFRATA SUI RELAY STA NEL PATTO (13 ott 2026, cantieri
     # patto-copia-relay e dimentica-copia-relay, richieste di Andrea): il
     # profilo di un account nato su Nostr ha una copia cifrata sui relay
@@ -93123,11 +93116,12 @@ def prove_p2p_pubblica():
           and "onclick=\"apriInfoTabacchinoP2P()\"" in mini)
     _inf = mini[mini.index('id="view-p2pinfo"'):]
     _inf = _inf[:_inf.index('id="p2pinfo-storto"')]
-    prova("«Info P2P» spiega il tabacchino passo per passo, prima dei tempi", True,
+    # (31 dic 2026, #167) in breve: per intero sta su barattolo.online
+    prova("«Info P2P» spiega il tabacchino in breve, prima dei tempi, e porta alla guida", True,
           'id="p2pinfo-tabacchino"' in _inf
           and _inf.index('id="p2pinfo-tabacchino"') < _inf.index("<h3>I tempi</h3>")
-          and "tiene lo scontrino" in _inf
-          and "sei ore prima e un'ora prima" in _inf)
+          and "Tieni lo scontrino" in _inf
+          and "apriGuidaOnline('barattozon')" in _inf)
     # IL BATTITO sta nell'UNICO interval, e l'anello batte su quello
     # della vista aperta: adesso ce ne sono due nel DOM
     _iv = mini[mini.index("setInterval(() => {\n  const adesso = Date.now();"):]
@@ -102376,6 +102370,52 @@ def prove_logo_p2p_nitido():
                        _os.path.exists("assets/p2p-logo-completo.png")))
 
 
+def prove_guide_online():
+    """LE GUIDE LUNGHE SU BARATTOLO.ONLINE (31 dic 2026, #167): l'app
+    tiene quello che serve adesso, e «Leggi tutto» porta alla guida.
+    Quel che decide un pagamento o una disputa non se ne va da qui."""
+    import json as _json, shutil as _sh, subprocess as _sp
+    print("\n[le guide su barattolo.online]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    guide = dict(re.findall(r"^  (\w+):\s+'(https://[^']+)',$",
+                            pezzo_js(mini, "const GUIDE_ONLINE = {", "\n};"), re.M))
+    prova("ogni guida sta su barattolo.online, in https", [],
+          [u for u in guide.values() if not u.startswith("https://www.barattolo.online/guide")])
+    chieste = set(re.findall(r"apriGuidaOnline\('(\w+)'\)", mini))
+    prova("...ogni porta ha la sua guida, e nessuna guida resta senza porta",
+          sorted(guide), sorted(chieste))
+    p2p = mini[mini.index('<div class="view" id="view-p2pinfo">'):mini.index('<div class="view" id="view-p2pordine">')]
+    sicu = mini[mini.index('<div class="view" id="view-sicurezza">'):mini.index('<div class="view" id="view-privacy">')]
+    prova("restano nell'app: garanzia, commissione, metodi, tempi, disputa", [],
+          [t for t in ("La garanzia: chi può muovere i sats</h3>", "<h3>La commissione</h3>",
+                       "<h3>Come si pagano gli euro</h3>", "<h3>I tempi</h3>",
+                       "Se qualcosa va storto</h3>") if t not in p2p])
+    prova("...e nel pagamento protetto: tempi, disputa, limiti, vietati, indirizzo", [],
+          [t for t in ("<h3>I tempi</h3>", "<h3>Se qualcosa va storto</h3>", '<h3 id="sicu-limiti">',
+                       '<h3 id="sicu-vietato">', "<h3>L'indirizzo per la spedizione</h3>") if t not in sicu])
+    # dal .onion si esce da Tor: ogni porta lo dice accanto
+    porte = [m.end() for m in re.finditer(r"apriGuidaOnline\('\w+'\)\">", mini)]
+    prova("ogni porta ha accanto la nota «fuori da Tor»", [],
+          [mini[p:p + 60] for p in porte if 'class="fuori-tor"' not in mini[p:p + 160]])
+    prova("...che si vede solo dal .onion", (True, True, True),
+          (".fuori-tor{display:none" in mini, "html.su-onion .fuori-tor{display:inline}" in mini,
+           "if (suOnion()) document.documentElement.classList.add('su-onion');" in mini))
+    node = _sh.which("node")
+    if not node:
+        salta("«Leggi tutto» apre la guida", "node non c'e'")
+        return
+    js = ("let tg = null; const aperti = []; const window = {open: (...a) => aperti.push(['web', ...a])};\n"
+          + pezzo_js(mini, "const GUIDE_ONLINE = {", "\n};") + "\n};\n"
+          + pezzo_js(mini, "function apriGuidaOnline(quale){", "\n}\n") + "\n}\n"
+          + "apriGuidaOnline('indice'); apriGuidaOnline('nonesiste');\n"
+          "tg = {initData: 'x', openLink: u => aperti.push(['tg', u])}; apriGuidaOnline('sats');\n"
+          "console.log(JSON.stringify(aperti));")
+    r = _sp.run([node, "-e", js], capture_output=True, text=True, timeout=30)
+    prova("nel browser una scheda nuova, dentro Telegram il suo browser, e un nome sbagliato non apre niente",
+          [["web", guide.get("indice"), "_blank", "noopener"], ["tg", guide.get("sats")]],
+          _json.loads(r.stdout or "[]"))
+
+
 def prove_card_tinte_stato():
     """LA CARD PRENDE LA TINTA DEL SUO STATO (22 set 2026, richiesta di
     Andrea): in «I miei scambi» ogni card si vela del colore del suo
@@ -103467,9 +103507,6 @@ def prove_convenienza_vera():
     prova("...e i suoi numeri prendono la tinta del giudizio", [True, True],
           [".conto-p2p .ctrl-conv .p2p-avviso{color:var(--rosso-p2p-testo)}" in mini,
            ".conto-p2p .ctrl-conv .p2p-affare{color:var(--trust)}" in mini])
-    prova("«Info P2P» dice che la convenienza si muove col prezzo, senza limiti", True,
-          "la convenienza vera si muove col prezzo</b>, e il numero la segue, senza limiti" in mini)
-
     # --- 2) IL SERVER: la colonna e il timbro all'evento di mostrod --------
     prova("p2p_scambi ha il cambio della presa, nel CREATE e nel giro dei database di ieri",
           [True, True], ["        cambio_presa REAL DEFAULT 0\n    );" in src,
@@ -104588,11 +104625,9 @@ def prove_barattozon_mercato():
           and src.index("_importo_paycode_valido(euro):") < src.index("_paycode_sopra_minimo(euro, BARATTOZON_MIN_EURO)")
           and 'f"Un PayCode Barattozon vale almeno {BARATTOZON_MIN_EURO} €"' in src
           and '_leva("Minimo PayCode Barattozon (€)", "BARATTOZON_MIN_EURO",' in src)
-    prova("Info P2P e la spiegazione della leva dicono l'arrotondamento per eccesso e il minimo",
-          [True, True, True],
-          ["<b>Un PayCode vale almeno 25 €.</b>" in mini,
-           "arrotondato <b>per eccesso</b> all'euro intero (25,47 € diventano 26" in mini,
-           "arrotondato per eccesso all\\'euro intero (25,47 € → 26 €)" in mini])
+    prova("la spiegazione della leva dice l'arrotondamento per eccesso",
+          [True],
+          ["arrotondato per eccesso all\\'euro intero (25,47 € → 26 €)" in mini])
     # il custode non si nomina a schermo (regola di casa): nessuna delle
     # frasi nuove dice «coordinatore»
     _nuove = [pezzo_js(mini, f, "\n}\n") for f in (
@@ -105550,11 +105585,8 @@ DOM = null;
           # lo scontrino e poi lo tiene: «Tienilo: è la tua prova»
           and _rcq.index("Tienilo: è la tua prova")
               < _rcq.index(_CORTO) < _rcq.index("Il codice resta tuo"))
-    # ⚠️ E «INFO P2P» LE RICOPIA, che il markup e' fermo: questa prova e'
-    # l'unica cosa che impedisce alle due copie di scollarsi
-    _sezTab = mini[mini.index('<h3 id="p2pinfo-tabacchino"'):mini.index("<h3>I tempi</h3>")]
-    prova("«Info P2P» porta le stesse parole di chi paga, identiche a quelle del foglio", True,
-          ("<p>" + _SUO + "</p>") in _sezTab)
+    # (31 dic 2026, #167) «Info P2P» non le ricopia piu': il capitolo e'
+    # corto, e la guida intera sta su barattolo.online
 
     # --- 7) A CHI COMPRA: il riquadro del PayCode ---------------------------
     _rc = out["riquadroCompro"]
@@ -105651,7 +105683,8 @@ DOM = null;
     # (17 nov 2026, barattozon-oc-corto) il quarto posto e' il riquadro
     # corto di chi paga un Barattozon on-chain (`payCodeOcP2P`), e PuntoLis
     # con lui
-    prova("...e la mappa la chiamano quattro posti: chi paga (Lightning e on-chain), chi vende, «Info P2P»", 4,
+    # (31 dic 2026, #167) «Info P2P» non la porta piu': sta nella guida
+    prova("...e la mappa la chiamano tre posti: chi paga (Lightning e on-chain) e chi vende", 3,
           mini.count('onclick="apriMappaPayCodeP2P()"'))
     # PUNTOLIS (secondo cantiere): l'indirizzo pubblico, scritto una
     # volta, con la stessa scala; lo chiamano chi paga e «Info P2P»
@@ -105659,7 +105692,7 @@ DOM = null;
           [mini.count("const LINK_PUNTOLIS_PAYCODE = 'https://www.puntolis.it/it/servizi-al-cittadino.html';"),
            mini.count("puntolis.it")])
     _pl = pezzo_js(mini, "function apriPuntoLisPayCodeP2P(){", "\n}\n")
-    prova("...si apre con la stessa scala della mappa, e lo chiamano tre posti: chi paga (Lightning e on-chain) e «Info P2P»", [True, 3],
+    prova("...si apre con la stessa scala della mappa, e lo chiamano due posti: chi paga, Lightning e on-chain", [True, 2],
           ["if (tg?.initData && tg.openLink) { try { tg.openLink(LINK_PUNTOLIS_PAYCODE); return; } catch(e){} }" in _pl
            and "window.open(LINK_PUNTOLIS_PAYCODE, '_blank', 'noopener');" in _pl
            and "chiediConferma" not in _pl,
@@ -105779,19 +105812,13 @@ DOM = null;
     # --- 9) LE PAROLE: Info P2P, il tour, il dettaglio ---------------------
     _inf = mini[mini.index('id="view-p2pinfo"'):]
     _inf = _inf[:_inf.index('id="p2pinfo-storto"')]
-    prova("«Info P2P» racconta il percorso col PayCode: i cinque passi, le due scadenze, nessuna conferma automatica", True,
-          "Barattozon: il PayCode al tabacchino, passo per passo" in _inf
-          and "479-868-518" in _inf and "quattro passi" in _inf
-          and "Non esiste una conferma automatica" in _inf
-          and "due ore prima" in _inf and "Ci sono due scadenze" in _inf
-          and "Premio più basso = più conveniente per chi paga = più probabile che qualcuno lo prenda in tempo." in _inf
-          and "Il segno decide il verso:" in _inf
-          # (27 set 2026) la card dice quanto conviene ADESSO, e il
-          # dettaglio i due numeri; dopo la presa il conto si ferma
-          and "la convenienza vera si muove col prezzo" in _inf
-          and "<b>il premio scelto</b> da chi vende e quello <b>al prezzo di adesso</b>" in _inf
-          and "<b>ricavato</b>" not in _inf
-          and "Non risulta pagato: apri una disputa" in _inf)
+    # (31 dic 2026, #167) IL CAPITOLO CORTO: chi fa cosa, la frase per la
+    # cassa, lo scontrino, chi controlla. Il resto e' nella guida online
+    prova("«Info P2P» dice il PayCode in breve: quando si paga, la frase per la cassa, lo scontrino, il controllo", True,
+          "solo quando la pagina dice <b>«Sats in garanzia»</b>" in _inf
+          and "<b>«devo pagare un ordine Amazon in contanti con un PayCode»</b>. Non è una ricarica e non è un buono regalo." in _inf
+          and "Tieni lo scontrino: è la tua prova." in _inf
+          and "Chi vende controlla su Amazon che l'ordine risulti pagato, poi libera i sats." in _inf)
     _cat = mini[mini.index("const TOUR_P2P = ["):] if "const TOUR_P2P = [" in mini else mini
     prova("la card del tour passa il PayCode, e a prepararlo e' sempre chi vende", True,
           "ti passa il PayCode. Tu '" in mini and "paghi quel PayCode dal tabaccaio" in mini)
@@ -105836,30 +105863,9 @@ DOM = null;
     # sono andati — non ogni tabaccheria paga un PayCode — e al loro
     # posto c'e' il punto ABILITATO, con la mappa di Amazon; «senza
     # commissione» esce dal riquadro (corto) e resta a «Info P2P»
-    _sezPc = _inf[_inf.index('<h3 id="p2pinfo-tabacchino"'):_inf.index("<h3>I tempi</h3>")]
-    _vaPc = _sezPc[_sezPc.index("<li><b>Chi compra va a pagare</b>"):]
-    _vaPc = _vaPc[:_vaPc.index("</li>")]
-    prova("...il riquadro di chi paga dice il punto abilitato; «senza commissione» lo dice «Info P2P»", [True, False, True],
+    prova("...il riquadro di chi paga dice il punto abilitato, e non la commissione", [True, False],
           ["Trova un punto abilitato" in out["riquadroCompro"],
-           "senza commissione" in out["riquadroCompro"], "senza commissione" in _vaPc])
-    prova("«Info P2P», a chi va a pagare: il punto abilitato con la mappa, la frase per la cassa, lo scontrino", True,
-          "in un <b>punto abilitato al PayCode</b>: non tutte le tabaccherie lo sono." in _vaPc
-          and '<button type="button" class="scopri-link" onclick="apriMappaPayCodeP2P()">mappa di Amazon</button>' in _vaPc
-          and "<b>«devo pagare un ordine Amazon in contanti con un PayCode»</b>" in _vaPc
-          and "<b>non una ricarica, non un buono regalo</b>, che non pagano l'ordine." in _vaPc
-          and "<b>controlla lo scontrino</b>: pagamento dell'ordine, non «codice acquisto» o buono." in _vaPc
-          and "<b>tiene lo scontrino</b>" in _vaPc
-          and _vaPc.index("punto abilitato") < _vaPc.index("devo pagare un ordine Amazon")
-          < _vaPc.index("controlla lo scontrino") < _vaPc.index("«Ho pagato al tabacchino»"))
-    prova("...la mappa vuole un account Amazon, e chi non ce l'ha cerca su PuntoLis o scrive il CAP a chi vende", True,
-          'che chiede un account Amazon (uno qualsiasi); <b>chi non ce l\'ha</b> cerca per CAP su <button type="button" '
-          'class="scopri-link" onclick="apriPuntoLisPayCodeP2P()">PuntoLis</button> spuntando «Amazon Paga in Contanti», '
-          'o scrive il suo CAP a chi vende, che lo cerca per lui.' in _vaPc)
-    prova("...e il paragrafo del buono regalo, dopo le scadenze: non toccare «Ho pagato», scrivi a chi vende", True,
-          "<p><b>Se ti danno un buono regalo.</b>" in _sezPc
-          and _sezPc.index("<b>Se scade.</b>") < _sezPc.index("<b>Se ti danno un buono regalo.</b>")
-          and "l'ordine di chi vende <b>non risulta pagato</b>. Non toccare «Ho pagato al tabacchino»: "
-              "scrivi a chi vende e decidete insieme.</p>" in _sezPc)
+           "senza commissione" in out["riquadroCompro"]])
     _guidaPc = " ".join(open(os.path.join("docs", "GUIDA-P2P-PASSI.md"), encoding="utf-8").read().split())
     prova("la guida dei tutorial dice le stesse parole: la mappa, la frase per la cassa, lo scontrino, il buono, la riga di chi vende",
           [True, True, True, True, True, True, True, True, True, False],
@@ -105875,10 +105881,6 @@ DOM = null;
            "«🗺️ Se chi paga ti scrive il suo CAP, cercagli un punto abilitato sulla mappa di Amazon.»" in _guidaPc,
            "https://www.amazon.it/cpe/locations/paycode" in _guidaPc,
            "Vai in tabaccheria, al bar, in edicola o alla posta" in _guidaPc])
-    prova("...e «Info P2P» ripete il resto: novecentonovantanove in lettere, le esclusioni", True,
-          "novecentonovantanove euro" in _inf and "senza commissione; per Barattozon un PayCode vale almeno <b>venticinque euro</b>" in _inf
-          and "Non vale per Amazon Warehouse, contenuti digitali, oro, abbonamenti a Prime, buoni regalo e acquisti 1-Click" in _inf
-          and "settantadue ore dal checkout" in _inf)
     prova("le frasi del tempo dicono PayCode e l'avviso alla presa spiega le due ore", True,
           "Il PayCode scade fra meno di sei ore" in mini
           # (12 ott 2026, pausa-in-vista) «almeno»: il margine segue il
@@ -111440,15 +111442,13 @@ def prove_chat_scambio():
     # I TESTI: «Come funziona», Info P2P, il patto
     prova("«Come funziona» (il giro guidato) nomina la chat accanto ai recapiti", True,
           "testo: 'I recapiti e la chat restano fra voi due, cifrati. Barattolo '" in mini)
-    info = mini[mini.index('<h3 id="p2pinfo-chat">'):mini.index('<h3 id="p2pinfo-avvisi">')]
-    prova("Info P2P ha la sezione della chat, con le tre righe dell'avviso fisso",
-          [], [f for f in ("<b>Barattolo non ti scrive mai qui.</b>",
-                           "<b>Non uscire dallo scambio per pagare.</b>",
-                           "<b>Non mandare codici o chiavi.</b>",
-                           "Se cambi telefono o browser a metà scambio", "solo se una di voi due la apre") if f not in info])
-    prova("...l'avviso «nuovo messaggio» sta fra gli avvisi, e dice che non porta il testo", True,
-          "<b>«Hai un nuovo messaggio nello scambio»</b>" in mini
-          and "Il testo <b>non è nell'avviso</b>" in mini)
+    info = mini[mini.index('<h3 id="p2pinfo-chat">'):mini.index('<h3 id="p2pinfo-storto">')]
+    # (31 dic 2026, #167) chat e avvisi sono un capitolo corto: resta chi
+    # scrive e chi no, il resto e' nella guida online e nel patto
+    prova("Info P2P dice che la chat e' cifrata, e che Barattolo li' non scrive mai", [],
+          [f for f in ("cifrata fra voi due e si cancella a fine scambio",
+                       "<b>Barattolo non ti scrive mai lì: chi si presenta come «assistenza» è l'altra persona.</b>",
+                       "Tieni accesi gli avvisi", "apriGuidaOnline('scambio')") if f not in info])
     prova("...e quando qualcosa va storto si scrive all'altra persona nella chat", True,
           "<b>dai tempo all'altra persona</b>, e <b>scrivile nella chat dello scambio</b>" in mini)
     patto = mini[mini.index('<h3 id="priv-p2p">'):mini.index('<h3 id="priv-tor">')]
@@ -111456,9 +111456,6 @@ def prove_chat_scambio():
     prova("IL PATTO SUI DATI porta la frase di Andrea sulla chat, parola per parola: l'account nato su "
           "Nostr, quello nato con Telegram (anche se poi entra con Nostr), la fine, il moderatore",
           True, "<b>" + FRASE_PATTO + "</b>" in patto)
-    prova("...la stessa frase sta in «Come funziona», e li' si dice della copia sigillata", True,
-          "<p><b>Chi la può aprire.</b> " + FRASE_PATTO + "</p>" in info
-          and "una <b>copia sigillata</b> della chiave" in info)
     prova("...e il patto spiega la copia: chi la apre, a chi torna, quando se ne va", [],
           [f for f in ("una <b>copia sigillata</b>", "la apre solo chi ha il tuo <b>profilo di scambio</b>",
                        "<b>solo a te</b> — mai all'altra persona, mai a un moderatore",
@@ -111473,8 +111470,12 @@ def prove_chat_scambio():
           "nato su Nostr, quello nato con Telegram anche se poi entra con Nostr, e «non lo fa»",
           True, "<b>" + FRASE_RECAPITI + "</b>" in patto)
     prova("...e «Come funziona» non dice piu' che recapiti e chat li leggete «solo voi due»",
-          (False, True), ("li leggete solo voi due" in mini,
-                          "sono cifrati fra voi due, e Barattolo non li legge.</li>" in mini))
+          False, "li leggete solo voi due" in mini)
+    # (31 dic 2026, #167) il nome non sta nell'ordine pubblico, ma dentro
+    # Barattolo chi pubblica ha un volto: la pagina dice tutt'e due le cose
+    prova("...e su chi si vede dice il vero: l'ordine pubblico senza nome, dentro Barattolo foto e stelline", True,
+          "mai il tuo nome. Dentro Barattolo chi ha un account vede anche la tua foto e le tue stelline, "
+          "e a ordine preso l'altra persona vede il tuo profilo." in mini)
     prova("...e dice cosa il server vede, che i backup non la tengono, e cosa non si puo' cancellare",
           [], [f for f in ("chi dei due l'ha spedito, a che ora, quanto pesa",
                            "<b>non entra nei backup</b>", "<b>non si ricalcola da niente</b>",
@@ -138241,7 +138242,9 @@ def prove_profilo_elegante():
         # (16 nov 2026, Andrea: «un menu a parte») Tappo e l'assistenza in
         # app, che prima stava in «Privacy» con «I tuoi dati»; dal 17 nov
         # si chiama «Aiuto» e accoglie il pagamento protetto
-        "grpSupporto": ["vocTappo", "vocAssistenza", "vocSicurezza"],
+        "grpSupporto": ["vocTappo", "vocAssistenza", "vocSicurezza",
+                        # (31 dic 2026, #167) le guide su barattolo.online
+                        "vocGuide"],
     }
     fuori = []
     for g, voci in CASSETTI.items():
@@ -152586,22 +152589,12 @@ def prove_app_android():
     mini = open("miniapp.html", encoding="utf-8").read()
     sicu = mini[mini.index('<div class="view" id="view-sicurezza">'):
                 mini.index('<div class="view" id="view-privacy">')]
-    prova("le due righe stanno nella pagina Sicurezza, una volta sola in "
-          "tutto il file", [1, 1],
-          [sicu.count('id="sicuVerifica"'), mini.count('id="sicuVerifica"')])
-    m = re.search(r'<pre class="sicu-verifica" id="sicuVerifica">([^<]*)'
-                  r'</pre>', sicu)
-    prova("...e sono le DUE di assetlinks.json: il pacchetto e l'impronta, "
-          "senza un carattere in piu'", righe_vere,
-          m.group(1).split("\n") if m else None)
-    prova("...sotto il loro titolo, che /sicurezza#app apre", True,
-          '<h3 id="sicu-app">' in sicu and sicu.index('<h3 id="sicu-app">')
-          < sicu.index('id="sicuVerifica"'))
-    copia = pezzo_js(mini, "function copiaVerificaApp(){", "\n}\n")
-    prova("...e il bottone copia il RIQUADRO, dal giudice unico della "
-          "copia (niente seconda copia nel JS)", [True, True, False],
-          ["el('sicuVerifica')?.textContent" in copia,
-           "copiaLink(righe, " in copia, impronta in copia])
+    # (31 dic 2026, #167) il riquadro e' su barattolo.online
+    # (/guide/dove-stanno-i-sats): qui resta la porta, e l'ancora dei
+    # link gia' in giro
+    prova("/sicurezza#app arriva al capitolo che porta alla guida", True,
+          '<h3 id="sicu-app">Dove stanno i sats</h3>' in sicu
+          and sicu.index('<h3 id="sicu-app">') < sicu.index("apriGuidaOnline('sats')"))
     prod = open(os.path.join("docs", "PRODUZIONE.md"),
                 encoding="utf-8").read()
     blocchi = re.findall(r"^[ \t]*```\n[ \t]*(store\.barattolo\.app)\n"
@@ -163113,17 +163106,15 @@ def prove_contanti_a_mano():
     testo = lambda nome: re.search(r"const %s = '((?:[^'\\]|\\.)*)';" % nome, mini).group(1).replace("\\'", "'")
     i_info = mini.index('<div class="view" id="view-p2pinfo">')
     info = mini[i_info:mini.index('<div class="view"', i_info + 10)]
-    prova("«Info P2P» ha la voce «Contanti di persona», col tetto vivo, l'appuntamento e «Sono qui»", True,
+    # (31 dic 2026, #167) il capitolo e' corto; le frasi intere le dicono i
+    # fogli dello scambio, e la guida su barattolo.online
+    prova("«Info P2P» ha la voce «Contanti di persona», col tetto e la cauzione vivi e «Sono qui»", True,
           '<h3 id="p2pinfo-contanti">Contanti di persona</h3>' in info
           and '<li id="p2pInfoContantiTetto"></li>' in info
-          and "<b>📍 «Sono qui», la prova d'incontro.</b>" in info
-          and "<b>🕒 L'appuntamento.</b>" in info)
-    prova("...e le regole la' sono le stesse frasi del client, parola per parola — anche quella della disputa, con l'eccezione",
-          [True, True, True, True, True],
-          [testo("REGOLA_CONTANTI_COMPRA") in info, testo("REGOLA_CONTANTI_VENDE") in info,
-           testo("CONSIGLI_CONTANTI") in info,
-           testo("REGOLA_DISPUTA_CONTANTI") + " " + testo("REGOLA_DISPUTA_ECCEZIONE") in info,
-           testo("REGOLA_DISPUTA_CONTANTI") in info])
+          and '<li id="p2pInfoCauzione"></li>' in info
+          and "<b>«Sono qui»</b>: se manca la prova d'incontro, in disputa si dà ragione a chi vende." in info
+          and "preme <b>«Libera i sats»</b> lì, davanti a chi compra" in info
+          and "apriGuidaOnline('contanti')" in info)
     prova("...la regola della disputa e' quella di Andrea, alla lettera",
           "Se chi vende dice di non aver ricevuto i contanti e non c'è la prova d'incontro, "
           "in disputa si dà ragione a chi vende.", testo("REGOLA_DISPUTA_CONTANTI"))
@@ -163142,9 +163133,7 @@ def prove_contanti_a_mano():
           [True, False], ["REGOLA_DISPUTA_CONTANTI" in eui, "REGOLA_DISPUTA_ECCEZIONE" in eui])
     prova("...e la frase prima del primo tocco anche",
           "Registra ora e posizione: facoltativo, ma aiuta a risolvere le dispute.", testo("SPIEGA_SONO_QUI"))
-    prova("...con la cautela sul GPS, la posizione mai all'altro, e niente QR", [True, True, False, False],
-          ["Il GPS si può falsificare" in info, "<b>mai la tua posizione</b>" in info,
-           "Siamo insieme" in info, "inquadra" in info])
+    prova("...e niente QR", [False, False], ["Siamo insieme" in info, "inquadra" in info])
     rpi = nudo(fn("function renderP2PInfo(){"))
     prova("il tetto in Info P2P lo scrive `renderP2PInfo` dalla leva viva", True,
           "testoTettoContantiP2P(maxEuroContantiP2P())" in rpi)
@@ -175057,11 +175046,9 @@ def prove_testi_p2p_confondono():
     # ⚠️ EMENDATA (14 nov 2026, cantiere paycode-dopo-garanzia, Andrea:
     # «mostrare il paycode solo dopo aver fatto il deposito di garanzia»):
     # il PayCode non arriva piu' alla presa ma a sats in garanzia
-    prova("Info P2P (Barattozon, passo 4): il PayCode arriva SOLO a sats in garanzia",
+    prova("Info P2P (Barattozon): si paga SOLO a sats in garanzia",
           [True, False, False],
-          ["Il PayCode, l'importo e la scadenza gli arrivano <b>qui dentro e cifrati</b> "
-           "solo quando la pagina dice «Sats in garanzia», in un riquadro col tempo che "
-           "resta: prima il codice non c'è, e al tabacchino non si va." in m,
+          ["Chi compra lo paga alla cassa col PayCode, solo quando la pagina dice <b>«Sats in garanzia»</b>." in m,
            "A quel punto il PayCode" in m, "appena l'ordine è suo" in m])
     stati = pezzo_js(m, "const STATI_P2P = {", "\n};\n")
     prova("«Dove vuoi i sats?» dice anche la fattura", True,
@@ -197081,7 +197068,7 @@ def prove_promemoria_gesto():
            "    apriOrdineP2P(P2P_SCAMBIO_URL);" in mini])
     prova("la pagina «Sicurezza» non dice piu' «un quarto d'ora»", [False, True],
           ["un quarto d'ora di tempo" in mini,
-           "alcuni passi hanno i minuti contati, e l'avviso dice quanti." in mini])
+           "alcuni passi hanno i minuti contati." in mini])
     banco = r"""
 let p2pInfo = null;
 let ORA = 1000;
@@ -203239,11 +203226,10 @@ console.log(JSON.stringify(c));
            in _fn_js(m, "function vitaLibroTabacchinoP2P(scade, adesso){"),
            "const P2P_TAB_AVVISO_S = 6 * 3600;" in m, "const P2P_TAB_ULTIMA_S = 3600;" in m])
     prova("LE FRASI dicono «almeno due ore» dove non si sa con quale margine e' nato "
-          "l'ordine (il dettaglio di chi prende, «Info P2P», l'avviso del server a chi "
+          "l'ordine (il dettaglio di chi prende, l'avviso del server a chi "
           "vende), e il passo 3 di chi pubblica dice il margine VERO",
-          [True, True, True, True, False],
+          [True, True, True, False],
           ["e il PayCode scade almeno due ore dopo. Devi fare in tempo" in m,
-           "Quella <b>del libro</b> cade almeno due ore prima di quella del PayCode" in m,
            "La scadenza del libro cade almeno due ore prima di quella Amazon" in src,
            "+ (typeof margineParoleP2P === 'function' ? margineParoleP2P() : 'due ore')\n"
            "        + ' prima</b> di quella scadenza" in m,
@@ -208593,9 +208579,7 @@ def prove_selettore_di_casa():
     prova("il foglio della pausa si apre CORTO: nessun selettore aperto, «Come funziona» chiuso",
           [True, True], ["p2pPausaAperto = null;" in apri, "p2pPausaInfo = false;" in apri])
     prova("«Info P2P» non dice piu' «col selettore del telefono» per l'ora dell'incontro",
-          [True, False],
-          ["vedervi: il giorno e l'ora con pochi tocchi, e il luogo come <b>indirizzo vero</b>" in m,
-           "il giorno e l'ora col selettore del telefono" in m])
+          False, "il giorno e l'ora col selettore del telefono" in m)
     prova("la veste: la riga col bordo dei campi di casa, i quattro quarti in una fila (e i "
           "giorni alti come le ore: 40px, per il pollice), il mese a sette colonne — e chip e "
           "celle sono quelle della scadenza del PayCode",
@@ -217745,10 +217729,9 @@ def prove_allegati_chat():
           ("if (f) tags.push(['f', f.id, f.k, f.tipo, String(f.peso)]);" in mini,
            "const f = allegatoDaTagChatScP2P(ev.tags);" in pezzo_js(mini, "function chatScApriMsgP2P(o, c, busta, tk){", "\n}\n"),
            "f: allegatoDaTagChatScP2P(ev.tags)};" in pezzo_js(mini, "function chatPartiApriP2P(k, arch, ordine, d){", "\n}\n")))
-    prova("i testi: «Info P2P» dice foto e PDF col 📎, cifrati e senza posizione; il patto dei dati il peso e la fine",
-          (True, True, False),
-          ("Oltre al testo puoi mandare <b>foto (jpg, png, webp) e PDF</b> fino a 20 MB, col 📎" in mini,
-           "del file il server vede solo <b>quanto pesa</b>, e lo cancella con la chat" in mini,
+    prova("i testi: il patto dei dati dice del file il peso e la fine",
+          (True, False),
+          ("del file il server vede solo <b>quanto pesa</b>, e lo cancella con la chat" in mini,
            "Solo testo, niente allegati." in mini))
     prova("i documenti sanno degli allegati", [True, True, True, True],
           ["## Gli allegati nella chat dello scambio: foto e PDF cifrati sul telefono" in open("docs/CANTIERI.md", encoding="utf-8").read(),
@@ -277936,7 +277919,7 @@ console.log(JSON.stringify(out));
 CATEGORIE = {
     "p2p": """
     foto_doppia nome_doppio blocco_p2p segnalati streak_moderatori niente_bitsa gruppo_influencer influencer_referral influencer_mai_rimetterci influencer_pannello fuori_da_subito vetrina_pulita apri_ordine_notifica chiavi_ovunque chiavi_dal_conto
-    timer_card_scambi timer_deposito_oc dettaglio_schede pubblica_passi
+    timer_card_scambi timer_deposito_oc dettaglio_schede pubblica_passi guide_online
     controllo_fattura_p2p wallet_non_risponde incasso_da_solo_p2p indirizzo_p2p nodo_pubblico dopo_gesto_p2p contanti_a_mano contante_per_posta posta_onchain
     luoghi_appuntamento contanti_pagina_leggera cauzione_p2p
     autocomplete_comuni scambi_p2p_vecchi scambi_ovunque chiavi_parcheggiate
@@ -285826,6 +285809,7 @@ def main():
     prove_banner_fee_p2p,
     prove_logo_p2p_nitido,
     prove_tessera_testata,
+    prove_guide_online,
     prove_card_tinte_stato,
     prove_p2p_campanello,
     prove_p2p_eventi, prove_p2p_riserva_libro, prove_p2p_avvisi_in_ordine,

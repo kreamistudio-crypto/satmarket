@@ -6,7 +6,6 @@
 # vetrina di prova, i nomi propri. Una frase che l'utente vede va in lingua/en.js,
 # mai qui: prove_lingua_inglese e' rossa su ogni frase nuova che non sta in
 # nessuno dei due posti, e su ogni riga di qui che nella pagina non c'e' piu'.
-store.barattolo.app 2F:3F:5E:68:94:AB:A0:B8:E4:39:B7:28:9D:55:50:D5:0E:22:37:15:F3:A8:E6:4F:2C:49:38:BC:D5:A2:C2:3C
 <span class="stellina-volto{}" data-stella-di="{}" role="img"{}
 AD:Andorra|AL:Albania|AT:Austria|BA:Bosnia ed Erzegovina|BE:Belgio|BG:Bulgaria|BY:Bielorussia|CH:Svizzera|CY:Cipro|CZ:Repubblica Ceca|DE:Germania|DK:Danimarca|EE:Estonia|ES:Spagna|FI:Finlandia|FO:Isole Fær Øer|FR:Francia|GB:Regno Unito|GI:Gibilterra|GR:Grecia|HR:Croazia|HU:Ungheria|IE:Irlanda|IS:Islanda|IT:Italia|LI:Liechtenstein|LT:Lituania|LU:Lussemburgo|LV:Lettonia|MC:Monaco|MD:Moldavia|ME:Montenegro|MK:Macedonia del Nord|MT:Malta|NL:Paesi Bassi|NO:Norvegia|PL:Polonia|PT:Portogallo|RO:Romania|RS:Serbia|RU:Russia|SE:Svezia|SI:Slovenia|SK:Slovacchia|SM:San Marino|UA:Ucraina|VA:Città del Vaticano|XK:Kosovo
 AF:Afghanistan|AM:Armenia|AZ:Azerbaigian|BD:Bangladesh|BN:Brunei|BT:Bhutan|CN:Cina|GE:Georgia|HK:Hong Kong|ID:Indonesia|IN:India|JP:Giappone|KG:Kirghizistan|KH:Cambogia|KP:Corea del Nord|KR:Corea del Sud|KZ:Kazakistan|LA:Laos|LK:Sri Lanka|MM:Myanmar|MN:Mongolia|MO:Macao|MV:Maldive|MY:Malaysia|NP:Nepal|PH:Filippine|PK:Pakistan|SG:Singapore|TH:Thailandia|TJ:Tagikistan|TM:Turkmenistan|TW:Taiwan|UZ:Uzbekistan|VN:Vietnam

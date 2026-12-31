@@ -2560,3 +2560,9 @@ frase: Barattolo Podcast ha la sua sezione: AndreAI e un ospite, uno di fronte a
 dove: Esplora → la linguetta «Podcast», accanto a «Market». Link diretto: barattolo.store/podcast
 leva: PODCAST_ATTIVO accesa di serie
 pubblico: sì
+
+## 2026-12-31 · guide-su-barattolo-online
+frase: «Info P2P» e «Il pagamento protetto» sono più corte: c'è quello che serve mentre compri o scambi. Le guide complete e tutte le novità, mese per mese, stanno su barattolo.online.
+dove: Profilo → Aiuto → «📖 Guide e novità»; «Leggi tutto» in «Info P2P» e in «Il pagamento protetto».
+leva: nessuna
+pubblico: no

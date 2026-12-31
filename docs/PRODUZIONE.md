@@ -3427,9 +3427,11 @@ il percorso si scrive per esteso: `/home/debian/nodo/mostro/mostro.db`.
   non c'è e nessuna condivisione copia `location.href`. Nei log del
   server le aperture dall'app si riconoscono da lì.
   LE DUE RIGHE PER APPVERIFIER, uguali in tre posti: le note di OGNI
-  release, il README di barattolo-releases e la pagina Sicurezza del
-  sito (`/sicurezza#app`). Si copiano da qui, identiche — una prova
-  confronta questo blocco e quello della pagina con `assetlinks.json`:
+  release, il README di barattolo-releases e la guida
+  barattolo.online/guide/dove-stanno-i-sats (dal 31 dic 2026; ci porta
+  `/sicurezza#app`). Si copiano da qui, identiche — una prova confronta
+  questo blocco con `assetlinks.json`; la guida sta in un altro repo e
+  si guarda a mano:
   ```
   store.barattolo.app
   2F:3F:5E:68:94:AB:A0:B8:E4:39:B7:28:9D:55:50:D5:0E:22:37:15:F3:A8:E6:4F:2C:49:38:BC:D5:A2:C2:3C

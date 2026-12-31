@@ -19,7 +19,7 @@ In mezzo fra le due c'è $₿aratto (se nei NUMERI DI OGGI «Non hai sats?» ris
 Dove si trova:
 - dentro Telegram, come Mini App: si apre dal bot @ilbarattolobot col bottone «🫙 Apri Barattolo»;
 - sul sito barattolo.store, da qualunque browser;
-- come app per Android, da Zapstore o dalle release su GitHub (con Obtainium si aggiorna da sola). L'app è una finestra su barattolo.store: dentro non c'è niente di diverso. Per controllare che sia proprio quella ufficiale c'è AppVerifier: le due righe da incollare sono nella pagina «Il pagamento protetto» (barattolo.store/sicurezza);
+- come app per Android, da Zapstore o dalle release su GitHub (con Obtainium si aggiorna da sola). L'app è una finestra su barattolo.store: dentro non c'è niente di diverso. Per controllare che sia proprio quella ufficiale c'è AppVerifier: le due righe da incollare sono nella guida barattolo.online/guide/dove-stanno-i-sats;
 - su Nostr: gli annunci vengono pubblicati anche lì, e si leggono con qualunque app Nostr che mostra gli annunci (NIP-99).
 
 <!-- pezzo libro-002 | libro | sempre -->
@@ -1056,6 +1056,8 @@ Contante per posta (metodo «Contante per posta», dal 17 novembre 2026, sotto �
 <!-- pezzo libro-167 | libro -->
 ## Libro · Lo scambio P2P: comprare e vendere bitcoin per euro (22/57)
 
+Le guide lunghe e le novità su barattolo.online (dal 31 dicembre 2026): «Info P2P» e «Il pagamento protetto» dicono quello che serve mentre compri o scambi, e «Leggi tutto» apre la guida intera su barattolo.online. Tutte insieme stanno su barattolo.online/guide, e ci si arriva anche da Profilo → Aiuto → «📖 Guide e novità». Ci sono Barattozon passo per passo (barattolo.online/guide/barattozon), i contanti di persona (barattolo.online/guide/contanti-di-persona), prezzo, chat e avvisi dello scambio P2P (barattolo.online/guide/scambio-p2p-nel-dettaglio), dove stanno i sats e il controllo dell'app Android (barattolo.online/guide/dove-stanno-i-sats) e $₿aratto (barattolo.online/guide/sbaratto). Le guide sono in italiano. Chi usa il sito .onion esce da Tor: accanto al link c'è scritto.
+
 Gli avvisi dei nuovi ordini P2P: nel libro P2P, la campanella 🔔 in alto apre «Avvisami dei nuovi ordini P2P». Acceso, il bot ti scrive quando nel libro arrivano ordini nuovi del tipo che scegli: «Compra BTC» (ordini di chi vende, dove compri tu), «Vendi BTC» (ordini di chi compra, dove vendi tu). Nel messaggio ogni ordine ha la sua riga, che comincia con «🟢 Compra BTC» o «🔴 Vendi BTC» dal tuo punto di vista, poi la cifra, i metodi e la convenienza; toccando «🟢 Compra BTC» o «🔴 Vendi BTC» di una riga si apre quell'ordine nel libro, come toccando la sua card, e se l'ordine nuovo è uno solo il tasto in fondo è «🫙 Apri l'ordine» (con più ordini resta «🫙 Apri il libro ordini»; dal 18 novembre 2026, anche per gli ordini on-chain). Sotto «Valuta» (la vede chi nel P2P ha anche altre valute oltre all'euro) puoi lasciare «Tutte» o accendere una o più valute insieme: «Euro», «Franchi», «USDT» e, dove ci sono, «Ethereum», «Monero», «USDe» e, con le monete nuove, «Solana», «BNB», «Litecoin», «Tron», «Dogecoin», «Zcash» e «USDC» e, con GRAM, XRP e HYPE, «Gram», «XRP» e «HYPE»; ti arrivano solo gli ordini in quelle valute (dal 24 novembre 2026; prima se ne sceglieva una sola). Sotto «Metodo di pagamento» puoi lasciare «Tutti» o scegliere uno o più metodi (Barattozon, SEPA, Revolut, Satispay, Contanti...): ti arrivano solo gli ordini che ne accettano almeno uno (dal 18 novembre 2026). Barattozon sta fra i metodi dal 19 novembre 2026 (prima era un tipo a parte): per avere solo gli ordini Barattozon in cui compri tu bitcoin, scegli «Compra BTC» e il metodo «Barattozon»; per quelli in cui vendi, «Vendi BTC» e «Barattozon». Sotto «Convenienza» puoi lasciare «Tutti» oppure toccare «Con un limite» e scegliere fin dove ti va bene: «Fino a 10% peggio», «Fino a 5% peggio», «Fino a 2% peggio», «A prezzo di mercato o meglio», «Almeno 2% meglio», «Almeno 5% meglio». «Peggio» e «meglio» sono sempre dal tuo punto di vista, rispetto al prezzo di mercato: con «Fino a 5% peggio» ti avvisa di tutto tranne gli ordini che ti costerebbero più del 5% sopra il mercato (o che, se vendi, pagano più del 5% sotto). Lo stesso blocco sta nel Profilo, nel cassetto «🔔 Avvisi». Non ti avvisa mai dei tuoi ordini.
 
 <!-- pezzo libro-168 | libro -->
@@ -1534,7 +1536,7 @@ Questo scambio non è fra i tuoi
 ✕
 
 <!-- pezzo schermata-004 | schermata -->
-## Schermata «Lo scambio P2P (info)» · Lo scambio P2P (1/9)
+## Schermata «Lo scambio P2P (info)» · Lo scambio P2P (1/3)
 
 ## Lo scambio P2P
 Comprare e vendere bitcoin fra persone, coi sats fermi in garanzia finché non è tutto a posto.
@@ -1548,59 +1550,27 @@ Chi vende libera i sats. Controlla di aver ricevuto gli euro e li libera: arriva
 ## La garanzia: chi può muovere i sats
 «In garanzia» non è un modo di dire. La richiesta di pagamento del terzo passo è speciale: si paga, ma non si incassa. I sats restano appesi a mezz'aria, e da lì possono prendere due strade sole — andare a chi compra, oppure tornare a chi vende. Una terza strada non esiste: nessuno può dirottarli altrove, nemmeno chi li sta tenendo.
 E a tenerli è il coordinatore, che siamo noi: il programma si chiama Mostro, a farlo girare è Barattolo e il nodo è nostro — è lo stesso che tiene il libro degli ordini. Lo scriviamo invece di lasciartelo scoprire, perché non toglie niente a quello che c'è scritto qui sopra: le uniche due cose che il coordinatore fa coi sats sono consegnarli a chi compra o restituirli a chi vende. Non li tiene per sé e non li porta altrove.
-## Il prezzo, e perché le cifre ballano
-Gli ordini si scrivono in euro — «vendo 50 € di sats» — e i sats si contano al cambio del momento. Il cambio si muove in continuazione, quindi finché l'ordine è nel libro la cifra in sats è una stima: la vedi col segno ≈ davanti, che è il modo onesto di dire «più o meno tanti».
-La cifra esatta si fissa quando l'ordine viene preso, non un attimo prima. Da lì in poi non cambia più: quello che leggi nello scambio è quello che passa di mano.
-Alcuni ordini portano un intervallo («da 20 a 100 €»): quelli li prendi scegliendo tu quanto, dentro la fascia.
-
-<!-- pezzo schermata-005 | schermata -->
-## Schermata «Lo scambio P2P (info)» · Il premio e lo sconto (2/9)
-
-## Il premio e lo sconto
-Chi pubblica può chiedere un po' più o un po' meno del mercato, fino a ±%. Sopra il mercato si chiama premio e conviene a chi vende; sotto si chiama sconto e conviene a chi compra. Nel conto dello scambio quella riga c'è sempre, col suo nome e la sua percentuale.
-Il premio si applica prima della commissione: prima si calcola il controvalore col premio, poi la commissione morde su quello. È l'ordine in cui il conto mostra le righe, e non è impaginazione.
+## Il prezzo, il premio e lo sconto
+I sats si contano al cambio del momento in cui l'ordine viene preso: prima vedi una stima, col segno ≈. Un premio conviene a chi vende, uno sconto a chi compra.
+Leggi tutto (sito normale, fuori da Tor)
 ## La commissione
 ## Come si pagano gli euro
 I metodi sono un elenco chiuso: . Chi pubblica sceglie quali accetta, chi prende ne sceglie uno.
 Gli euro non passano da Barattolo. Viaggiano fra te e l'altra persona sul circuito che avete scelto, come se vi foste messi d'accordo per strada. Il recapito che serve — l'IBAN, il RevTag, il numero — ve lo scambiate qui dentro e cifrato: lo legge solo chi deve pagare.
 Per questo la garanzia protegge i sats e non gli euro: se dici di aver inviato gli euro e non l'hai fatto, chi vende semplicemente non libera. E se li hai inviati e non liberano, c'è la disputa.
 
-<!-- pezzo schermata-006 | schermata -->
-## Schermata «Lo scambio P2P (info)» · Barattozon: il PayCode al tabacchino, passo per passo (3/9)
+<!-- pezzo schermata-005 | schermata -->
+## Schermata «Lo scambio P2P (info)» · Barattozon: il PayCode al tabacchino (2/3)
 
-## Barattozon: il PayCode al tabacchino, passo per passo
-È il metodo per chi non vuole passare da una banca o da un'app: chi vende sats fa un ordine Amazon da pagare in contanti nel punto vendita e chi compra lo paga alla cassa del tabacchino col PayCode. Il tabacchino incassa i contanti, l'ordine Amazon risulta pagato, e i sats si liberano. Nel libro il metodo si chiama ancora «Contanti al tabacchino»: è la parola che leggono anche le altre app.
-Paghi in contanti alla cassa del tabacchino un ordine Amazon di chi vende: ricevi cifrati codice, importo e scadenza appena l'ordine è tuo, e paghi solo quando la pagina dice «Sats in garanzia». Non vedi nome, indirizzo né cosa ha comprato. Per pagare non serve alcun documento. Tieni lo scontrino in caso di disputa.
-Chi vende fa l'ordine su Amazon scegliendo «paga in contanti nel punto vendita». Amazon gli manda una mail con tre cose: il PayCode (nove cifre, come 479-868-518), l'importo esatto coi centesimi e una scadenza, settantadue ore dal checkout. Vale fino a novecentonovantanove euro per ordine, senza commissione; per Barattozon un PayCode vale almeno venticinque euro. Non vale per Amazon Warehouse, contenuti digitali, oro, abbonamenti a Prime, buoni regalo e acquisti 1-Click: se la mail di Amazon non offre il pagamento in contanti, l'ordine non è pagabile con Barattozon.
-Chi vende pubblica qui, con Barattozon come unico metodo, e il foglio lo porta per mano in quattro passi: il PayCode, l'importo, la scadenza (con un selettore di data e ora, fra un'ora e settantadue ore) e il premio, con lo stesso cursore degli altri ordini, da meno venti a più venti per cento, a numeri interi. Un PayCode vale almeno 25 €. Prima dei quattro passi si sceglie il tipo di prezzo, come per ogni ordine: a prezzo di mercato i sats si calcolano quando qualcuno prende l'ordine, col premio, sull'importo arrotondato per eccesso all'euro intero (25,47 € diventano 26: chi paga riceve sempre almeno il valore di quel che paga, e la differenza la mette chi pubblica); a prezzo fisso i sats nascono adesso, sui centesimi esatti e al cambio di oggi, e la convenienza per chi prende si muove col bitcoin. Il segno decide il verso: col premio positivo chi paga al tabacchino riceve meno sats del cambio pieno e la differenza resta a chi vende; col premio negativo ne riceve di più, e quella differenza la paga chi vende per la comodità. A zero passa il cambio pieno. Premio più basso = più conveniente per chi paga = più probabile che qualcuno lo prenda in tempo. Prima di pubblicare c'è il riepilogo, che a prezzo di mercato dice anche l'arrotondamento. Il cambio si fissa lì a prezzo fisso, alla presa a mercato; l'ordine resta nel libro fino a due ore prima della scadenza del PayCode (mai oltre settantadue ore): poi esce da solo.
-
-<!-- pezzo schermata-007 | schermata -->
-## Schermata «Lo scambio P2P (info)» · Barattozon: il PayCode al tabacchino, passo per passo (4/9)
-
-Nel libro la card dice quanto conviene adesso, come negli altri ordini: «più conveniente» o «meno conveniente» per chi guarda, e dal dieci per cento il cartellino dell'affare. I sats sono fissi dalla pubblicazione e il bitcoin no, quindi la convenienza vera si muove col prezzo, e il numero la segue, senza limiti. Nel dettaglio trovi i due numeri uno accanto all'altro: il premio scelto da chi vende e quello al prezzo di adesso. Dopo la presa il conto si ferma al prezzo di quel momento: i sats che ricevi sono quelli scritti, al satoshi.
-Chi compra prende l'ordine, indica dove ricevere i sats, e chi vende li blocca in garanzia. Il PayCode, l'importo e la scadenza gli arrivano qui dentro e cifrati solo quando la pagina dice «Sats in garanzia», in un riquadro col tempo che resta: prima il codice non c'è, e al tabacchino non si va. Nel libro pubblico c'è solo l'importo: il PayCode non lo vede nessun altro, nemmeno Barattolo.
-Chi compra va a pagare in un punto abilitato al PayCode: non tutte le tabaccherie lo sono. Si cercano sulla 
-mappa di Amazon, che chiede un account Amazon (uno qualsiasi); chi non ce l'ha cerca per CAP su 
-PuntoLis spuntando «Amazon Paga in Contanti», o scrive il suo CAP a chi vende, che lo cerca per lui. Alla cassa mostra il codice e dice «devo pagare un ordine Amazon in contanti con un PayCode»: non una ricarica, non un buono regalo, che non pagano l'ordine. Paga l'importo esatto, senza commissione, e controlla lo scontrino: pagamento dell'ordine, non «codice acquisto» o buono. Poi tiene lo scontrino, la sua prova, e torna qui a toccare «Ho pagato al tabacchino».
-Chi vende controlla su Amazon che l'ordine risulti saldato, e sceglie fra due bottoni: «Risulta pagato: libera i sats» oppure «Non risulta pagato: apri una disputa». Ha ventiquattro ore a vista, e Barattolo glielo ricorda su Telegram dopo un'ora, sei ore e venti ore. Non esiste una conferma automatica: Amazon non parla con Barattolo, e i sats non si liberano da soli. Se chi vende non fa nulla, i sats restano in garanzia e chi ha pagato può aprire lui la disputa: decide un moderatore, e lo scontrino è quel che guarda.
-Se scade. Ci sono due scadenze, e vanno tenute distinte. Quella del libro cade almeno due ore prima di quella del PayCode: se nessuno ha preso l'ordine, esce dalla vetrina e a chi vende arriva un avviso — il PayCode vale ancora per poche ore, ma nessuno può più prenderlo; quando scade anche lui, l'ordine Amazon va rifatto e ripubblicato con un PayCode nuovo. Quella del PayCode conta quando i sats sono già in garanzia: la pagina dello scambio lo dice, ti avvisa sei ore prima e un'ora prima (anche su Telegram o Nostr, secondo le tue impostazioni) e mette in evidenza l'annullo d'accordo, con cui i sats tornano a chi li ha bloccati. Nessuno annulla da solo: se hai pagato in tempo, lo scontrino lo dimostra e chi vende libera.
-
-<!-- pezzo schermata-008 | schermata -->
-## Schermata «Lo scambio P2P (info)» · Barattozon: il PayCode al tabacchino, passo per passo (5/9)
-
-Se ti danno un buono regalo. Alla cassa possono emettere per errore un buono regalo Amazon o una ricarica: l'ordine di chi vende non risulta pagato. Non toccare «Ho pagato al tabacchino»: scrivi a chi vende e decidete insieme.
-Prendi un ordine Barattozon solo se fai in tempo ad andare al tabacchino: quando mancano meno di sei ore, il dettaglio te lo ricorda prima di prenderlo.
+## Barattozon: il PayCode al tabacchino
+Chi vende sats fa un ordine Amazon da pagare in contanti. Chi compra lo paga alla cassa col PayCode, solo quando la pagina dice «Sats in garanzia».
+Alla cassa di': «devo pagare un ordine Amazon in contanti con un PayCode». Non è una ricarica e non è un buono regalo. Tieni lo scontrino: è la tua prova.
+Chi vende controlla su Amazon che l'ordine risulti pagato, poi libera i sats.
+Leggi tutto (sito normale, fuori da Tor)
 ## Contanti di persona
-Il metodo «Contanti» è l'incontro a mano: chi compra sats porta le banconote, chi vende le conta e libera i sats lì, davanti a lui. Una banconota non lascia ricevuta, quindi le regole sono tre e valgono dall'inizio.
-Il rilascio sul posto. A chi compra: Consegna i contanti solo quando chi vende preme «Libera i sats» davanti a te, e controlla che lo scambio risulti concluso prima di andare via. A chi vende: Conta i contanti davanti a chi ti paga, poi premi «Libera i sats» lì, davanti a lui: chi compra deve vedere lo scambio concluso prima di andare via. Mai prima di vedersi, mai dopo essersi salutati.
-L'incontro. Vedetevi in un posto pubblico e di giorno — un bar, un incontro bitcoin —, contate le banconote insieme, e mai grosse cifre da soli.
-🕒 L'appuntamento. Chi vende indica dove e quando vedervi: il giorno e l'ora con pochi tocchi, e il luogo come indirizzo vero — mentre lo scrive gli proponiamo indirizzi esistenti, o usa la sua posizione. Chi compra lo trova in cima alla pagina dello scambio, con «🧭 Apri nel navigatore». Se l'appuntamento cambia, l'altra persona riceve l'avviso.
-📍 «Sono qui», la prova d'incontro. Quando arrivate, ognuno tocca «Sono qui» dal suo telefono, senza aspettare l'altro: si registrano l'ora esatta e, se il telefono la dà, la posizione, firmate con la chiave usa-e-getta dello scambio. È facoltativo, per la privacy, ma aiuta a risolvere le dispute. L'altra persona vede l'ora in cui l'hai segnato, mai la tua posizione; un moderatore, solo in caso di disputa, vede se eravate lì insieme, all'ora e vicino al luogo dell'appuntamento. Il GPS si può falsificare: la posizione è una conferma, non una prova assoluta.
-In disputa, sul contanti. Se chi vende dice di non aver ricevuto i contanti e non c'è la prova d'incontro, in disputa si dà ragione a chi vende. Ma se chi compra ha segnato la presenza all'ora e vicino al luogo dell'appuntamento e chi vende no, la disputa non va in automatico a chi vende: decide il moderatore. Lo scriviamo adesso, prima dello scambio, e non il giorno della disputa.
-
-<!-- pezzo schermata-009 | schermata -->
-## Schermata «Lo scambio P2P (info)» · Contante per posta (6/9)
-
+Vedetevi di giorno in un posto pubblico. Chi vende conta i contanti e preme «Libera i sats» lì, davanti a chi compra. Nessuno va via prima che lo scambio risulti concluso.
+Toccate tutti e due «Sono qui»: se manca la prova d'incontro, in disputa si dà ragione a chi vende.
+Leggi tutto (sito normale, fuori da Tor)
 ## Contante per posta
 Il metodo «Contante per posta» è la busta di banconote spedita: chi compra sats la manda a chi li vende, chi vende la apre e libera i sats. Si scambia solo on-chain: nel deposito 2-di-3 i sats non scadono mentre la busta viaggia. È il metodo più facile da contestare, quindi le regole sono scritte prima, e in disputa valgono solo le prove.
 Chi spedisce. Spedisci solo coi sats già bloccati, e solo col servizio di Poste Italiane per denaro e valori, da sportello: è l'unico che il contante lo ammette e lo rimborsa fino a 3.000 €. Filma mentre chiudi busta e pacco col numero di tracciamento in vista, e scrivi il numero nella chat dello scambio.
@@ -1608,38 +1578,16 @@ Chi riceve. Apri il pacco filmando, col numero di tracciamento in vista, dall'es
 Il pacco. Busta di carta sigillata dentro una busta di plastica sigillata, in un pacco con altro dentro che non suoni vuoto; mai la parola «contanti» sulla busta; mittente vero, che un pacco non consegnato torna indietro.
 La cauzione. Chi prende un ordine scegliendo «Contante per posta» blocca la stessa piccola cauzione del contanti di persona: torna a fine scambio, e si perde solo se un moderatore decide che non ha spedito.
 In disputa, sulla posta. In disputa contano le prove: il tracciamento consegnato e i due video. Chi spedisce senza il servizio di Poste per denaro e valori perde la disputa; chi apre senza filmare non può provare che la busta era vuota. Se il pacco si perde, il rischio è di chi spedisce: Barattolo non rimborsa i contanti. Per questo si spedisce solo col servizio di Poste per denaro e valori, che lo rimborsa fino a 3.000 €; la posta ordinaria e i corrieri il denaro non lo rimborsano.
+
+<!-- pezzo schermata-006 | schermata -->
+## Schermata «Lo scambio P2P (info)» · I tempi (3/3)
+
 ## I tempi
 Se il tempo scade prima che i sats siano bloccati, la richiesta di pagamento si annulla e nessuno perde niente. Se a mancare è stato chi ha preso l'ordine, l'ordine torna nel libro per qualcun altro; se è stato chi l'ha pubblicato, si chiude.
 Coi sats in garanzia avete circa quattro giorni. Se chi compra non ha ancora detto di aver pagato, allo scadere i sats tornano da soli a chi vende; se l'ha detto, si apre una disputa.
-
-<!-- pezzo schermata-010 | schermata -->
-## Schermata «Lo scambio P2P (info)» · La chat dello scambio (7/9)
-
-## La chat dello scambio
-Da quando l'ordine è preso a quando lo scambio finisce, nella sua pagina c'è una chat fra voi due: serve a mettervi d'accordo, a dirvi «fatto», a chiedere «ti è arrivato?». Oltre al testo puoi mandare foto (jpg, png, webp) e PDF fino a 20 MB, col 📎: partono cifrati dal tuo telefono, le foto senza la posizione e i PDF senza i dati nascosti (autore, programma, date), e se ne vanno con la chat. Il recapito per gli euro resta nel suo riquadro, così non si perde fra i messaggi.
-È cifrata fra voi due. Ogni telefono fa nascere a caso una chiave apposta per quello scambio; Barattolo trasporta i messaggi già chiusi. A fine scambio la cancella: i telefoni buttano chiave e messaggi, il nostro server cancella le buste, e nei backup non ci sono mai entrate.
-Barattolo non ti scrive mai qui. Chi nella chat si presenta come «assistenza» è l'altra persona.
-Non uscire dallo scambio per pagare. I link nella chat non si aprono, e sotto un messaggio che ne porta uno, o che ti chiede di spostarti altrove, compare una riga rossa.
-Non mandare codici o chiavi. Per completare uno scambio non servono a nessuno.
-Se cambi telefono o browser a metà scambio la chat ti segue, con tutti i messaggi: appena nasce, il telefono lascia sul nostro server una copia sigillata della chiave, chiusa con la chiave di quello scambio. La apre solo chi ha il tuo profilo di scambio, il server la riconsegna solo a te, e a fine scambio sparisce con il resto.
-Chi la può aprire. La chat è cifrata fra voi due e Barattolo la trasporta. Se il tuo account è nato su Nostr, Barattolo non la può aprire. Se è nato con Telegram (anche se poi entri con Nostr), il tuo profilo di scambio lo ricava il server: per questo ritrovi scambio e chat su ogni dispositivo, e per questo Barattolo durante lo scambio potrebbe tecnicamente aprirla. Non lo fa. A fine scambio la chat si cancella, per tutti. Il moderatore la legge solo se una di voi due apre una disputa.
-In una disputa il moderatore legge la chat solo se una di voi due la apre: è il telefono di chi apre la disputa a dargli la chiave, e glielo diciamo prima del tocco. Legge e non scrive al posto vostro; a disputa chiusa si cancella tutto, come a fine scambio.
-
-<!-- pezzo schermata-011 | schermata -->
-## Schermata «Lo scambio P2P (info)» · Gli avvisi: cosa ti diciamo, e quando (8/9)
-
-## Gli avvisi: cosa ti diciamo, e quando
-Ad app aperta la pagina dello scambio si muove da sola: la richiesta da pagare, il foglio dove indicare i sats e il passo dopo compaiono appena arrivano — via Tor ci vogliono di solito dieci-venti secondi. Ad app chiusa ti avvisiamo su Telegram o su Nostr, secondo le tue impostazioni.
-Un avviso per ogni passo che ti riguarda, e dice quale: il tuo ordine è stato preso, c'è la garanzia da pagare, i sats sono in garanzia e tocca a te indicare dove riceverli, l'altra persona ha indicato dove ricevere i sats, dice di aver inviato gli euro, chiede di annullare, ha aperto una disputa, il pagamento dei sats non è passato. E alla fine: concluso (con quanto hai ricevuto o pagato, commissione compresa), annullato, tornato nel libro o scaduto.
-«Ti ha indicato dove inviare gli euro: tocca a te», quando chi vende ti lascia il recapito. Il recapito non è nell'avviso: lo leggi qui dentro, cifrato — e prima di inviare gli euro guarda che la pagina dica «Sats in garanzia». Col contanti di persona è «dove e quando vedervi», e se l'appuntamento cambia te lo diciamo.
-«Hai un nuovo messaggio nello scambio», quando l'altra persona ti scrive nella chat e non la stai guardando. Il testo non è nell'avviso: lo leggi qui dentro. Uno per ogni volta che c'è da leggere, non uno per messaggio.
-Niente, per un gesto che hai fatto tu: l'hai già davanti. L'avviso va a chi deve fare il passo dopo, o deve saperlo.
-Da dove vengono. A raccontarci i passi è il coordinatore — che facciamo girare noi — nel momento in cui succedono. Ci dice quale ordine, quale passo, e fra quali due chiavi usa-e-getta; degli importi ci dice solo quelli della chiusura. Non ci manda fatture, recapiti né messaggi: quelli restano cifrati fra voi due, e non li vediamo. Se un suo avviso si perde per strada, i passi pubblici — preso, concluso, annullato, scaduto — li leggiamo dal libro, e te li diciamo un minuto dopo.
-Gli avvisi si spengono tutti dal cassetto «🔔 Avvisi» del profilo. A scambio aperto conviene tenerli accesi: alcuni passi hanno i minuti contati, e l'avviso dice quanti.
-
-<!-- pezzo schermata-012 | schermata -->
-## Schermata «Lo scambio P2P (info)» · Se qualcosa va storto (9/9)
-
+## La chat e gli avvisi
+La chat è cifrata fra voi due e si cancella a fine scambio. Barattolo non ti scrive mai lì: chi si presenta come «assistenza» è l'altra persona. Tieni accesi gli avvisi: alcuni passi hanno i minuti contati.
+Leggi tutto (sito normale, fuori da Tor)
 ## Se qualcosa va storto
 Prima di tutto: dai tempo all'altra persona, e scrivile nella chat dello scambio. Quasi sempre è un bonifico che deve arrivare, o qualcuno che dorme.
 Annullare d'accordo. Uno dei due propone di annullare, l'altro accetta, e i sats tornano a chi li aveva bloccati. Serve il sì di tutti e due: nessuno si tira indietro da solo dopo che l'altro si è mosso.
@@ -1647,16 +1595,15 @@ La disputa. Si apre quando i sats sono già in garanzia — prima non c'è nient
 Tieni le prove di quello che hai fatto: la ricevuta del bonifico, la schermata del pagamento. Sono quelle che guarda chi decide.
 Uno scambio fermo sul passo sbagliato. Se la pagina non dice quello che è successo davvero, copia la diagnosi e mandacela: racconta cosa ha visto l'app in questa sessione. Non contiene chiavi, fatture né recapiti.
 🩺 Copia la diagnosi dei tuoi scambi
-## Chi sei, qui dentro
-✈️Se il tuo account è nato con Telegram (anche se poi entri con Nostr), il tuo profilo di scambio lo ricaviamo dal tuo account: ti segue da solo fra telefono e computer, e non c'è niente da creare. Il prezzo lo diciamo per intero — il server di Barattolo lo sa ricavare: non lo facciamo e niente nel programma lo fa, ma potremmo.
-🟣Se il tuo account è nato su Nostr, o se in passato hai reso il tuo profilo di scambio una chiave Nostr tua, quel profilo non lo può ricavare nessuno, noi compresi.
-🎭Il tuo nome non c'è. Ogni scambio usa una chiave usa-e-getta, diversa ogni volta: nell'ordine pubblico si leggono l'importo e il metodo di pagamento, mai chi sei. Anche dentro l'app, di nomi non ne compaiono.
-📖Gli ordini sono pubblici. Il libro vive fuori da qui e lo legge chiunque: è così che funziona uno scambio senza padrone. I recapiti e la chat no: sono cifrati fra voi due, e Barattolo non li legge.
+## Cosa si vede di te
+Nell'ordine pubblico si leggono l'importo e il metodo di pagamento, mai il tuo nome. Dentro Barattolo chi ha un account vede anche la tua foto e le tue stelline, e a ordine preso l'altra persona vede il tuo profilo.
+Leggi tutto (sito normale, fuori da Tor)
 🔐 Il patto sui tuoi dati, per intero
+📖 Leggi tutto su barattolo.online (fuori da Tor)
 🫙 Qualcosa non torna, o non è chiaro? Scrivici: durante il rodaggio leggiamo tutto.
 
-<!-- pezzo schermata-013 | schermata -->
-## Schermata «Il pagamento protetto» (1/5)
+<!-- pezzo schermata-007 | schermata -->
+## Schermata «Il pagamento protetto» (1/4)
 
 ← Torna
 Barattolo⚡
@@ -1678,8 +1625,8 @@ La invoice del pagamento vive minuti. Se scade non è successo niente: si rifà,
 Finché i sats sono nel deposito puoi aprire una disputa dalla pagina del tuo ordine. Il deposito si congela e interviene un moderatore: legge le due versioni, guarda quello che avete (foto, tracking, messaggi) e decide. Le strade sono tre — i sats tornano a te, spedizione compresa; vanno al venditore; oppure tornano a te meno le spese di spedizione, che restano al venditore: è il caso del pacco tornato indietro per un indirizzo sbagliato. Quando l'oggetto va restituito, il rimborso parte dopo che è tornato indietro.
 Aprire una disputa non è un'accusa: nella gran parte dei casi è un malinteso che si chiarisce in mezza giornata.
 
-<!-- pezzo schermata-014 | schermata -->
-## Schermata «Il pagamento protetto» · Dove il deposito non può proteggerti (2/5)
+<!-- pezzo schermata-008 | schermata -->
+## Schermata «Il pagamento protetto» · Dove il deposito non può proteggerti (2/4)
 
 ## Dove il deposito non può proteggerti
 Meglio dirlo prima che scoprirlo dopo.
@@ -1693,8 +1640,8 @@ Un punto di ritiro di Barattolo è una persona, non un'azienda. Dietro un locker
 Se il pacco non arriva, apri la disputa: i sats sono ancora fermi e decide un moderatore. Ma sappi cosa gli risulta: se il punto ha segnato di aver ricevuto il pacco, per noi chi ha spedito ha consegnato. E se un punto sbaglia, l'unica cosa che possiamo fare è toglierlo dalla mappa: non abbiamo un contratto da fargli valere. Vai a ritirare presto, e scegli un punto di cui ti fidi.
 Il pacco perso o rovinato è una cosa fra chi spedisce e il corriere. Barattolo garantisce la transazione: che il venditore non incassi senza aver consegnato e che tu non paghi senza ricevere. L'oggetto in viaggio no — se il corriere lo perde o lo rompe, il reclamo si apre con lui.
 
-<!-- pezzo schermata-015 | schermata -->
-## Schermata «Il pagamento protetto» · Dove il deposito non può proteggerti (3/5)
+<!-- pezzo schermata-009 | schermata -->
+## Schermata «Il pagamento protetto» · Dove il deposito non può proteggerti (3/4)
 
 Spedite sempre col tracciamento, e per le cose di valore con la copertura del corriere. Il tracciamento è la prova che l'oggetto è partito ed è arrivato, ed è la prima cosa che guarda un moderatore; la copertura di base, verso i punti di ritiro, è quasi sempre molto bassa.
 Chi vende può anche scegliere la posta senza tracciamento: costa meno, ma il pacco non si può seguire, chi compra lo vede scritto nell'ordine, e se si perde il rischio resta di chi l'ha spedito.
@@ -1716,40 +1663,22 @@ Ogni annuncio passa dalla moderazione, anche quando lo modifichi: se qualcosa no
 Su Barattolo si paga solo in bitcoin, sulla rete Lightning: trasferimenti immediati e con commissioni di rete quasi nulle, anche per pochi euro di valore. Il prezzo lo puoi leggere in sats o in euro con l'interruttore € / ₿ — quello che viaggia sono sempre sats.
 Ti serve un wallet Lightning: ne esistono tanti, gratuiti, e ne basta uno. Al pagamento Barattolo ti mostra una invoice: la copi, o inquadri il codice, e il wallet fa il resto. Se colleghi il wallet con NWC (Nostr Wallet Connect) dal tuo Profilo, il bottone «⚡ Compra subito» paga senza passaggi, e nel P2P la fattura per ricevere i sats la fa il wallet da solo — la connessione resta solo sul tuo dispositivo, non arriva mai ai nostri server, e nel wallet puoi darle un tetto di spesa (o, per il solo P2P, il solo permesso di ricevere).
 
-<!-- pezzo schermata-016 | schermata -->
-## Schermata «Il pagamento protetto» · L'indirizzo per la spedizione (4/5)
+<!-- pezzo schermata-010 | schermata -->
+## Schermata «Il pagamento protetto» · L'indirizzo per la spedizione (4/4)
 
 ## L'indirizzo per la spedizione
 Se scegli la spedizione a un indirizzo — casa, ufficio, un amico o un negozio che accetta il pacco per te — lo scrivi al momento dell'acquisto e resta dentro l'ordine: lo vede solo il venditore, per stampare l'etichetta. Non lo pubblichiamo da nessuna parte, non lo usiamo per altro, e i moderatori non lo leggono — nemmeno per decidere una disputa: a loro risulta soltanto se l'hai indicato, quando, e che l'hai confermato.
 E non lo conserviamo: lo trasportiamo. Nel database è cifrato, e appena confermi di aver ricevuto l'oggetto viene cancellato — da quel momento l'affare è chiuso e quello che succede fra te e il venditore non ci riguarda più. Se invece l'ordine si chiude senza la tua conferma — un rimborso, una disputa decisa da un moderatore — sparisce entro giorni. Finché l'ordine è aperto resta, perché è lì che serve: se un affare non si chiude mai, l'indirizzo lo aspetta.
 La strada che ne chiede di meno è il punto di ritiro: lì un indirizzo tuo non c'è proprio — al banco basta il nome del destinatario, che sceglie il venditore. Puoi lasciare la tua email, se vuoi che il codice di ritiro te lo mandi il corriere invece del venditore: è facoltativa, non è mai una condizione per comprare, e sparisce con l'ordine.
-## Dove stanno i sats, e per quanto
-I sats restano bloccati in un conto Lightning della piattaforma per il tempo dell'affare, e non un minuto di più: dal pagamento alla conferma. Non è un conto tuo, non è un investimento, non li mettiamo a rendere da nessuna parte. Quando l'affare si chiude, escono — al venditore o a te.
-## Se Barattolo sparisse
-Oggi il mercatino gira su un server solo, con un database solo. Non è ridondato in altre nazioni: se lo spegnessero, Barattolo si fermerebbe. Meglio dirlo prima che chiederlo.
-Quello che non si ferma con lui:
-⚡I sats. Il deposito non vive qui dentro: sta su un nodo Lightning nostro, separato dal server, e la sua seed è custodita offline. Il gestionale che lo comanda è ospitato da terzi; il nodo e la seed no.
-🟣Gli annunci. Vanno su Nostr (NIP-99) ed esistono sui relay indipendentemente da noi. Se hai una chiave Nostr tua, provata, l'annuncio esce sul tuo account — a firmarlo è il tuo browser, la chiave non passa mai di qui — e resta tuo anche se Barattolo non c'è più. Se non ce l'hai lo firma la nostra: resta leggibile in piazza, ma a governarlo siamo noi. La chiave si collega dal Profilo, ed è il motivo per cui abbiamo scelto Nostr dal primo giorno.
-📖Il codice. È la cosa più facile da rimettere in piedi altrove.
-💾Lo storico degli ordini e la reputazione che ci avete costruito. Vivono in un posto solo, ma sono salvati ogni giorno, con copie cifrate anche fuori dal server.
-
-<!-- pezzo schermata-017 | schermata -->
-## Schermata «Il pagamento protetto» · L'app Android: controlla che sia nostra (5/5)
-
-## L'app Android: controlla che sia nostra
-Barattolo si installa anche come app per Android, da 
-Zapstore o dalle 
-release su GitHub (con Obtainium si aggiorna da sola). Dentro non c'è niente di diverso dal sito: è una finestra su barattolo.store.
-Per essere sicuro che quella che hai sia proprio la nostra, e non una copia che le somiglia, controllala con 
-AppVerifier: incolla queste due righe, il nome tecnico dell'app e l'impronta del certificato con cui la firmiamo. Se non combaciano, non aprirla e scrivici.
-store.barattolo.app
-2F:3F:5E:68:94:AB:A0:B8:E4:39:B7:28:9D:55:50:D5:0E:22:37:15:F3:A8:E6:4F:2C:49:38:BC:D5:A2:C2:3C
-📋 Copia le due righe
+## Dove stanno i sats
+Restano fermi solo per il tempo dell'affare, su un nodo Lightning separato dal server. Non li mettiamo a rendere.
+Leggi tutto (sito normale, fuori da Tor): anche cosa succede se Barattolo sparisce e come controllare l'app Android.
 🔗 Condividi questa pagina
 🔐 E i tuoi dati?
+📖 Leggi tutto su barattolo.online (fuori da Tor)
 🫙 Domande, dubbi, o qualcosa che non torna? Scrivici: durante il rodaggio leggiamo tutto.
 
-<!-- pezzo schermata-018 | schermata -->
+<!-- pezzo schermata-011 | schermata -->
 ## Schermata «I tuoi dati» (1/18)
 
 ← Torna
@@ -1762,7 +1691,7 @@ Se entri da Telegram riceviamo quello che Telegram dà a tutte le sue Mini App: 
 Se entri da Nostr riceviamo la tua chiave pubblica, e basta. La chiave privata non ce l'abbiamo mai: quando serve una firma la fa il tuo browser, o il tuo bunker, e quello che arriva qui è già firmato.
 Password non ne abbiamo perché non esistono: la porta la apre Telegram, oppure una firma tua. Non c'è niente da rubarci che ti apra l'account.
 
-<!-- pezzo schermata-019 | schermata -->
+<!-- pezzo schermata-012 | schermata -->
 ## Schermata «I tuoi dati» · Cosa nasce mentre usi il mercatino (2/18)
 
 ## Cosa nasce mentre usi il mercatino
@@ -1776,7 +1705,7 @@ La tua posizione in classifica, se ci entri: lì di te si vedono nome, foto, tit
 I tuoi giorni di fila: contiamo i giorni consecutivi in cui apri Barattolo — il numero di adesso, il tuo record e la data dell'ultimo giorno, non le ore né le volte. Dal secondo giorno di fila entri nella Classifica Streak (la classifica dei giorni di fila), che vede solo chi è entrato in Barattolo: lì di te si leggono nome, foto e giorni. Non mostrarmi in classifica ti toglie anche da lì.
 Il tuo barattolo, cioè gli annunci che hai messo da parte. Di questi si vede quanti l'hanno salvato, mai chi: nemmeno chi vende sa che sei stato tu — a meno che tu non condivida il barattolo col suo link, che è un gesto tuo: la voce qui sotto dice cosa comporta.
 
-<!-- pezzo schermata-020 | schermata -->
+<!-- pezzo schermata-013 | schermata -->
 ## Schermata «I tuoi dati» · Cosa nasce mentre usi il mercatino (3/18)
 
 I tuoi avvisi di ricerca, se ne crei: cosa cerchi, dove, entro che prezzo.
@@ -1788,7 +1717,7 @@ Il barattolo resta privato finché non decidi tu: dal Profilo puoi creare un lin
 La pagina del link non fa il tuo nome: niente nome, niente foto, niente negozio. Chi lo riceve da te sa di chi è, ma un link girato a terzi non lega la lista a una persona. E mostra una fotografia, non il barattolo vivo: quello che salvi dopo non si vede finché non la aggiorni tu, con un gesto.
 La revoca è un tocco e il link muore subito: la pagina si rilegge dai nostri dati a ogni apertura, non c'è una copia che sopravviva. Tre limiti onesti, però: chi aveva la pagina già aperta la vede finché non ricarica; l'anteprima del link che Telegram o WhatsApp tengono in cache può durare qualche giorno, ma mostra solo il titolo generico — la lista, in quell'anteprima, non c'è mai entrata; e uno screenshot resta, come per ogni cosa pubblicata. Se un domani ricondividi, il link sarà nuovo: quello vecchio resta morto.
 
-<!-- pezzo schermata-021 | schermata -->
+<!-- pezzo schermata-014 | schermata -->
 ## Schermata «I tuoi dati» · Quello che chiediamo solo quando serve (4/18)
 
 ## Quello che chiediamo solo quando serve
@@ -1803,7 +1732,7 @@ L'indirizzo lo trasportiamo, non lo conserviamo. Appena confermi di aver ricevut
 Ma se l'ordine non si chiude mai, il tuo indirizzo resta lì. Non c'è nessun timer che lo cancelli comunque, ed è una scelta: finché un affare è aperto quell'indirizzo è l'unica cosa che permette a chi vende di spedirti il pacco, e cancellarlo vorrebbe dire chiudere l'affare al posto tuo. Non è un caso raro — un venditore che sparisce, un pacco che non parte — ed è la coda che finisce sotto gli occhi di un moderatore. Fino ad allora l'indirizzo aspetta insieme all'ordine.
 Se vuoi che sparisca, la strada è chiudere l'affare: confermare la ricezione, o aprire una disputa.
 
-<!-- pezzo schermata-022 | schermata -->
+<!-- pezzo schermata-015 | schermata -->
 ## Schermata «I tuoi dati» · Cosa vuol dire «cifrato» (5/18)
 
 ## Cosa vuol dire «cifrato»
@@ -1825,7 +1754,7 @@ La nota che scrivi a chi vende: resta nell'ordine, come il resto di quello che v
 Il codice sconto che usi: il suo nome resta scritto nell'ordine — è la ricevuta dello sconto che hai avuto, per te e per chi vende.
 Tutto il resto non ha una scadenza, e non è una dimenticanza: annunci, ordini, voti e reputazione sono la memoria degli affari fatti, e servono a te quanto a chi commercia con te — una recensione che sparisce dopo un anno non è una recensione. Un ordine concluso puoi nasconderlo dalla tua lista quando non vuoi più vederlo: sparisce dalla vista, la riga resta.
 
-<!-- pezzo schermata-023 | schermata -->
+<!-- pezzo schermata-016 | schermata -->
 ## Schermata «I tuoi dati» · Chi legge cosa (6/18)
 
 ## Chi legge cosa
@@ -1840,7 +1769,7 @@ Il contenuto di un buono o di un codice digitale invece sì. Se apri una disputa
 E la nota che hai scritto a chi vende, sì. Se una disputa dice «avevo chiesto la taglia L», quella nota è la lite: senza leggerla non c'è modo di decidere. Vale la regola di sopra al contrario — un moderatore che apre un ordine la legge, in disputa o quando lo cerca per numero. È anche il motivo per cui il campo dice, mentre lo scrivi, di non usarlo per il tuo recapito.
 Fuori dalle dispute quel contenuto non lo legge nessuno tranne te e chi te l'ha venduto. Se non vuoi che lo veda nessun altro, la strada è non aprire la disputa.
 
-<!-- pezzo schermata-024 | schermata -->
+<!-- pezzo schermata-017 | schermata -->
 ## Schermata «I tuoi dati» · Cosa esce da qui (7/18)
 
 ## Cosa esce da qui
@@ -1852,7 +1781,7 @@ Fuori dalle dispute quel contenuto non lo legge nessuno tranne te e chi te l'ha 
 💬L'assistente del bot, quando è acceso: se scrivi una domanda al bot, la domanda e le ultime battute della conversazione arrivano ad Anthropic, l'azienda dell'intelligenza artificiale che ti risponde, insieme alle nostre guide — mai il tuo nome, il tuo account né i tuoi ordini. Anthropic non usa questi testi per addestrare i suoi modelli. Noi le conversazioni non le salviamo: il server ricorda le ultime battute per mezz'ora, solo in memoria, poi spariscono. Se tocchi «🙋 Parla con una persona», la tua ultima domanda arriva ai moderatori insieme al tuo nome Telegram.
 💱Il cambio euro/bitcoin, che chiediamo noi una volta al minuto e non il tuo browser: così nessun terzo sa che stai guardando un prezzo.
 
-<!-- pezzo schermata-025 | schermata -->
+<!-- pezzo schermata-018 | schermata -->
 ## Schermata «I tuoi dati» · Il profilo di scambio P2P (8/18)
 
 ## Il profilo di scambio P2P
@@ -1862,25 +1791,25 @@ Se il tuo account è nato su Nostr, il profilo non lo può ricavare nessuno tran
 Per fartelo ritrovare su ogni dispositivo, il tuo browser ne mette una copia cifrata sui relay Nostr — i tuoi, quelli pubblici che usa Barattolo e il nostro: la apre solo la tua chiave, noi no, e sul nostro server non ce n'è nessuna. Il prezzo lo diciamo per intero: chi legge quei relay vede che la copia esiste ed è tua, non cosa contiene. «Dimentica il profilo» la toglie anche da lì: la sostituisce con una vuota e chiede ai relay di cancellarla. Non possiamo garantire che tutti obbediscano: su un relay che non lo fa può restare la copia vecchia, sempre cifrata, e resta visibile che una copia c'è stata.
 Negli altri casi — un profilo nato nel browser prima che arrivasse quello del conto — il profilo vive sul dispositivo e non lo può ricavare nessuno. Dentro Telegram ne salviamo una copia nel cloud del tuo account Telegram, così sopravvive alla cache svuotata e ti segue fra telefono e computer: chi ha il tuo account Telegram ce l'ha anche lui — è già così per tutto Barattolo — e Telegram potrebbe leggerlo, che è il prezzo. Il codice segreto serve a portare il profilo fuori da Barattolo, in un altro programma che parla con lo stesso coordinatore.
 
-<!-- pezzo schermata-026 | schermata -->
+<!-- pezzo schermata-019 | schermata -->
 ## Schermata «I tuoi dati» · Il profilo di scambio P2P (9/18)
 
 In tutti e tre i casi il server conosce la parte pubblica del profilo e le chiavi usa-e-getta di ogni scambio, per poterti avvisare quando c'è una novità, e da settembre 2026 anche a che numero di scambio sei arrivato: serve a non riusare due volte la stessa chiave usa-e-getta quando apri Barattolo da un dispositivo nuovo, ed è un dato che dai conti che teneva già si sarebbe comunque ricavato. Dal foglio qui sotto il codice segreto lo vedi e lo copi, e il profilo lo dimentichi; dimenticandolo si cancella anche la parte pubblica che il server teneva.
 Dal 16 settembre 2026 il server annota anche quali ordini pubblichi e quali prendi, per avvisarti con i numeri quando lo scambio si muove (preso, concluso, annullato, tornato in vetrina): sono i passaggi pubblici del libro, e la cifratura dei messaggi non si tocca. Dal 12 ottobre 2026 chi scambia da Barattolo è riconosciuto dall'altra persona con qualunque modo di entrare — Telegram, nsec, bunker o estensione: la presa si annota, chi ha pubblicato vede il suo profilo e le due parti possono recensirsi. Il collegamento fra la chiave dello scambio e l'account lo sa solo il server, e lo mostra solo all'altra parte di quello scambio: mai in pubblico, mai sui relay. Non c'è un interruttore: chi vuole restare anonimo entra con una chiave Nostr nuova, che per l'altra persona è un'altra persona. Gli scambi di prima del 12 ottobre 2026 restano come erano (dal 17 settembre al 12 ottobre chi entrava da Nostr era anonimo di serie, e quella promessa resta valida sul passato). Riconosciuto dall'altra persona, e dal server: come per tutti, il coordinatore ci dice fra quali due account è lo scambio (è la cronaca dei quaranta giorni, più sotto), e dal 10 ottobre 2026 l'esito dello scambio si scrive sul suo account — completato, o non completato se ha preso e non ha fatto il primo passo — col numero dell'ordine, per circa quattrocento giorni. Gli avvisi si spengono tutti dal cassetto «🔔 Avvisi» del profilo.
 Dal 9 ottobre 2026, se accendi «🔔 Avvisami dei nuovi ordini P2P» (spento di serie), il server conserva le tue preferenze — quali tipi di ordine e da quale convenienza in su — e, per ogni ordine di cui ti ha avvisato, il suo numero accanto al tuo: serve a non avvisarti due volte dello stesso, e se ne va da solo dopo la finestra del libro. Chi ha pubblicato quegli ordini non lo sa. «Dimentica il profilo» porta via anche quelle righe.
 
-<!-- pezzo schermata-027 | schermata -->
+<!-- pezzo schermata-020 | schermata -->
 ## Schermata «I tuoi dati» · Il profilo di scambio P2P (10/18)
 
 Dal 18 settembre 2026 gli avvisi sugli scambi nascono dal coordinatore, che facciamo girare noi: a ogni passo di uno scambio dice al server di Barattolo quale ordine, quale passo, fra quali due chiavi usa-e-getta, e chi dei due ha fatto il gesto — e da lì il server avvisa l'altra persona, con una frase che dice cosa è successo. Il prezzo lo diciamo per intero: il server ora sa a che punto è ogni scambio, e per chi usa Barattolo sa fra quali due account (le chiavi usa-e-getta le conosceva già). Non riceve gli importi, tranne i tre della chiusura — quanto valeva lo scambio, quanto è andato a chi compra e quanto ha bloccato chi vende, che servono alla frase «scambio concluso» — e non riceve mai fatture, recapiti né messaggi: quelli restano cifrati fra voi due. Questa cronaca si cancella da sola dopo quaranta giorni, e subito se dimentichi il profilo. Con questo è sparito l'avviso generico «Novità in un tuo scambio», e con lui due cose che esistevano solo per farlo funzionare: il server non guarda più sui relay le buste cifrate che il coordinatore ti manda, e il tuo telefono non gli dice più «sto facendo un gesto». Una cosa il telefono continua a dirla, solo se vendi: «ho indicato all'altra persona dove ricevere gli euro», col numero dell'ordine — serve ad avvisarla che tocca a lei, perché quel passo il coordinatore non lo vede. E se l'ordine ha più metodi, il telefono di chi lo prende ci dice quale ha scelto (il nome, per esempio «SEPA» o «ETH (Ethereum)»): serve ad avvisare chi l'ha pubblicato e a scrivere gli avvisi con la moneta giusta, e se ne va con la cronaca. Il recapito non passa da noi: l'IBAN, il RevTag o il numero viaggiano cifrati fra i vostri due telefoni, e nell'avviso non ci sono. I recapiti sono cifrati fra voi due. Se il tuo account è nato su Nostr, Barattolo non li può aprire. Se è nato con Telegram (anche se poi entri con Nostr), il tuo profilo di scambio lo ricava il server: per questo Barattolo potrebbe tecnicamente aprirli. Non lo fa. E dallo stesso giorno il recapito che hai ricordato non parte più da solo: lo trovi già scritto, e parte quando lo invii tu.
 Dal 10 ottobre 2026, di ogni scambio chiuso — concluso o annullato — e di ogni ordine scaduto o ritirato senza essere preso, teniamo anche oltre i quaranta giorni i conti: il numero dell'ordine (che è pubblico), le date, come è finito, gli importi della chiusura, il metodo di pagamento e la cifra in euro del libro. Senza le persone: in quel registro non c'è il tuo account né una tua chiave, e chi ha scambiato con chi continua a cancellarsi come detto qui sopra. Il legame fra un ordine e te resta quello che il server annota già — quali ordini pubblichi e quali prendi — e «dimentica il profilo» lo cancella come sempre. Serve a sapere quanto lavora il servizio e quanto incassa di commissioni, e lo leggono solo gli amministratori di Barattolo.
 
-<!-- pezzo schermata-028 | schermata -->
+<!-- pezzo schermata-021 | schermata -->
 ## Schermata «I tuoi dati» · Il profilo di scambio P2P (11/18)
 
 Dal 10 ottobre 2026 teniamo, legato al tuo account, come sono finiti i tuoi scambi: una riga per ogni scambio completato — a tutte e due le parti — e una per ogni scambio non completato, che si conta a chi ha preso un ordine e non ha fatto in tempo il suo primo passo (bloccare la garanzia se vende, dire dove ricevere i sats se compra), tanto che l'ordine è tornato in vetrina. Mai a chi ha aspettato, mai a chi si ritira prima che lo scambio parta. Dal 12 ottobre 2026, dove il servizio di scambio dà a chi pubblica più tempo di chi prende, si conta anche a chi ha pubblicato un ordine e, quando glielo prendono, non risponde in tempo o annulla dopo la presa: una sola volta per ordine, e mai se la presa è arrivata mentre i suoi ordini erano in pausa o nella mezz'ora prima. Di ogni presa rimasta senza risposta teniamo comunque una riga, che serve al segno «⚡ Risponde in fretta»: compare accanto al nome di chi, negli ultimi 30 giorni, ha concluso almeno tre scambi pubblicati da lui con tre persone diverse rispondendo di solito entro dieci minuti, e sparisce alla prima presa lasciata senza risposta. Si conta come non completato anche lo scambio in cui la garanzia arriva a scadenza (circa quattro giorni) perché chi compra non ha mai segnato gli euro come inviati, pur avendo ricevuto il recapito a cui mandarli. Se un tuo tentativo ti ha scusato teniamo una riga anche per quello, perché la scusa vale una volta ogni 30 giorni. E se un moderatore, chiudendo una disputa, segna la colpa a chi l'ha persa, teniamo una riga «disputa persa»: compare come «⚖️ N dispute perse» negli stessi posti del contatore, per 90 giorni e già dalla prima; in quei 90 giorni chi pubblica con un filtro non ti accetta, e quello scambio non vale come completato a chi l'ha persa. Chi la perde lo viene a sapere subito, nel messaggio che chiude la disputa. Ogni riga dice il numero dell'ordine, quando, se compravi o vendevi e com'è finita: niente importi. A cosa serve: al contatore «⚠️ N non completati», che conta solo gli ultimi 90 giorni e compare dal secondo (il primo si tollera), e al filtro di chi pubblica — «solo chi ha almeno 1, 3 o 5 scambi P2P completati» —, che guarda quanti ne hai completati e se ne hai di non completati negli ultimi 30 giorni. Chi lo vede: il contatore, quando c'è, lo vede chi vede te — accanto al tuo nome sugli ordini che pubblichi, nella pagina dello scambio o dell'ordine per l'altra persona, e nella pagina del tuo negozio; quanti scambi hai completato, dal 10 ottobre 2026, lo vede anche chi vede te, negli stessi posti («✅ 12 scambi P2P completati», accanto alle stelline): è il numero che aiuta chi sta per scambiare a decidere di chi fidarsi. Quanti ne hai di non completati sotto la soglia della scritta resta tuo, e chi pubblica col filtro non riceve altri numeri: se puoi prendere quell'ordine lo decide il server, e lo dice a te. Un giorno dopo la chiusura di uno scambio, se non hai lasciato la recensione, ti arriva un solo promemoria. Per quanto: circa quattrocento giorni, poi ogni riga si cancella da sola. Vale anche se entri con una chiave Nostr e prendi senza farti riconoscere: all'altra persona continuiamo a non dire chi sei, ma l'esito si scrive sul tuo account come per tutti. Perché uno scambio in cui ci hai provato non ti venga contato, il telefono ci dice anche i tentativi — hai aperto o copiato la richiesta della garanzia, toccato «Apri nel wallet», mandato una fattura che il coordinatore ha accettato o rifiutato, o incollato una che il telefono ha scartato: il gesto, mai la fattura né il pagamento —, e quelli se ne vanno con la cronaca, dopo quaranta giorni. «Dimentica il profilo» cancella subito i tentativi ma non gli esiti: sono del tuo account, come le recensioni, e non è da lì che ci si toglie un contatore.
 
-<!-- pezzo schermata-029 | schermata -->
+<!-- pezzo schermata-022 | schermata -->
 ## Schermata «I tuoi dati» · Il profilo di scambio P2P (12/18)
 
 La pausa degli ordini, se la imposti, sta legata al tuo account: i giorni, le ore e il nome del tuo fuso orario (per esempio «Europe/Rome»), e niente altro. Serve a non far prendere i tuoi ordini dal libro di Barattolo nelle ore che hai scelto (restano visibili, in grigio), e a non contarti una presa arrivata mentre eri in pausa. Non esce da Barattolo, resta finché non la togli, e se ne va subito se dimentichi il profilo.
@@ -1888,17 +1817,17 @@ Il paracadute, se lo apri pubblicando un ordine, sta su quell'ordine: le soglie 
 Se togli uno scambio chiuso con la ✕, il server ricorda il numero dell'ordine e quando l'hai tolto, così sparisce anche dagli altri tuoi dispositivi. Si cancella da solo dopo quaranta giorni, e subito se dimentichi il profilo.
 Dal 17 settembre 2026, quando un ordine viene preso, le due parti si vedono: chi ha pubblicato e chi ha preso vedono il profilo l'uno dell'altra — lo stesso che sta già sotto ogni annuncio del mercatino: nome, foto, stelline, livello e titolo — e i bottoni per scriversi su Telegram o su Nostr, ma solo dove quei canali esistono davvero (la npub soltanto se ne hai dimostrato il possesso). Prima della presa non si vede niente, e non c'è nessun altro modo di chiederlo: a questa domanda il server risponde solo a una delle due parti di quello scambio. Il perché è che dall'altra parte c'è una persona a cui stai per mandare dei soldi veri, e un volto con una reputazione è quello che rende pesabile la fiducia — la stessa ragione per cui nel mercatino chi vende ha un nome. Te lo diciamo prima: nel foglio dove pubblichi e in quello dove prendi. Al posto dei campi dove prima ci si scriveva il proprio contatto a mano, che non erano verificati da nessuno.
 
-<!-- pezzo schermata-030 | schermata -->
+<!-- pezzo schermata-023 | schermata -->
 ## Schermata «I tuoi dati» · Il profilo di scambio P2P (13/18)
 
 Negli scambi l'altra persona vede il tuo profilo Barattolo: il nome e la foto che hai scelto, le recensioni, il livello, da quanto sei iscritto, gli scambi completati e non completati e, se li hai, il tuo @username Telegram e la tua chiave Nostr (npub), così potete scrivervi. Non vede mai il tuo numero di telefono, da dove ti colleghi, i tuoi recapiti né cosa hai comprato. Se vuoi scambiare senza profilo, entra con una chiave Nostr nuova. Vale con qualunque modo di entrare: anche chi entra con una chiave Nostr è riconosciuto dall'altra persona come tutti (dal 12 ottobre 2026) — chi ha pubblicato vede il suo profilo, e le due parti possono recensirsi. Una chiave Nostr nuova, per l'altra persona, è un'altra persona: non c'è un interruttore, e non c'è un modo di scambiare da Barattolo senza farsi vedere dall'altra parte. L'esito dello scambio si scrive sul suo account come per tutti — è il paragrafo qui sopra sugli esiti degli scambi —, e se arriva al contatore «⚠️ N non completati» quello compare dove compare lui: nella pagina del suo negozio e sugli ordini che pubblica. Gli scambi già presi prima del 12 ottobre restano come erano, e a cancellare il pregresso c'è «dimentica il profilo» — che toglie le prese annotate, non gli esiti. Chi entra con una chiave e pubblica, invece, si mostra — col profilo che ha qui, cioè il nome e la foto della sua chiave: è così da quando le card del libro hanno un volto, e il foglio dove si pubblica lo dice prima.
 
-<!-- pezzo schermata-031 | schermata -->
+<!-- pezzo schermata-024 | schermata -->
 ## Schermata «I tuoi dati» · Il profilo di scambio P2P (14/18)
 
 Dal 12 ottobre 2026, dentro ogni scambio preso c'è una chat. La chat è cifrata fra voi due e Barattolo la trasporta. Se il tuo account è nato su Nostr, Barattolo non la può aprire. Se è nato con Telegram (anche se poi entri con Nostr), il tuo profilo di scambio lo ricava il server: per questo ritrovi scambio e chat su ogni dispositivo, e per questo Barattolo durante lo scambio potrebbe tecnicamente aprirla. Non lo fa. A fine scambio la chat si cancella, per tutti. Il moderatore la legge solo se una di voi due apre una disputa. Per intero. Ogni telefono fa nascere a caso una chiave usa-e-getta per quello scambio: non si ricalcola da niente. Perché tu ritrovi la chat se cambi telefono o browser, o se la memoria del browser si svuota, il telefono ne lascia sul nostro server una copia sigillata, chiusa con la chiave di quello scambio: la apre solo chi ha il tuo profilo di scambio, e il server la riconsegna solo a te — mai all'altra persona, mai a un moderatore. È qui la differenza, e conta dove è nato l'account, non come entri: il profilo di scambio di un account nato su Nostr lo ha solo lui; quello di un account nato con Telegram lo ricava il nostro server dall'account — anche quando poi entri con una chiave Nostr collegata —, ed è per questo che torna da solo su ogni dispositivo. I messaggi arrivano al nostro server già chiusi. Di ognuno il server vede su quale scambio, chi dei due l'ha spedito, a che ora, quanto pesa e fin dove l'altra persona ha ritirato: gli serve per consegnarlo e per avvisare. Il testo no. Lo stesso per le foto e i PDF che vi mandate (dal 16 ottobre 2026): partono cifrati dal telefono, con una chiave a caso che viaggia dentro il messaggio; del file il server vede solo quanto pesa, e lo cancella con la chat. Le foto partono ridisegnate, senza la posizione né gli altri dati della fotocamera; i PDF riscritti senza autore, programma, date e identificativo. L'avviso «hai un nuovo messaggio» non porta il testo. A scambio finito — concluso, annullato, o quando chi vende ha liberato i sats — i due telefoni buttano chiave e messaggi e il server cancella le buste, le copie sigillate e quegli orari: stanno in un archivio a parte che non entra nei backup, e nel registro del server non resta una riga per messaggio, solo quella di un avviso partito. Se una di voi due apre una disputa, il suo telefono chiude la chiave di lettura in una busta per i moderatori — lo legge scritto prima di confermare —; la apre solo il moderatore che prende la disputa, che legge e non può scrivere al posto vostro, e a disputa chiusa si cancella tutto allo stesso modo. Quello che non possiamo cancellare: quel che l'altra persona ha copiato o fotografato dal suo schermo.
 
-<!-- pezzo schermata-032 | schermata -->
+<!-- pezzo schermata-025 | schermata -->
 ## Schermata «I tuoi dati» · Il profilo di scambio P2P (15/18)
 
 Le conversazioni fuori da Barattolo non sono nostre: se vi scrivete su Telegram o su Nostr quella chat è vostra e di chi la trasporta — non la leggiamo, non ce l'abbiamo, e in una disputa non possiamo usarla. A decidere sono i fatti dello scambio: chi ha bloccato i sats, chi ha detto di aver mandato gli euro, chi li ha liberati.
@@ -1906,7 +1835,7 @@ Dal 10 ottobre 2026, negli scambi in contanti di persona, ci sono «📍 Sono qu
 👤 Il tuo profilo di scambio
 Gli ordini di scambio sono pubblici per come è fatto il coordinatore: vivono sui relay e li legge chiunque, e da settembre 2026 una copia sta anche sul nostro relay — serve a far vedere il libro degli scambi anche quando i relay del coordinatore non rispondono. Non c'è scritto chi sei: un ordine porta l'importo, il metodo di pagamento e una chiave usa-e-getta, diversa a ogni scambio. Dei messaggi che il coordinatore ti manda durante lo scambio — buste cifrate, che si aprono solo dal tuo telefono — sul nostro relay non teniamo copia: per un giorno, fra il 17 e il 18 settembre 2026, l'abbiamo tenuta per avvisarti più in fretta, e da quando gli avvisi li racconta il coordinatore non serve più. Le conversazioni fra te e l'altra persona invece non passano di lì: sono cifrate e viaggiano sui relay del coordinatore, e sul nostro non ne teniamo copia.
 
-<!-- pezzo schermata-033 | schermata -->
+<!-- pezzo schermata-026 | schermata -->
 ## Schermata «I tuoi dati» · Se ti colleghi da Tor (16/18)
 
 ## Se ti colleghi da Tor
@@ -1915,7 +1844,7 @@ Di là la pagina non porta lo script di Telegram: fuori non protegge nessuno —
 Fin dove arriva, detto per intero: Tor nasconde da dove ti colleghi, non quello che scrivi. L'indirizzo di consegna, il punto di ritiro e l'email per il corriere li legge chi ti spedisce — è così su Tor e fuori, e non è una cosa che si perde scegliendo Tor: quella parte non è mai stata una questione di rete. Restano fuori dal tunnel anche i relay Nostr quando entri, il tuo wallet Lightning quando paga (parla per conto suo con la rete), e i collegamenti che portano altrove — la chat di Telegram, il profilo Nostr, il sito del corriere: sono link a case d'altri, e li apri tu quando li tocchi.
 L'indirizzo è — per aprirlo serve il Tor Browser, o uno dei modi qui sotto.
 
-<!-- pezzo schermata-034 | schermata -->
+<!-- pezzo schermata-027 | schermata -->
 ## Schermata «I tuoi dati» · Cosa non facciamo (17/18)
 
 ## Cosa non facciamo
@@ -1939,7 +1868,7 @@ Togliere un punto di ritiro che avevi salvato.
 Chiudere il negozio per ferie, e nascondere gli ordini conclusi.
 Scaricare i tuoi affari in un file, dal Profilo.
 
-<!-- pezzo schermata-035 | schermata -->
+<!-- pezzo schermata-028 | schermata -->
 ## Schermata «I tuoi dati» · Chi contattare (18/18)
 
 ## Chi contattare
@@ -1966,7 +1895,7 @@ Per qualsiasi cosa riguardi i tuoi dati — sapere cosa abbiamo, farlo corregger
  calcolo che non si rovescia — con la data, e le eventuali penalità degli
  scambi P2P: se torni, ritrovi quelle e nient'altro.
 
-<!-- pezzo schermata-036 | schermata -->
+<!-- pezzo schermata-029 | schermata -->
 ## Schermata «sbaratto» · $Baratto
 
 ## $Baratto
@@ -1983,7 +1912,7 @@ Offri la commissione La sconti tu a chi compra in euro: vendi prima.▾
 Iscriviti alla fase 2Guadagni a ogni vendita.▾
 💶Paga in euroEuro o franchi per i prezzi▾
 
-<!-- pezzo schermata-037 | schermata -->
+<!-- pezzo schermata-030 | schermata -->
 ## Schermata «Vendi (pubblicare un annuncio)» (1/4)
 
 &#8592;
@@ -2053,7 +1982,7 @@ sats ⇄
 Vuoi rivederlo? Puoi prestarlo invece di venderlo, con una cauzione fino al doppio del prezzo: se non torna, la cauzione va a te.
 📚 Lo presto
 
-<!-- pezzo schermata-038 | schermata -->
+<!-- pezzo schermata-031 | schermata -->
 ## Schermata «Vendi (pubblicare un annuncio)» (2/4)
 
 Quanto vale quello che regali, perché chi guarda lo capisca. Nessuno lo paga: si vince partecipando.
@@ -2137,7 +2066,7 @@ bagni
 🌅 Vista
 Consegna — spunta le opzioni che offri
 
-<!-- pezzo schermata-039 | schermata -->
+<!-- pezzo schermata-032 | schermata -->
 ## Schermata «Vendi (pubblicare un annuncio)» (3/4)
 
 🚚Spedizione
@@ -2205,7 +2134,7 @@ Zona (facoltativa)
 Descrizione
  🔞Articolo per adultiVietato ai minori: foto e dettagli si vedono solo dopo la conferma dei 18 anni.
 
-<!-- pezzo schermata-040 | schermata -->
+<!-- pezzo schermata-033 | schermata -->
 ## Schermata «Vendi (pubblicare un annuncio)» (4/4)
 
 🔕 Nessuno può scriverti: aggiungi uno username su Telegram (Impostazioni → Nome utente) per farti contattare da chi compra — o collega una npub nel Profilo.
@@ -2213,8 +2142,8 @@ Annulla la modifica
 Cosa non si può vendere
 ⚡ Pubblica annuncio
 
-<!-- pezzo schermata-041 | schermata -->
-## Schermata «Profilo» · Il tuo profilo
+<!-- pezzo schermata-034 | schermata -->
+## Schermata «Profilo» · Il tuo profilo (1/2)
 
 ## Il tuo profilo
 🗺️ Mappa
@@ -2315,14 +2244,19 @@ Aiuto▾
 🤖Chiedi a Tappo›
 💬Assistenza›
 🔒Come funziona il pagamento protetto›
+📖Guide e novità (fuori da Tor)›
 Amministrazione▾
 ⚖️ Moderazione P2P
+
+<!-- pezzo schermata-035 | schermata -->
+## Schermata «Profilo» · Il tuo profilo (2/2)
+
 💬 Assistenza clienti
 On-chain
 Tutorial
 Esci
 
-<!-- pezzo schermata-042 | schermata -->
+<!-- pezzo schermata-036 | schermata -->
 ## Schermata «On-chain e finestre della Mini App» · On-chain (1/6)
 
 ## On-chain
@@ -2439,7 +2373,7 @@ Chiudi
 Conferma
 Annulla
 
-<!-- pezzo schermata-043 | schermata -->
+<!-- pezzo schermata-037 | schermata -->
 ## Schermata «On-chain e finestre della Mini App» · 📦 La tua prima spedizione (2/6)
 
 ## 📦 La tua prima spedizione
@@ -2520,7 +2454,7 @@ inquadra il QR col wallet, o tocca la fattura per copiarla
  ⚡ Apri nel wallet
 ✓ L'ho pagata
 
-<!-- pezzo schermata-044 | schermata -->
+<!-- pezzo schermata-038 | schermata -->
 ## Schermata «On-chain e finestre della Mini App» · 🛡️ Sostieni con garanzia (3/6)
 
 ## 🛡️ Sostieni con garanzia
@@ -2589,7 +2523,7 @@ Incolla qui i codici o i link, uno per riga. Quando qualcuno paga, Barattolo gli
 Togli i codici non consegnati
 ## Paga con Satispay
 
-<!-- pezzo schermata-045 | schermata -->
+<!-- pezzo schermata-039 | schermata -->
 ## Schermata «On-chain e finestre della Mini App» · 🎁 Apri un'estrazione (4/6)
 
 ## 🎁 Apri un'estrazione
@@ -2680,7 +2614,7 @@ Per confermare scrivi CANCELLA
 🗑 Cancella per sempre
 Annulla
 
-<!-- pezzo schermata-046 | schermata -->
+<!-- pezzo schermata-040 | schermata -->
 ## Schermata «On-chain e finestre della Mini App» · 🫙 Ti aspettiamo su Telegram (5/6)
 
 ## 🫙 Ti aspettiamo su Telegram
@@ -2729,7 +2663,7 @@ Scrivilo prima di entrare, in qualunque modo entri: si collega da solo.
 Creane uno
 Annulla
 
-<!-- pezzo schermata-047 | schermata -->
+<!-- pezzo schermata-041 | schermata -->
 ## Schermata «On-chain e finestre della Mini App» · 🌱 Crea il tuo profilo Nostr (6/6)
 
 ## 🌱 Crea il tuo profilo Nostr
@@ -6147,3 +6081,11 @@ frase: Barattolo Podcast ha la sua sezione: AndreAI e un ospite, uno di fronte a
 dove: Esplora → la linguetta «Podcast», accanto a «Market». Link diretto: barattolo.store/podcast
 leva: PODCAST_ATTIVO accesa di serie
 pubblico: sì
+
+<!-- pezzo novita-421 | novita -->
+## Novità · 2026-12-31 · guide-su-barattolo-online
+
+frase: «Info P2P» e «Il pagamento protetto» sono più corte: c'è quello che serve mentre compri o scambi. Le guide complete e tutte le novità, mese per mese, stanno su barattolo.online.
+dove: Profilo → Aiuto → «📖 Guide e novità»; «Leggi tutto» in «Info P2P» e in «Il pagamento protetto».
+leva: nessuna
+pubblico: no
