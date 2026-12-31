@@ -88691,6 +88691,9 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # Quali funzioni in arrivo ha gia' votato: con la connessione
     # ancora aperta, come i punti qui sopra.
     interessi_miei = _interessi_miei(con, user["id"])
+    campanella = con.execute(
+        "SELECT 1 FROM interessi WHERE tg_id=? AND funzione='podcast'",
+        (user["id"],)).fetchone() is not None
     # Lo stato del barattolo condiviso, per il foglio del Profilo:
     # token, quanti oggetti nella fotografia e quando. Solo suo.
     _bc = con.execute("SELECT token, ids, aggiornato FROM "
@@ -88883,6 +88886,7 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     profilo["sezioni_tutorial"] = SEZIONI_TUTORIAL_ATTIVO is True
     # ...e quello del Podcast (31 dic 2026, #165): acceso di serie
     profilo["podcast_tutorial"] = PODCAST_TUTORIAL_ATTIVO
+    profilo["podcast_campanella"] = campanella
     # ...e il video tutorial su YouTube (14 dic 2026, cantiere
     # tutorial-youtube): il riquadro delle notizie lo offre sotto i tasti
     profilo["tutorial_video"] = (
@@ -180311,6 +180315,7 @@ PODCAST_FOTO = "https://i.ytimg.com/vi/"
 PODCAST_PASSO_S = 300
 PODCAST_FEED_QUANTI = 15        # quanti video porta il feed, al massimo
 PODCAST_IN_HOME = 6
+PODCAST_AVVISO_S = 2 * 86400    # la campanella: dopo due giorni non e' piu' una novita'
 PODCAST_RIFOTO_S = 86400        # la copertina cambiata su YouTube, entro un giorno
 PODCAST_RIGA = re.compile(
     r"\W*barattolo\s+podcast\s*,?\s*n\s*\.?\s*[°º]?\s*([1-9][0-9]{0,2})\b"
@@ -180395,8 +180400,13 @@ def _tabella_podcast(con) -> None:
             copertina BLOB,                  -- webp 960x540
             anteprima BLOB,                  -- webp animata 480x270
             foto_v INTEGER DEFAULT 0,        -- cambia con le immagini
-            foto_quando INTEGER DEFAULT 0    -- l'ultima volta chieste
+            foto_quando INTEGER DEFAULT 0,   -- l'ultima volta chieste
+            avvisata INTEGER DEFAULT 1       -- 0 = chi ha la campanella non lo sa ancora
         )""")
+    # la campanella (31 dic 2026): le puntate di prima valgono gia' avvisate
+    if "avvisata" not in {r[1] for r in con.execute(
+            "PRAGMA table_info(podcast_puntate)")}:
+        con.execute("ALTER TABLE podcast_puntate ADD COLUMN avvisata INTEGER DEFAULT 1")
 
 
 def _podcast_salva(con, voci: list, adesso: int) -> list:
@@ -180447,10 +180457,14 @@ def _podcast_salva(con, voci: list, adesso: int) -> list:
         if prima and v["video"] not in prima["video"] \
                 and prima["minimo"] < uscita < prima["quando"]:
             uscita = adesso
+        # LA CAMPANELLA: si avvisa solo di una puntata NUOVA. Mai al primo
+        # giro (le vecchie), mai per un numero gia' uscito e ricaricato.
+        nuova = bool(prima) and not vecchia
         con.execute(
             "INSERT OR REPLACE INTO podcast_puntate(numero, video, titolo, "
-            "ospite, pubblicato, uscita) VALUES(?,?,?,?,?,?)",
-            (n, v["video"], titolo, v["ospite"], v["pubblicato"], uscita))
+            "ospite, pubblicato, uscita, avvisata) VALUES(?,?,?,?,?,?,?)",
+            (n, v["video"], titolo, v["ospite"], v["pubblicato"], uscita,
+             0 if nuova else 1))
     con.execute(
         "INSERT INTO impostazioni(chiave, valore) VALUES('podcast_letto', ?) "
         "ON CONFLICT(chiave) DO UPDATE SET valore=excluded.valore",
@@ -180516,6 +180530,54 @@ def _podcast_scrivi_foto(numero: int, video: str, cop: bytes, ant,
         con.close()
 
 
+def _podcast_testo_avviso(p: dict) -> str:
+    """PURA: il messaggio della campanella."""
+    return ("🎙️ <b>Nuova puntata di Barattolo Podcast</b>\n\n"
+            f"N° {p['numero']}, con {html.escape(p['ospite'])}\n"
+            f"<b>{html.escape(p['titolo'])}</b>\n\n"
+            "Per non ricevere più questi avvisi, tocca la campanella nella "
+            "pagina del Podcast.")
+
+
+def _podcast_da_avvisare(con, adesso: int) -> list:
+    """[(puntata, [tg_id])] per le puntate che si vedono e di cui nessuno sa
+    ancora. SI SEGNA PRIMA DI MANDARE: un riavvio a meta' puo' perdere un
+    avviso, mai mandarlo due volte. Una uscita da piu' di PODCAST_AVVISO_S
+    (server fermo, leva spenta) non e' piu' una novita': si segna e basta."""
+    fuori = []
+    for r in con.execute(
+            "SELECT numero, titolo, ospite, uscita FROM podcast_puntate WHERE "
+            "avvisata=0 AND visibile=1 AND copertina IS NOT NULL "
+            "ORDER BY numero").fetchall():
+        con.execute("UPDATE podcast_puntate SET avvisata=? WHERE numero=?",
+                    (adesso, r["numero"]))
+        if r["uscita"] > adesso - PODCAST_AVVISO_S:
+            fuori.append((dict(r), [x["tg_id"] for x in con.execute(
+                "SELECT tg_id FROM interessi WHERE funzione='podcast' "
+                "ORDER BY creato")]))
+    con.commit()
+    return fuori
+
+
+async def _podcast_avvisa() -> None:
+    con = db()
+    try:
+        da_fare = _podcast_da_avvisare(con, int(time.time()))
+    finally:
+        con.close()
+    for p, chi in da_fare:
+        testo, falliti = _podcast_testo_avviso(p), 0
+        for tg_id in chi:
+            try:
+                await notifica(tg_id, testo, bottone=(
+                    "▶️ Guarda la puntata", f"{URL_PUBBLICO}/sezione/podcast"))
+            except Exception:
+                falliti += 1
+            await asyncio.sleep(0.2)
+        print(f"🎙️ Podcast N° {p['numero']}: campanella a {len(chi)} persone"
+              + (f", {falliti} non partiti" if falliti else ""), flush=True)
+
+
 async def _podcast_giro() -> None:
     def salva(voci, adesso):
         con = db()
@@ -180533,6 +180595,7 @@ async def _podcast_giro() -> None:
             if cop:
                 await asyncio.to_thread(_podcast_scrivi_foto, n, video, cop,
                                         ant, int(time.time()))
+    await _podcast_avvisa()
 
 
 async def orologio_podcast():
@@ -180603,6 +180666,30 @@ def api_podcast():
                             headers={"Cache-Control": "no-cache"})
     finally:
         con.close()
+
+
+@app.post("/api/podcast/campanella")
+async def podcast_campanella(req: Request, x_tg_init_data: str = Header(""),
+                             barattolo_sessione: str = Cookie("")):
+    """La campanella: {attiva: true|false}, e torna com'e' rimasta. Sta fra
+    gli `interessi`, che seguono gia' l'account unito o cancellato; quanti
+    sono non esce (non e' in INTERESSI, i conti pubblici)."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not PODCAST_ATTIVO:
+        raise HTTPException(409, "Il Podcast adesso è spento")
+    attiva = (await leggi_json(req)).get("attiva") is True
+    con = db()
+    try:
+        if attiva:
+            con.execute("INSERT OR IGNORE INTO interessi(tg_id, funzione, creato) "
+                        "VALUES(?,'podcast',?)", (user["id"], int(time.time())))
+        else:
+            con.execute("DELETE FROM interessi WHERE tg_id=? AND "
+                        "funzione='podcast'", (user["id"],))
+        con.commit()
+    finally:
+        con.close()
+    return {"attiva": attiva}
 
 
 @app.get("/podcast/foto/{nome}")

@@ -106364,3 +106364,10 @@ DA DOVE. Andrea: «nel video la scritta podcast non esce fuori così». La targa
 COSA. L'entrata è misurata sul finale del N° 2, fotogramma per fotogramma: il neon sfarfalla due volte, la scritta sale, la targa spenta le scende da sotto e si accende con uno sfarfallio. Vale in cima alla sezione e nell'apertura del tutorial. Le puntate che arrivano ridisegnano solo il corpo. Sul telefono la targa era più larga che nel video (113 px per 95): ora è in proporzione.
 SCARTATO. Il pezzo prima (le lettere giganti coi riquadri verdi e arancio): due secondi in più prima di leggere la pagina. Un video al posto del CSS: peserebbe, e non sta sullo sfondo della pagina.
 PROVATO. I fotogrammi nostri accanto a quelli del video; in Chromium il tocco sulla linguetta con le puntate che arrivano a entrata in corso; movimenti ridotti: logo già acceso; `prove_podcast` con le rotture apposta. MAI: un telefono vero.
+
+## Podcast: la campanella (31 dic 2026, #165)
+DA DOVE. Andrea: «una campanella dove l'utente viene avvisato tramite il bot quando viene caricato un nuovo video», nella stessa promozione della sezione.
+COSA. «🔔 Avvisami» accanto a «L'ultima puntata»; a ogni puntata nuova un messaggio del bot. Come funziona: Architettura, «LE PUNTATE DI BARATTOLO PODCAST», «LA CAMPANELLA».
+DECISO DAL CANTIERE. Spenta di serie, e una rotta che dice «accesa» o «spenta» invece di un tocco che gira: due telefoni non si contraddicono. Chi non ha mai scritto al bot se lo sente chiedere da Telegram al tocco. Un riavvio a metà invio perde gli avvisi rimasti, mai li raddoppia (il patto delle campagne).
+SCARTATO. Aggiungere `podcast` a INTERESSI: è la lista delle funzioni in arrivo, col conto pubblico.
+PROVATO. `collaudo_podcast` (server vero, tabella di ieri, sei rotture apposta tutte rosse), `prove_podcast`, la pagina in Chromium a 320, 390 e 1366, il messaggio nelle cinque lingue. MAI: un messaggio vero del bot, un telefono vero.

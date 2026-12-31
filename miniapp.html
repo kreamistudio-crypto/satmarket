@@ -8247,6 +8247,12 @@ body.ospite #view-profilo .grp:not(#grpSupporto),body.ospite #profiloTestata,bod
   .pd-studio{display:block;width:calc(100% + 36px);max-width:none;margin:6px -18px 0;aspect-ratio:16/9;object-fit:cover;
     -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 14%,#000 80%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 14%,#000 80%,transparent 100%)}
   .pd-h{margin:14px 18px 12px;font:800 21px/1.1 'Baloo 2',sans-serif;color:#fff}
+  .pd-h-riga{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 16px 8px 18px}
+  .pd-h-riga .pd-h{margin:0}
+  .pd-camp{min-height:44px;padding:5px 0;border:0;background:none;cursor:pointer}
+  .pd-camp span{display:block;padding:9px 14px;border-radius:99px;border:1.5px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);
+    font:800 14px/1 'Nunito',sans-serif;color:#fff;white-space:nowrap}
+  .pd-camp[aria-pressed="true"] span{border-color:rgba(255,159,46,.55);background:rgba(255,138,0,.16);color:#FFB15C}
   .pd-p{margin:0 16px 12px;border-radius:18px;overflow:hidden;background:#141414;border:1px solid rgba(255,255,255,.1)}
   .pd-tocco{display:block;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
   .pd-cop{position:relative;display:block;aspect-ratio:16/9;background:#161616}
@@ -20874,20 +20880,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '49a531550a';
+const LINGUA_VER = '6c471b2902';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '6b71cce23d';
+const LINGUA_VER_ES = 'aed5d58976';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = 'd65c9922cd';
-const LINGUA_VER_FR = 'e58bf5e952';
+const LINGUA_VER_DE = '114853e0e9';
+const LINGUA_VER_FR = '1e654900b5';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -39768,10 +39774,48 @@ function podPuntataHTML(p, classe){
    logo in testa finisce la sua entrata */
 function podCorpoHTML(){
   const [ultima, ...altre] = podcastPuntate;
-  return `<h2 class="pd-h">L'ultima puntata</h2>${podPuntataHTML(ultima, 'pd-uno')}`
+  return `<div class="pd-h-riga"><h2 class="pd-h">L'ultima puntata</h2>${podCampanellaHTML()}</div>${podPuntataHTML(ultima, 'pd-uno')}`
     + (altre.length ? `<h2 class="pd-h">Le altre puntate</h2><div class="pd-altre">${altre.map(p => podPuntataHTML(p, 'pd-r')).join('')}</div>` : '')
     + `<div class="pd-osp"><b>Il prossimo ospite potresti essere tu</b><span>Scrivi nei commenti l'argomento che porteresti e perché proprio tu.</span>
       <button type="button" onclick="podcastCommenta()">Scrivi un commento su YouTube</button></div>`;
+}
+/* LA CAMPANELLA (31 dic 2026, Andrea: «una campanella dove l'utente viene
+   avvisato tramite il bot quando viene caricato un nuovo video»). Spenta di
+   serie, una per persona, e lo stato e' del server. */
+let myPodcastCampanella = false;
+const podCampanellaHTML = () => DEMO ? '' : `<button type="button" class="pd-camp" id="podCampanella" aria-pressed="${myPodcastCampanella}"
+    onclick="podcastCampanella()"><span>${myPodcastCampanella ? '🔔 Ti avviseremo' : '🔔 Avvisami'}</span></button>`;
+function vestiCampanella(accesa){
+  myPodcastCampanella = accesa === true;
+  const b = el('podCampanella');
+  if (b) b.outerHTML = podCampanellaHTML();
+}
+/* chi e' entrato da un link puo' non aver mai scritto al bot: senza il suo
+   permesso l'avviso non partirebbe, e Telegram lo chiede qui */
+const podBotPuoScrivere = () => new Promise(si => {
+  if (!tg?.initData || tg.initDataUnsafe?.user?.allows_write_to_pm || !tg.isVersionAtLeast?.('6.9')) return si(true);
+  try { tg.requestWriteAccess(ok => si(ok === true)); } catch(e){ si(true); }
+});
+let podCampanellaInCorso = false;
+async function podcastCampanella(){
+  haptic();
+  if (VETRINA || globalThis.myOspite) {
+    invitoTelegram('Per ricevere un avviso a ogni puntata nuova apri Barattolo dentro Telegram.', 'interesse');
+    return;
+  }
+  if (podCampanellaInCorso) return;
+  podCampanellaInCorso = true;
+  try {
+    const attiva = !myPodcastCampanella;
+    if (attiva && !await podBotPuoScrivere()) { toast('Senza il permesso il bot non può avvisarti'); return; }
+    const r = await fetch(`${API_BASE}/podcast/campanella`, {method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()}, body: JSON.stringify({attiva})});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { toast(d.detail || 'Operazione non riuscita'); return; }
+    vestiCampanella(d.attiva);
+    toast(d.attiva ? '🔔 Ti avvisiamo a ogni puntata nuova' : 'Non ti avvisiamo più');
+  } catch(e) { toast('Rete assente: riprova'); }
+  finally { podCampanellaInCorso = false; }
 }
 function renderPodcast(){
   const ultima = podcastPuntate[0];
@@ -168315,6 +168359,7 @@ async function avvia(){
        giusto se la pagina e' gia' aperta (i due canali arrivano
        separati, e questo puo' atterrare per ultimo) */
     interessiMiei = me.interessi_miei || [];
+    vestiCampanella(me.podcast_campanella);
     renderInteresse();
     /* lo stato del barattolo condiviso (null = mai condiviso o
        revocato): serve al foglio e al bottone nel cassetto */

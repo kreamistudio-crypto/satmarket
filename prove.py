@@ -47880,7 +47880,8 @@ def prove_onion():
     # di una casa nella vetrina senza account, chiave 'compra')
     # (29 dic 2026, #137: il diciassettesimo, «Attiva per 49 €» del plugin
     # WooCommerce, chiave 'plugin')
-    prova("...e i chiamanti sono i diciassette di sempre", 17, len(_ch))
+    # (31 dic 2026, #165: il diciottesimo, la campanella del Podcast)
+    prova("...e i chiamanti sono i diciotto di sempre", 18, len(_ch))
     # ⚠️ E LA CHIAVE DEV'ESSERE UNA DI QUELLE DICHIARATE, o un refuso
     # («carrelli» per «carrello») passa il censimento e su onion quel
     # gesto cade sul generico — perdendo IN SILENZIO il testo scritto
@@ -273489,6 +273490,44 @@ console.log(JSON.stringify(R));
         prova("una voce storta non entra", (0, 0), (r.get("storte"), r.get("testo")))
         prova("titolo e ospite non portano markup nella pagina", True, r.get("pulita"))
 
+    # --- la campanella: lo stato e' del server, e il bot deve poter scrivere ---
+    r = _node_banco("""
+const DEMO = false, API_BASE = '', haptic = () => {}, authHdr = () => 'x';
+let VETRINA = false, tg = null, detti = [], inviti = 0, chieste = [], risposta = {ok: true, attiva: true}, permesso = true, chiesti = 0;
+const b = {set outerHTML(h){ b.h = h; }}, el = () => b, toast = t => detti.push(t), invitoTelegram = () => inviti++;
+const fetch = async (u, o) => { chieste.push(JSON.parse(o.body).attiva); return {ok: risposta.ok, json: async () => risposta}; };
+let myPodcastCampanella = false, podCampanellaInCorso = false;
+""" + mini[mini.index("const podCampanellaHTML = "):mini.index("function vestiCampanella(")]
+        + _fn_js(mini, "function vestiCampanella(")
+        + mini[mini.index("const podBotPuoScrivere = "):mini.index("let podCampanellaInCorso")]
+        + _fn_js(mini, "async function podcastCampanella(") + """
+(async () => {
+const R = {}, st = () => [myPodcastCampanella, (b.h || '').includes('Ti avviseremo'), (b.h || '').includes('aria-pressed="true"')];
+await podcastCampanella(); R.accesa = [st(), [...chieste]];
+risposta = {ok: true, attiva: false}; await podcastCampanella(); R.spenta = [st(), [...chieste]];
+risposta = {ok: false, detail: 'no'}; await podcastCampanella(); R.errore = [st(), detti[detti.length - 1]];
+tg = {initData: 'x', initDataUnsafe: {user: {}}, isVersionAtLeast: () => true, requestWriteAccess: f => { chiesti++; f(permesso); }};
+permesso = false; chieste = []; risposta = {ok: true, attiva: true}; await podcastCampanella(); R.senza = [st()[0], [...chieste], chiesti];
+permesso = true; await podcastCampanella(); R.col = [st()[0], [...chieste], chiesti];
+risposta.attiva = false; await podcastCampanella(); R.spegne = [st()[0], chiesti];
+tg.initDataUnsafe.user.allows_write_to_pm = true; risposta.attiva = true; await podcastCampanella(); R.gia = [st()[0], chiesti];
+VETRINA = true; chieste = []; await podcastCampanella(); R.vetrina = [inviti, [...chieste]];
+console.log(JSON.stringify(R));
+})();
+""")
+    if r is None:
+        salta("la campanella del podcast nel client", "node non installato")
+    else:
+        prova("la campanella si accende e si spegne come dice il server",
+              ([[True, True, True], [True]], [[False, False, False], [True, False]]),
+              (r.get("accesa"), r.get("spenta")))
+        prova("un errore non la gira", [[False, False, False], "no"], r.get("errore"))
+        prova("il bot non puo' scrivere: lo chiede Telegram, e senza permesso resta spenta", ([False, [], 1], [True, [True], 2]),
+              (r.get("senza"), r.get("col")))
+        prova("per spegnerla, o se il bot puo' gia', non si chiede niente", ([False, 2], [True, 2]), (r.get("spegne"), r.get("gia")))
+        prova("senza account: l'invito, e al server niente", [1, []], r.get("vetrina"))
+    prova("all'apertura dell'app la campanella prende lo stato da /api/me", True,
+          "vestiCampanella(me.podcast_campanella);" in mini)
     # --- l'entrata del logo, misurata sul finale dei video ---
     car = _fn_js(mini, "async function caricaPodcast(")
     prova("le puntate che arrivano cambiano solo il corpo: il logo finisce la sua entrata", (True, False),
