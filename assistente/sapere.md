@@ -91,6 +91,17 @@ Avvisi anche su SimpleX (dal 26 dicembre 2026, se nelle REGOLAZIONI del pannello
 Gli avvisi nella tua app Nostr, senza configurare niente (dal 5 dicembre 2026): chi entra su Barattolo con Nostr riceve gli avvisi come messaggi privati cifrati (NIP-17) nella sua app Nostr (0xchat, Amethyst e le altre che li leggono). Arrivano sicuri solo se il profilo Nostr dice dove riceverli (la lista dei «relay dei messaggi», kind 10050). Se manca, Barattolo lo dice una volta con il cartello «📭 I nostri avvisi non arrivano nella tua app Nostr. Per riceverli:» e tre passi: 1) tocca «🟣 Imposta per me»; 2) approva la firma (una volta sola); 3) fatto, arrivano in 0xchat, Amethyst o nella tua app. Lo stesso tasto resta nel Profilo → «🔔 Avvisi», con «Oppure ricevili su Telegram in privato, qui sotto». La firma si fa sul tuo dispositivo, con la tua chiave (estensione, bunker come Amber, o la chiave salvata in questo browser): Barattolo non vede mai la chiave. I relay messi nella lista sono nos.lol e relay.primal.net. Se il profilo ha già una sua lista, Barattolo non la tocca («🟣 Era già a posto»). Se la sua lista c'è ma usa solo relay che Barattolo non raggiunge (un relay sul telefono, un .onion), Barattolo non la tocca lo stesso e lo dice: basta aggiungere un relay wss:// nella propria app Nostr. Nel Profilo → «🔔 Avvisi», per chi è entrato con Nostr, c'è anche «🟣 Mandami un DM di prova»: arriva il messaggio «🫙 Prova di Barattolo: gli avvisi ti arrivano qui.» (uno al minuto). Se non arriva: controlla di guardare i messaggi privati della stessa chiave con cui sei entrato, e che la tua app legga i messaggi NIP-17. In ogni caso tutti gli avvisi restano anche nell'app, in «📬 I tuoi avvisi».
 Le ore scritte negli avvisi (dal 28 dicembre 2026): le ore e i giorni che il bot scrive nei messaggi (un appuntamento per il ritiro, una scadenza, la chiusura di un'estrazione) sono in ora italiana, con l'ora legale d'estate. Dentro l'app le ore seguono l'orologio del telefono di chi guarda.
 
+# Dove si trova il Profilo? Non trovo il Profilo, come lo apro?
+
+Il Profilo si apre toccando la tua foto tonda (o il tondo con la tua iniziale, se non hai una foto) in alto a destra. Il Profilo NON è nella barra in basso: lì ci sono Esplora, P2P, Vendi, Ordini e, secondo chi guarda, $₿aratto, Swap o Aste.
+Come entro nel Profilo dal telefono (Mini App di Telegram, app e sito): il tondo c'è solo nella pagina «Esplora», la prima. Da un'altra pagina, anche dal P2P: 1) tocca «Esplora» nella barra in basso; 2) tocca il tondo in alto a destra.
+Sul computer, nel sito aperto nel browser, il tondo del Profilo è in alto a destra in tutte le pagine.
+Se il tondo non c'è, non sei ancora entrato nel tuo account: sul sito entra con Telegram o con Nostr, poi apri il Profilo. Lì ci sono le impostazioni del tuo account.
+
+# Dove vedo le 12 parole?
+
+Le 12 parole del wallet on-chain sono nel Profilo: 1) tocca il tondo con la tua foto in alto a destra, nella pagina «Esplora»; 2) «Wallet e incassi»; 3) «₿ On-chain»; 4) «👁 Mostra le 12 parole». Le 12 parole non si danno a nessuno, nemmeno a Barattolo.
+
 # Il wallet Lightning
 
 Per pagare e per incassare serve un wallet Lightning tuo. Ne esistono tanti, gratuiti, e ne basta uno. Barattolo non ha un wallet suo e non tiene i tuoi sats, tranne il tempo di un affare (vedi il deposito di garanzia). L'unica eccezione è il Salvadanaio $₿aratto, dove chi vende sats a chi paga in euro li versa apposta per venderli (vedi «🐷 Salvadanaio di vendita»): non è un conto per pagare né per tenerci i risparmi.

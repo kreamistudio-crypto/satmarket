@@ -106423,3 +106423,10 @@ DA DOVE. Andrea: «Li puoi mettere anche nella sezione barattolo podcast nell'ap
 COSA. Al posto del tasto solo di Spotify (#169), «🎧 Ascolta su» con tre tasti in una riga (`PODCAST_APP`, una voce per app). I nomi delle app non si traducono, la scritta sì.
 ANTENNAPOD non ha una pagina per podcast: il link è il loro «Apri in AntennaPod» (`antennapod.org/deeplink/subscribe`, dalla loro documentazione) col nostro feed; chi non ha l'app vede come scaricarla.
 PROVATO. La pagina vera di produzione in Chromium con questa app, a 390 e 360 di larghezza; `prove_podcast` con le rotture apposta; sezioni della lingua; collaudi podcast e lingua. DA GUARDARE. I tre tasti su un telefono vero, AntennaPod sopra tutti.
+
+## Tappo sa dove si trova il Profilo (1 gen 2027, #173)
+DA DOVE. Un utente ha chiesto a Tappo «Ma dove si trova il profilo?» e si è sentito dire «barra in basso, ultima icona a destra». Andrea: «nell'app in fondo a destra non c'è la sezione profilo».
+PERCHÉ. Il libro non lo diceva: ogni percorso comincia con «Profilo → …» e Tappo ha riempito il buco.
+COSA. Due sezioni corte in `assistente/sapere.md`, con la domanda come titolo: «Dove si trova il Profilo?» e «Dove vedo le 12 parole?». L'app non cambia.
+SCARTATO. Un paragrafo dentro «Entrare e il profilo»: finiva in un pezzo lungo, e n8n rischiava di non prenderlo.
+PROVATO. La posizione del tondo in Chromium (360 e 780 di larghezza, e computer), sulla pagina demo col tondo acceso a forza. La funzione di scelta di n8n (dalla copia di novembre, non dal flusso vivo): il pezzo mancava in tutte e otto le domande provate, ora per quella dell'utente è il primo. MAI: un telefono vero, una risposta vera di Tappo (legge da main).
